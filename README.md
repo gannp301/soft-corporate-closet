@@ -60,3 +60,7 @@ Prices, sizes and stock were read from the retailer when the catalog was built a
 ## Coming later
 
 A beauty section. Not included yet.
+
+## Also in this repo: Hudson Hero
+
+`hudson-hero/` is a separate, self-contained HTML5 slot game prototype that uses play credits only. Open `hudson-hero/index.html`, or see `hudson-hero/README.md`.

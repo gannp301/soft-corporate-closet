@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Hudson Hero: a casino-style HTML5 slot inspired by the Miracle on the Hudson. Play credits only.">
+<title>Hudson Hero</title>
+<link rel="stylesheet" href="css/hudson-hero.css">
+</head>
+<body>
+<!--
+  HUDSON HERO
+  A casino-style slot that tells the story of US Airways Flight 1549
+  (15 January 2009) through its base game, symbols and features, with a
+  deadpan B-story nod to the cockpit-communication beat explored in
+  "The Rehearsal". Play credits only: no real money, no cash prizes.
+
+  Files: js/config.js (all tunables) · js/engine.js (math) · js/art.js
+  (placeholder art) · js/audio.js (synth audio) · js/game.js (UI and flow)
+  · tools/simulate.js (RTP simulator) · README.md (art pipeline).
+-->
+
+<!-- ======================================================= LOADING -->
+<div class="loading" id="loading">
+  <div class="logo">HUDSON HERO<small>INSPIRED BY REAL EVENTS + ONE VERY THOROUGH REHEARSAL</small></div>
+  <div id="loadPortrait"></div>
+  <p class="fact" id="loadFact"></p>
+  <div class="bar"><i id="loadBar"></i></div>
+  <button class="btn gold" id="boardBtn" disabled style="font-size:16px;padding:12px 28px">PREPARING CABIN…</button>
+  <p class="fine">Play credits only: they have no cash value and cannot be bought or cashed out. 18+.
+    A slot game is a game of chance; play for fun and set limits.
+    Captain Sullenberger, First Officer Skiles and the crew are portrayed with respect; the airline and aircraft are fictionalised.</p>
+</div>
+
+<div class="app" id="app">
+  <!-- ======================================================= JACKPOTS -->
+  <header class="jackpots" id="jackpots" aria-label="Progressive jackpots"></header>
+
+  <!-- ======================================================= STAGE -->
+  <main class="stage" id="stage">
+    <div class="bg" aria-hidden="true">
+      <div class="bg-sky"></div>
+      <div class="bg-sun"></div>
+      <div class="bg-skyline" id="bgSkyline"></div>
+      <div class="bg-river"></div>
+      <div class="bg-shade"></div>
+    </div>
+
+    <div class="hud-top">
+      <div class="phase" id="phase" aria-label="Flight phase">
+        <span data-p="takeoff">TAKEOFF</span><span data-p="climb">CLIMB</span><span data-p="strike">BIRD STRIKE</span><span data-p="glide">GLIDE</span><span data-p="hudson">HUDSON</span>
+      </div>
+      <div class="readouts">
+        <div class="readout" id="altReadout"><b>ALT</b><span>0</span> FT</div>
+        <div class="readout" id="rehearsalReadout"><b>FLT 1549</b>REHEARSAL <span>1</span></div>
+      </div>
+    </div>
+
+    <div class="machine" id="machine">
+      <div class="reels" id="reels" aria-label="Reels"></div>
+      <div class="glide-board" id="glideBoard" hidden aria-label="Glide board"></div>
+      <div class="win-banner" id="winBanner"></div>
+    </div>
+
+    <div class="glide-hud" id="glideHud" hidden>
+      <div class="hud-box">RESPINS <span class="respins" id="respinDots"><i></i><i></i><i></i></span></div>
+      <div class="hud-box">LOCKED <b id="glideLocked">0</b>/15</div>
+      <div class="hud-box">ON BOARD <b id="glideTotal">$0.00</b></div>
+    </div>
+    <div class="fs-hud" id="fsHud" hidden>
+      <div class="hud-box">FREE SPINS <b id="fsLeft">0</b></div>
+      <div class="hud-box">MULTIPLIER <b id="fsMult">x1</b></div>
+      <div class="hud-box">FEATURE WIN <b id="fsWin">$0.00</b></div>
+    </div>
+
+    <!-- overlays -->
+    <div class="flash" id="flash"></div>
+    <div class="flock" id="flock"></div>
+    <div class="ecam" id="ecam" hidden></div>
+    <div class="silence" id="silence" hidden>
+      <div class="clock" id="silenceClock">0:00<small>SINCE BIRD STRIKE</small></div>
+      <div class="caption" id="silenceCaption"></div>
+      <button class="skip" id="silenceSkip">SKIP ▸▸</button>
+    </div>
+    <div class="sully" id="sully" aria-live="polite"></div>
+    <div class="title-card" id="titleCard" hidden></div>
+    <canvas id="cinema"></canvas>
+    <div class="celebrate" id="celebrate" hidden></div>
+    <div class="toast" id="toast" role="status"></div>
+  </main>
+
+  <!-- ======================================================= CONTROLS -->
+  <footer class="controls" id="controls">
+    <div class="ctl-left">
+      <div class="meter"><div class="k">CREDIT</div><div class="v" id="creditVal">$0.00</div></div>
+      <div class="betbox">
+        <button class="btn round" id="betDown" aria-label="Lower bet">−</button>
+        <div class="meter"><div class="k">BET</div><div class="v" id="betVal">$0.00</div></div>
+        <button class="btn round" id="betUp" aria-label="Raise bet">+</button>
+      </div>
+      <button class="btn" id="maxBet">MAX BET</button>
+      <div class="meter win"><div class="k">WIN</div><div class="v" id="winVal">$0.00</div></div>
+    </div>
+    <div class="ctl-spin"><button class="spin-btn" id="spinBtn" aria-label="Spin (Space)">SPIN</button></div>
+    <div class="ctl-right">
+      <button class="btn" id="autoBtn">AUTO</button>
+      <button class="btn" id="buyBtn">BUY FEATURE</button>
+      <button class="btn" id="turboBtn" title="Faster reels">TURBO</button>
+      <button class="btn round" id="infoBtn" aria-label="Paytable and rules">i</button>
+      <button class="btn round" id="setBtn" aria-label="Settings">⚙</button>
+      <button class="btn round" id="muteBtn" aria-label="Mute">♪</button>
+    </div>
+  </footer>
+  <div class="rg-bar" id="rgBar">
+    <strong>PLAY RESPONSIBLY</strong>
+    <span>Play credits only · no cash value · 18+</span>
+    <span>Session <b id="sessTime">0:00:00</b></span>
+    <span>Net <b id="sessNet">$0.00</b></span>
+    <span>RTP <b id="rtpVal">—</b></span>
+    <button id="rgBtn">Limits &amp; help</button>
+  </div>
+</div>
+
+<div id="modalRoot"></div>
+
+<script src="js/config.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/art.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

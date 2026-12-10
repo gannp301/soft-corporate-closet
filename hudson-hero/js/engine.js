@@ -1,0 +1,381 @@
+/* =============================================================================
+ * HUDSON HERO — engine.js
+ * -----------------------------------------------------------------------------
+ * Pure game math. No DOM, no timers, no audio. The browser UI (game.js) and
+ * the RTP simulator (tools/simulate.js) both call these functions, so what
+ * the simulator measures is exactly what the player gets.
+ *
+ * All prize amounts are in x total bet. Jackpot meters are passed in as a
+ * plain object and mutated in place (contribute / reset on award).
+ *
+ * Grid layout: grid[reel][row], reels 0-4 left to right, rows 0-2 top down.
+ * Glide board index: idx = reel * 3 + row.
+ * ========================================================================== */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./config.js'));
+  else root.HHEngine = factory(root.HH_CONFIG);
+})(typeof window !== 'undefined' ? window : this, function (CONFIG) {
+  'use strict';
+
+  var REELS = CONFIG.grid.reels, ROWS = CONFIG.grid.rows, CELLS = REELS * ROWS;
+  var SYM = CONFIG.symbols;
+  var PAYING = Object.keys(SYM).filter(function (k) { return SYM[k].kind === 'low' || SYM[k].kind === 'high'; });
+
+  /* ------------------------------------------------------------- RNG */
+  // Seedable PRNG for the simulator. The browser uses crypto-backed random.
+  function mulberry32(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function cryptoRng() {
+    if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+      var buf = new Uint32Array(1);
+      return function () { crypto.getRandomValues(buf); return buf[0] / 4294967296; };
+    }
+    return Math.random;
+  }
+
+  // Weighted tables: [{key, w}] -> {keys, cum, total}
+  function table(obj) {
+    var keys = [], cum = [], t = 0;
+    Object.keys(obj).forEach(function (k) { if (obj[k] > 0) { t += obj[k]; keys.push(k); cum.push(t); } });
+    return { keys: keys, cum: cum, total: t };
+  }
+  function tableFromList(list, keyFn) {
+    var keys = [], cum = [], t = 0;
+    list.forEach(function (e) { t += e.w; keys.push(keyFn ? keyFn(e) : e); cum.push(t); });
+    return { keys: keys, cum: cum, total: t };
+  }
+  function pick(tb, rng) {
+    var r = rng() * tb.total;
+    for (var i = 0; i < tb.cum.length; i++) if (r < tb.cum[i]) return tb.keys[i];
+    return tb.keys[tb.keys.length - 1];
+  }
+
+  var REEL_TABLES = {
+    base: CONFIG.reels.base.map(table),
+    free: CONFIG.reels.free.map(table)
+  };
+  // Same reels with MEDAL removed, used to redraw a second medal on one reel.
+  var REEL_TABLES_NO_MEDAL = {};
+  Object.keys(CONFIG.reels).forEach(function (set) {
+    REEL_TABLES_NO_MEDAL[set] = CONFIG.reels[set].map(function (w) {
+      var c = {}; Object.keys(w).forEach(function (k) { if (k !== 'MEDAL') c[k] = w[k]; }); return table(c);
+    });
+  });
+  var PLANE_TABLES = {
+    base: tableFromList(CONFIG.planeValues.base),
+    glide: tableFromList(CONFIG.planeValues.glide),
+    glideNoJp: tableFromList(CONFIG.planeValues.glide.filter(function (e) { return !e.jp; }))
+  };
+  var HUDSON_TABLE = tableFromList(CONFIG.glide.hudsonEffects, function (e) { return e.id; });
+  var GOLD_TABLE = tableFromList(CONFIG.glide.goldJackpot, function (e) { return e.jp; });
+
+  /* -------------------------------------------------------- jackpots */
+  function newMeters() {
+    var m = {};
+    Object.keys(CONFIG.jackpots).forEach(function (k) { m[k] = CONFIG.jackpots[k].seed; });
+    return m;
+  }
+  // Called once per PAID spin (not free spins, not glide respins).
+  function contribute(meters, betMultiple) {
+    var bm = betMultiple || 1;
+    Object.keys(CONFIG.jackpots).forEach(function (k) {
+      var j = CONFIG.jackpots[k];
+      if (j.progressive) meters[k] += j.rate * bm;
+    });
+  }
+  function jackpotValue(meters, tier) {
+    return CONFIG.jackpots[tier].progressive ? meters[tier] : CONFIG.jackpots[tier].seed;
+  }
+  // Pays the jackpot and resets a progressive to its seed.
+  function awardJackpot(meters, tier) {
+    var x = jackpotValue(meters, tier);
+    if (CONFIG.jackpots[tier].progressive) meters[tier] = CONFIG.jackpots[tier].seed;
+    return x;
+  }
+
+  function newPlane(tb, rng) {
+    var e = pick(tb, rng);
+    return e.jp ? { jp: e.jp, value: 0 } : { jp: null, value: e.v };
+  }
+
+  /* ---------------------------------------------------------- spins
+   * Draws one 5x3 screen. Base game = takeoff & climb-out from LaGuardia.
+   * opts.free: use the free-spin reel set and expanding wilds. */
+  function drawGrid(set, rng) {
+    var grid = [];
+    for (var r = 0; r < REELS; r++) {
+      var col = [], medal = false;
+      for (var y = 0; y < ROWS; y++) {
+        var s = pick(REEL_TABLES[set][r], rng);
+        if (s === 'MEDAL') {
+          if (medal) s = pick(REEL_TABLES_NO_MEDAL[set][r], rng); // max one per reel
+          else medal = true;
+        }
+        col.push({ sym: s });
+      }
+      grid.push(col);
+    }
+    return grid;
+  }
+
+  // 243 ways, left to right. Wild substitutes for paying symbols only.
+  function evaluateWays(grid, multiplier) {
+    var wins = [], total = 0, mult = multiplier || 1;
+    PAYING.forEach(function (s) {
+      var ways = 1, len = 0, positions = [], allWild = true;
+      for (var r = 0; r < REELS; r++) {
+        var n = 0;
+        for (var y = 0; y < ROWS; y++) {
+          var c = grid[r][y].sym;
+          if (c === s || c === 'WILD') { n++; positions.push([r, y]); if (c === s) allWild = false; }
+        }
+        if (!n) break;
+        ways *= n; len++;
+      }
+      if (len >= 3 && !allWild) {
+        // Trim positions to the reels that count.
+        positions = positions.filter(function (p) { return p[0] < len; });
+        var pay = SYM[s].pays[len - 3] * ways * mult;
+        wins.push({ sym: s, len: len, ways: ways, payX: pay, positions: positions });
+        total += pay;
+      }
+    });
+    return { wins: wins, totalX: total };
+  }
+
+  function spin(ctx, opts) {
+    opts = opts || {};
+    var rng = ctx.rng, set = opts.free ? 'free' : 'base';
+    var grid = drawGrid(set, rng);
+
+    // Free spins: every wild on reels 2-5 expands to cover its reel.
+    var expanded = [], multiplier = 1;
+    var preExpand = {};
+    if (opts.free) {
+      for (var r = 1; r < REELS; r++) {
+        if (grid[r].some(function (c) { return c.sym === 'WILD'; })) {
+          expanded.push(r);
+          preExpand[r] = grid[r].map(function (c) { return { sym: c.sym, value: c.sym === 'PLANE' ? 1 : undefined }; });
+          grid[r] = grid[r].map(function () { return { sym: 'WILD' }; });
+        }
+      }
+      if (expanded.length) multiplier = CONFIG.freeSpins.wildMultiplierEach * expanded.length;
+    }
+
+    // Planes carry values (the visual language of the coming glide).
+    var planeTb = opts.free ? PLANE_TABLES.glide : PLANE_TABLES.base;
+    var geese = 0, medals = 0, sullys = 0, planes = [];
+    for (r = 0; r < REELS; r++) for (var y = 0; y < ROWS; y++) {
+      var c = grid[r][y];
+      if (c.sym === 'PLANE') { var p = newPlane(planeTb, rng); c.value = p.value; c.jp = p.jp; planes.push([r, y]); }
+      else if (c.sym === 'GOOSE') geese++;
+      else if (c.sym === 'MEDAL') medals++;
+      else if (c.sym === 'SULLY') sullys++;
+    }
+
+    var ways = evaluateWays(grid, multiplier);
+    var result = {
+      grid: grid, free: !!opts.free, expanded: expanded, preExpand: preExpand, multiplier: multiplier,
+      wins: ways.wins, waysX: ways.totalX,
+      geese: geese, medals: medals,
+      collect: null,
+      glideTrigger: geese >= CONFIG.glide.triggerGeese,
+      freeTrigger: medals >= CONFIG.freeSpins.triggerMedals
+    };
+
+    // Captain Collect: Sully on reel 5 collects every plane value on screen
+    // (the Monopoly-Man role: he walks over and picks them up).
+    if (sullys && planes.length) {
+      var collected = [], sum = 0;
+      planes.forEach(function (pos) {
+        var cell = grid[pos[0]][pos[1]];
+        var x = cell.jp ? awardJackpot(ctx.meters, cell.jp) : cell.value;
+        collected.push({ pos: pos, x: x, jp: cell.jp });
+        sum += x;
+      });
+      result.collect = { sullys: sullys, items: collected, totalX: sum * sullys };
+    }
+    result.totalX = result.waysX + (result.collect ? result.collect.totalX : 0);
+    return result;
+  }
+
+  /* ---------------------------------------------------------- GLIDE
+   * Hold & Spin board fill. Story: both engines are out; the plane glides
+   * powerless toward the river. Every respin the altitude drops. Planes lock
+   * with values, Hudson Rivers modify the board, APU restarts the respins.
+   * Ends with a water landing, or (full board) engines restart: fly-away. */
+  function glideFromSpin(spinResult, ctx) {
+    var cells = new Array(CELLS).fill(null);
+    var g = spinResult.grid;
+    for (var r = 0; r < REELS; r++) for (var y = 0; y < ROWS; y++) {
+      var c = g[r][y], idx = r * ROWS + y;
+      if (c.sym === 'GOOSE') {
+        // The flock strikes: each goose becomes a descending plane with a value.
+        var p = newPlane(PLANE_TABLES.glide, ctx.rng);
+        cells[idx] = { type: 'PLANE', value: p.value, jp: p.jp, fromGoose: true };
+      } else if (c.sym === 'PLANE') {
+        cells[idx] = { type: 'PLANE', value: c.value, jp: c.jp };
+      }
+    }
+    return newGlide(cells, {});
+  }
+
+  // Bonus buy: a fresh board with N planes in random cells.
+  function glideFromBuy(ctx, startPlanes, hudsonBoost) {
+    var cells = new Array(CELLS).fill(null), free = [];
+    for (var i = 0; i < CELLS; i++) free.push(i);
+    for (var n = 0; n < startPlanes; n++) {
+      var k = Math.floor(ctx.rng() * free.length), idx = free.splice(k, 1)[0];
+      var p = newPlane(PLANE_TABLES.glide, ctx.rng);
+      cells[idx] = { type: 'PLANE', value: p.value, jp: p.jp };
+    }
+    return newGlide(cells, { hudsonBoost: hudsonBoost });
+  }
+
+  function newGlide(cells, opts) {
+    return {
+      cells: cells,
+      respins: CONFIG.glide.respins,
+      hudsonBoost: opts.hudsonBoost || 1,
+      landBoost: 1,        // debug/test only (?debug=1 fly-away test); always 1 in play
+      winAllX: 0,
+      jackpots: [],        // jackpots awarded during the feature [{tier, x}]
+      respinCount: 0,
+      done: false,
+      full: false
+    };
+  }
+
+  function lockedCount(st) { return st.cells.filter(Boolean).length; }
+  function creditSum(st) {
+    return st.cells.reduce(function (s, c) { return s + (c && !c.jp ? c.value : 0); }, 0);
+  }
+  function capX(x) { return Math.min(x, CONFIG.maxCellX); }
+  function upgrade(x) {
+    var L = CONFIG.upgradeLadder;
+    for (var i = 0; i < L.length; i++) if (L[i] > x) return L[i];
+    return capX(x * 2);
+  }
+
+  // One respin. Returns the events, in order, for the UI to animate.
+  function glideStep(st, ctx) {
+    if (st.done) return null;
+    var rng = ctx.rng, L = CONFIG.glide.land, ev = { landed: [], effects: [], apu: [], winAll: [] };
+    var pg = L.GOLD * st.hudsonBoost, ph = L.HUDSON * st.hudsonBoost;
+    var apus = 0;
+
+    st.respinCount++;
+    for (var i = 0; i < CELLS; i++) {
+      if (st.cells[i]) continue;
+      var r = rng();
+      if (r < pg) st.cells[i] = { type: 'GOLD', value: 0, jp: null, pending: true };
+      else if (r < pg + ph) st.cells[i] = { type: 'HUDSON', value: 0, jp: null, pending: true };
+      else if (r < pg + ph + L.PLANE * st.landBoost) {
+        var p = newPlane(PLANE_TABLES.glide, rng);
+        st.cells[i] = { type: 'PLANE', value: p.value, jp: p.jp };
+        ev.landed.push(i);
+        if (ctx.meters) ctx.meters.GRAND += CONFIG.glide.planeContributionX;
+      } else if (r < pg + ph + L.PLANE * st.landBoost + L.APU && apus < CONFIG.glide.maxApuPerRespin) {
+        apus++; ev.apu.push(i); // APU: power for the instruments, respins reset (not locked)
+      }
+    }
+
+    // Board as it looks before any Hudson River resolves (UI replays mods).
+    ev.before = snapshot(st);
+    ev.mods = [];
+
+    // Hudson Rivers resolve after the new planes, left to right.
+    for (i = 0; i < CELLS; i++) {
+      var c = st.cells[i];
+      if (!c || !c.pending) continue;
+      delete c.pending;
+      ev.landed.push(i);
+      if (c.type === 'HUDSON') {
+        c.value = newPlane(PLANE_TABLES.glideNoJp, rng).value; // a rescue boat carries a value
+        var eff = pick(HUDSON_TABLE, rng);
+        c.effect = eff;
+        if (eff === 'DOUBLE') {
+          st.cells.forEach(function (o, j) { if (o && !o.jp && j !== i) o.value = capX(o.value * 2); });
+        } else if (eff === 'UPGRADE') {
+          st.cells.forEach(function (o, j) { if (o && !o.jp && j !== i) o.value = upgrade(o.value); });
+        } else if (eff === 'ADD') {
+          c.value = capX(creditSum(st)); // Add & Double: this river holds the whole board again
+        }
+        ev.effects.push({ idx: i, effect: eff });
+        ev.mods.push({ kind: 'hudson', idx: i, effect: eff, after: snapshot(st) });
+      } else if (c.type === 'GOLD') {
+        // WIN ALL: pays every visible credit value now, plus a jackpot.
+        var all = creditSum(st);
+        var tier = pick(GOLD_TABLE, rng);
+        var jx = ctx.meters ? awardJackpot(ctx.meters, tier) : CONFIG.jackpots[tier].seed;
+        st.winAllX += all;
+        st.jackpots.push({ tier: tier, x: jx, source: 'gold' });
+        ev.winAll.push({ idx: i, x: all, tier: tier, jx: jx });
+        ev.mods.push({ kind: 'gold', idx: i, x: all, tier: tier, jx: jx, after: snapshot(st) });
+      }
+    }
+
+    if (ev.landed.length || ev.apu.length) st.respins = CONFIG.glide.respins;
+    else st.respins--;
+    if (lockedCount(st) === CELLS) { st.full = true; st.done = true; }
+    else if (st.respins <= 0) st.done = true;
+    ev.respins = st.respins; ev.done = st.done; ev.full = st.full;
+    return ev;
+  }
+
+  function snapshot(st) {
+    return st.cells.map(function (c) { return c ? { type: c.type, value: c.value, jp: c.jp, effect: c.effect || null, pending: !!c.pending } : null; });
+  }
+
+  // Pays out the board. Jackpot planes are awarded at the current meter.
+  function glideFinish(st, ctx) {
+    var creditsX = creditSum(st), jps = st.jackpots.slice();
+    st.cells.forEach(function (c) {
+      if (c && c.jp) jps.push({ tier: c.jp, x: ctx.meters ? awardJackpot(ctx.meters, c.jp) : CONFIG.jackpots[c.jp].seed, source: 'plane' });
+    });
+    if (st.full) {
+      var t = CONFIG.glide.fullBoardJackpot;
+      jps.push({ tier: t, x: ctx.meters ? awardJackpot(ctx.meters, t) : CONFIG.jackpots[t].seed, source: 'fullboard' });
+    }
+    var jpX = jps.reduce(function (s, j) { return s + j.x; }, 0);
+    return {
+      creditsX: creditsX, winAllX: st.winAllX, jackpots: jps, jackpotX: jpX,
+      totalX: creditsX + st.winAllX + jpX, full: st.full, locked: lockedCount(st)
+    };
+  }
+
+  // Runs a whole glide without animation (simulator, autoplay fast paths).
+  function runGlide(st, ctx) {
+    while (!st.done) glideStep(st, ctx);
+    return glideFinish(st, ctx);
+  }
+
+  /* ---------------------------------------------------------- gamble
+   * "Altitude Check": will the next altimeter readout be above or below the
+   * line? A fair 50/50 (gamble RTP is exactly 100%). */
+  function altitudeCheck(rng) {
+    var above = rng() < 0.5;
+    var t = CONFIG.gamble.threshold;
+    var ft = above ? t + 1 + Math.floor(rng() * 3000) : Math.floor(rng() * t);
+    return { above: above, feet: ft };
+  }
+
+  return {
+    CONFIG: CONFIG, REELS: REELS, ROWS: ROWS, CELLS: CELLS, PAYING: PAYING,
+    mulberry32: mulberry32, cryptoRng: cryptoRng,
+    newMeters: newMeters, contribute: contribute, jackpotValue: jackpotValue, awardJackpot: awardJackpot,
+    spin: spin, evaluateWays: evaluateWays,
+    glideFromSpin: glideFromSpin, glideFromBuy: glideFromBuy, glideStep: glideStep,
+    glideFinish: glideFinish, runGlide: runGlide, creditSum: creditSum, lockedCount: lockedCount,
+    altitudeCheck: altitudeCheck,
+    randomSymbol: function (rng, set) { return pick(REEL_TABLES[set || 'base'][Math.floor(rng() * REELS)], rng); }
+  };
+});
