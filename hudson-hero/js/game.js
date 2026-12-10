@@ -29,7 +29,7 @@
 
   /* ================================================================ state */
   var DEFAULT_SETTINGS = {
-    volume: 0.7, muted: false, music: true, turbo: false,
+    volume: 0.8, muted: false, music: true, turbo: false, soundMode: 'auto',
     silenceMode: C.timing.silence.mode, allowSkip: true,
     gamble: C.gamble.enabledByDefault, voice: false,
     realityMin: C.timing.realityCheckMin, sessionLimitMin: 0, lossLimit: 0
@@ -959,6 +959,7 @@
     var m = openModal('<h2>SETTINGS</h2>' +
       '<div class="row"><label>Volume</label><input type="range" id="sVol" min="0" max="1" step="0.05" value="' + st.volume + '"></div>' +
       '<div class="row"><label>Sound</label><select id="sMute">' + opt(false, st.muted, 'On') + opt(true, st.muted, 'Muted') + '</select><button class="btn" id="sTest">TEST SOUND</button></div>' +
+      '<div class="row"><label>Sound mode</label><select id="sMode">' + opt('auto', st.soundMode, 'Auto (recommended)') + opt('media', st.soundMode, 'Phone-compatible') + opt('web', st.soundMode, 'Standard (desktop)') + '</select></div>' +
       '<div class="row"><label>Music & silence tease</label><select id="sMusic">' + opt(true, st.music, 'On') + opt(false, st.music, 'Off') + '</select></div>' +
       '<div class="row"><label>Speak Sully’s lines (browser voice)</label><select id="sVoice">' + opt(false, st.voice, 'Off (subtitles only)') + opt(true, st.voice, 'On') + '</select></div>' +
       '<div class="row"><label>Turbo</label><select id="sTurbo">' + opt(false, st.turbo, 'Off') + opt(true, st.turbo, 'On') + '</select></div>' +
@@ -981,11 +982,9 @@
       if (st.muted) { st.muted = false; SND.setMuted(false); q('sMute').value = 'false'; updateHud(); }
       if (st.volume < 0.2) { st.volume = 0.7; SND.setVolume(0.7); q('sVol').value = 0.7; }
       SND.test();
-      setTimeout(function () {
-        var ok = SND.state() === 'running';
-        toast(ok ? 'SOUND IS ON · CHECK YOUR DEVICE VOLUME' : 'YOUR BROWSER IS BLOCKING SOUND · SEE HELP', ok ? 'green' : '', 3000);
-      }, 300);
+      setTimeout(soundReport, 700);
     };
+    q('sMode').onchange = function () { st.soundMode = this.value; SND.setPref(st.soundMode); SND.test(); };
     q('sMusic').onchange = function () { st.music = bool(this.value); SND.setMusic(st.music); };
     q('sVoice').onchange = function () { st.voice = bool(this.value); };
     q('sTurbo').onchange = function () { st.turbo = bool(this.value); updateHud(); };
@@ -1018,6 +1017,19 @@
     }
     S.settings.silenceMode = saveSilence;
     roundX = 0; busy = false; updateHud();
+  }
+
+  // Shown after TEST SOUND: what the browser reports, in plain words.
+  function soundReport() {
+    var i = SND.info();
+    var m = openModal('<h2>SOUND CHECK</h2><p>You should have just heard a short four-note jingle.</p>' +
+      '<table class="kv"><tr><td>Sound mode</td><td>' + esc(i.mode) + ' (' + esc(i.pref) + ')</td></tr>' +
+      '<tr><td>Web Audio</td><td>' + esc(i.webAudio) + '</td></tr><tr><td>Sounds ready</td><td>' + esc(i.sounds) + '</td></tr>' +
+      '<tr><td>Audio players</td><td>' + esc(i.players) + '</td></tr><tr><td>iPhone/iPad</td><td>' + (i.ios ? 'yes' : 'no') + '</td></tr></table>' +
+      '<p class="note">No jingle? Turn the volume up, flip off silent mode, and open the file in Safari or Chrome itself rather than a preview inside another app. ' +
+      'Then try the other Sound mode. If it is still silent, send these lines to whoever is helping you.</p>' +
+      '<div class="actions"><button class="btn" id="rAgain">PLAY AGAIN</button><button class="btn gold" data-close>OK</button></div>', { cls: 'sm' });
+    m.el.querySelector('#rAgain').onclick = function () { SND.test(); };
   }
 
   function openAutoplay() {
@@ -1154,7 +1166,7 @@
     $('muteBtn').onclick = function () { S.settings.muted = !S.settings.muted; SND.setMuted(S.settings.muted); save(); updateHud(); };
     $('silenceSkip').onclick = function () { skip(); };
     // Every tap or key press retries the audio unlock (mobile browsers).
-    ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) {
+    ['pointerdown', 'touchend', 'click', 'keydown'].forEach(function (ev) {
       document.addEventListener(ev, function () { SND.resume(); }, { capture: true, passive: true });
     });
     stage.addEventListener('click', function (e) { if (busy && !e.target.closest('button')) skip(); });
@@ -1190,7 +1202,7 @@
     renderJackpots(); buildReels(); sullyInit(); bind(); layout();
     setRehearsal(); setAltitude(0); setPhase('takeoff');
     $('rtpVal').textContent = C.rtp.total + '%';
-    SND.setVolume(S.settings.volume); SND.setMuted(S.settings.muted); SND.setMusic(S.settings.music);
+    SND.setVolume(S.settings.volume); SND.setMuted(S.settings.muted); SND.setMusic(S.settings.music); SND.setPref(S.settings.soundMode);
     updateHud();
     var fi = 0, fact = $('loadFact');
     fact.textContent = FACTS[0];

@@ -1,200 +1,367 @@
 /* =============================================================================
  * HUDSON HERO — audio.js
  * -----------------------------------------------------------------------------
- * PLACEHOLDER AUDIO, synthesised with the Web Audio API so the game needs no
- * sound files. Each cue maps to a final recorded asset (see README "Audio"):
- * jet engines, bird-strike impact, cockpit ambience, chimes, water, boats.
- * Volume and mute persist in settings. Nothing plays until the player taps
- * "Board" on the loading screen (browser autoplay rules).
+ * PLACEHOLDER AUDIO, synthesised in the browser so the game needs no sound
+ * files. Each cue maps to a final recorded asset (see README "Audio").
+ *
+ * How it works:
+ *  1. At load, every cue is rendered once with an OfflineAudioContext and
+ *     normalised to a set loudness, with enough high-frequency content to
+ *     come through phone speakers.
+ *  2. Playback has two modes:
+ *     - 'web'   Web Audio buffers (desktop browsers). Volume slider and
+ *               engine pitch ramps work.
+ *     - 'media' Plain <audio> elements playing WAV copies of the cues
+ *               (iPhone/iPad). Media elements play with the silent switch on
+ *               and work in more in-app browsers. A pool of elements is
+ *               unlocked on the first tap, as mobile browsers require.
+ *     'auto' picks media on iPhone/iPad, web elsewhere, and falls back to
+ *     media if Web Audio stays blocked after a tap.
+ * Nothing plays until the player taps (browser autoplay rules).
  * ========================================================================== */
 (function (root) {
   'use strict';
-  var ctx = null, master = null, musicBus = null, sfxBus = null;
-  var volume = 0.7, muted = false, musicOn = true;
-  var loops = {};
-
-  function init() {
-    if (ctx) return;
-    var AC = root.AudioContext || root.webkitAudioContext;
-    if (!AC) return;
-    ctx = new AC();
-    master = ctx.createGain(); master.connect(ctx.destination);
-    sfxBus = ctx.createGain(); sfxBus.connect(master);
-    musicBus = ctx.createGain(); musicBus.connect(master);
-    apply();
-  }
-  /* Mobile unlock. Browsers only allow sound after a tap, and iPhones mute
-   * Web Audio when the ring/silent switch is on. Each tap calls unlock():
-   *  - resume the AudioContext and play one silent sample (classic unlock)
-   *  - ask for a "playback" audio session (Safari 16.4+ / iOS 17+), which
-   *    plays even with the silent switch on
-   *  - on older iOS, keep a silent <audio> element playing, which moves the
-   *    page into the same playback category */
-  var silentEl = null;
+  var AC = root.AudioContext || root.webkitAudioContext;
+  var OAC = root.OfflineAudioContext || root.webkitOfflineAudioContext;
   var isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  function silentWavUrl() {
-    var sr = 8000, n = 4000, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
-    function w(o, str) { for (var i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); }
-    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
-    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-    v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
-    w(36, 'data'); v.setUint32(40, n * 2, true);
-    return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
-  }
-  function unlock() {
-    init();
-    if (!ctx) return;
-    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
-    if (ctx.state !== 'running') { try { ctx.resume(); } catch (e) {} }
-    try {
-      var b = ctx.createBuffer(1, 1, 22050), src = ctx.createBufferSource();
-      src.buffer = b; src.connect(ctx.destination); src.start(0);
-    } catch (e) {}
-    if (isIOS && !navigator.audioSession) {
-      try {
-        if (!silentEl) {
-          silentEl = document.createElement('audio');
-          silentEl.setAttribute('x-webkit-airplay', 'deny');
-          silentEl.preload = 'auto'; silentEl.loop = true; silentEl.src = silentWavUrl();
-        }
-        if (silentEl.paused) { var pr = silentEl.play(); if (pr && pr.catch) pr.catch(function () {}); }
-      } catch (e) {}
+  var SR = 44100;
+
+  var volume = 0.8, muted = false, musicOn = true, pref = 'auto', mode = null;
+  var engineLevel = 0, ambOn = false, unlockedOnce = false;
+
+  /* ------------------------------------------------ offline synthesis
+   * These helpers only run while a cue is being rendered: `c` is the
+   * OfflineAudioContext and `out` its input. */
+  var c = null, out = null, NOISE = null;
+  function noise() {
+    if (!NOISE) {
+      var len = c.sampleRate * 2, b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0);
+      for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      NOISE = b;
     }
+    var s = c.createBufferSource(); s.buffer = NOISE; s.loop = true; return s;
   }
-  document.addEventListener('visibilitychange', function () {
-    if (document.hidden && silentEl) silentEl.pause();
-  });
-
-  function apply() {
-    if (!master) return;
-    master.gain.setTargetAtTime(muted ? 0 : volume, ctx.currentTime, 0.05);
-    musicBus.gain.setTargetAtTime(musicOn ? 0.6 : 0, ctx.currentTime, 0.05);
-  }
-  function now() { return ctx ? ctx.currentTime : 0; }
-
-  function noiseBuffer(sec) {
-    var len = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0);
-    for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    return b;
-  }
-  var NOISE = null;
-  function noise() { if (!NOISE) NOISE = noiseBuffer(2); var s = ctx.createBufferSource(); s.buffer = NOISE; s.loop = true; return s; }
-
   function env(g, t, a, peak, d, sustain, r) {
-    g.gain.cancelScheduledValues(t);
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(peak, t + a);
     g.gain.exponentialRampToValueAtTime(Math.max(sustain, 0.0001), t + a + d);
-    if (r != null) g.gain.exponentialRampToValueAtTime(0.0001, t + a + d + r);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + a + d + r);
   }
-
-  function tone(freq, dur, type, peak, when, bus) {
-    if (!ctx) return;
-    var t = now() + (when || 0), o = ctx.createOscillator(), g = ctx.createGain();
+  function tone(freq, dur, type, peak, when) {
+    var t = when || 0, o = c.createOscillator(), g = c.createGain();
     o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
-    o.connect(g); g.connect(bus || sfxBus);
-    env(g, t, 0.01, peak || 0.2, dur * 0.3, (peak || 0.2) * 0.4, dur * 0.7);
-    o.start(t); o.stop(t + dur + 0.1);
+    o.connect(g); g.connect(out);
+    env(g, t, 0.01, peak, dur * 0.3, peak * 0.4, dur * 0.7);
+    o.start(t); o.stop(t + dur + 0.05);
   }
-  function burst(dur, filterType, freq, peak, when, q) {
-    if (!ctx) return;
-    var t = now() + (when || 0), n = noise(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-    f.type = filterType; f.frequency.setValueAtTime(freq, t); if (q) f.Q.value = q;
-    n.connect(f); f.connect(g); g.connect(sfxBus);
+  function sweep(f0, f1, dur, type, peak, when) {
+    var t = when || 0, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    o.connect(g); g.connect(out);
+    env(g, t, 0.02, peak, dur * 0.3, peak * 0.6, dur * 0.7);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  function burst(dur, type, freq, peak, when, q) {
+    var t = when || 0, n = noise(), f = c.createBiquadFilter(), g = c.createGain();
+    f.type = type; f.frequency.setValueAtTime(freq, t); if (q) f.Q.value = q;
+    n.connect(f); f.connect(g); g.connect(out);
     env(g, t, 0.005, peak, dur * 0.2, peak * 0.3, dur * 0.8);
-    n.start(t); n.stop(t + dur + 0.1);
-    return f;
+    n.start(t); n.stop(t + dur + 0.05);
+  }
+  function noiseSweep(f0, f1, dur, peak, when, q) {
+    var t = when || 0, n = noise(), f = c.createBiquadFilter(), g = c.createGain();
+    f.type = 'bandpass'; f.Q.value = q || 0.8;
+    f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    n.connect(f); f.connect(g); g.connect(out);
+    env(g, t, 0.05, peak, dur * 0.4, peak * 0.7, dur * 0.6);
+    n.start(t); n.stop(t + dur + 0.05);
+  }
+  function steady(build, dur) { // constant-level layer for seamless loops
+    var g = c.createGain(); g.gain.value = 1; g.connect(out); build(g, dur);
+  }
+  function arp(notes, step, type, peak, len) { notes.forEach(function (f, i) { tone(f, len || 0.35, type, peak, i * step); tone(f * 2, (len || 0.35) * 0.6, 'sine', peak * 0.25, i * step); }); }
+
+  /* Cue table: [seconds, target peak 0..1, render fn, isMusic]. */
+  var CUES = {
+    click:     [0.15, 0.35, function () { tone(1200, 0.05, 'square', 0.5); }],
+    spinStart: [0.40, 0.35, function () { noiseSweep(900, 3200, 0.3, 0.7); }],
+    reelStop:  [0.30, 0.60, function () { burst(0.05, 'bandpass', 2600, 0.8, 0, 1.2); tone(220, 0.14, 'triangle', 0.9); tone(440, 0.08, 'square', 0.25); }],
+    tension:   [0.75, 0.45, function () { tone(330, 0.6, 'sawtooth', 0.4); tone(349, 0.6, 'sawtooth', 0.4, 0.05); }],
+    goose:     [0.45, 0.55, function () { sweep(640, 470, 0.14, 'square', 0.6); sweep(610, 450, 0.18, 'square', 0.6, 0.16); }],
+    win:       [0.90, 0.70, function () { arp([659, 784, 988], 0.09, 'triangle', 0.5); }],
+    winBig:    [1.10, 0.80, function () { arp([523, 659, 784, 1047, 1319], 0.09, 'triangle', 0.5); }],
+    tick:      [0.08, 0.25, function () { tone(2200, 0.03, 'square', 0.5); }],
+    chime:     [1.40, 0.60, function () { tone(1047, 0.8, 'sine', 0.7); tone(1319, 0.9, 'sine', 0.5, 0.22); }],
+    birdStrike:[5.00, 0.95, function () {
+      [0, 0.12, 0.3, 0.42].forEach(function (w) { burst(0.25, 'lowpass', 700, 1, w); burst(0.12, 'bandpass', 1500, 0.7, w, 1); tone(110, 0.3, 'sine', 0.7, w); });
+      burst(1.2, 'bandpass', 1800, 0.3, 0.5, 2);
+      noiseSweep(1500, 300, 4, 0.35, 0.5); sweep(220, 60, 4, 'sawtooth', 0.12, 0.5); // engines run down
+    }],
+    masterCaution: [1.70, 0.55, function () { for (var i = 0; i < 3; i++) { tone(988, 0.18, 'square', 0.5, i * 0.5); tone(740, 0.18, 'square', 0.5, i * 0.5 + 0.2); } }],
+    step:      [0.15, 0.30, function () { burst(0.06, 'bandpass', 1500, 0.8, 0, 1.5); burst(0.08, 'lowpass', 600, 0.6); }],
+    lock:      [0.45, 0.60, function () { tone(392, 0.25, 'triangle', 0.9); tone(784, 0.2, 'sine', 0.4, 0.02); }],
+    hudson:    [1.10, 0.70, function () { burst(0.6, 'bandpass', 1200, 0.5, 0, 1.5); arp([784, 988, 1175, 1568], 0.07, 'sine', 0.5, 0.4); }],
+    gold:      [1.30, 0.80, function () { arp([523, 659, 784, 1047, 1319, 1568, 2093], 0.07, 'triangle', 0.5, 0.6); }, true],
+    apu:       [1.10, 0.55, function () { sweep(300, 900, 0.6, 'sawtooth', 0.4); tone(900, 0.5, 'sine', 0.5, 0.4); }],
+    respin:    [0.30, 0.30, function () { burst(0.15, 'highpass', 3000, 0.6); }],
+    splash:    [2.80, 0.85, function () { burst(1.6, 'lowpass', 1800, 1); burst(2.2, 'bandpass', 700, 0.6, 0.2, 0.8); }],
+    horn:      [1.50, 0.60, function () { tone(196, 1.2, 'sawtooth', 0.6); tone(294, 1.2, 'sawtooth', 0.4); }],
+    fanfare:   [1.90, 0.80, function () { arp([392, 523, 659, 784, 659, 784, 1047], 0.16, 'triangle', 0.5, 0.5); }, true],
+    jackpot:   [1.10, 0.70, function () { for (var i = 0; i < 10; i++) tone(1047 + (i % 2) * 262, 0.15, 'square', 0.5, i * 0.08); }, true],
+    silenceTease: [4.70, 0.30, function () { tone(220, 3, 'sine', 0.5); tone(330, 3, 'sine', 0.35, 1.5); }, true],
+    lose:      [0.65, 0.50, function () { tone(330, 0.2, 'sine', 0.8); tone(247, 0.3, 'sine', 0.8, 0.15); }],
+    spoolUp:   [3.30, 0.80, function () { noiseSweep(300, 1600, 3, 0.5); sweep(60, 180, 3, 'sawtooth', 0.25); sweep(400, 1300, 3, 'sine', 0.15); }],
+    test:      [1.00, 0.85, function () { arp([523, 659, 784, 1047], 0.12, 'triangle', 0.5, 0.4); }],
+    // seamless loops
+    engineLoop:[3.00, 0.22, function () { steady(function (g, d) {
+      var n = noise(), f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1000; f.Q.value = 0.7;
+      var ng = c.createGain(); ng.gain.value = 0.5; n.connect(f); f.connect(ng); ng.connect(g); n.start(0); n.stop(d);
+      var o = c.createOscillator(), og = c.createGain(); o.type = 'sawtooth'; o.frequency.value = 110; og.gain.value = 0.15; o.connect(og); og.connect(g); o.start(0); o.stop(d);
+      var w = c.createOscillator(), wg = c.createGain(); w.frequency.value = 1180; wg.gain.value = 0.04; w.connect(wg); wg.connect(g); w.start(0); w.stop(d);
+    }, 3); }],
+    ambLoop:   [4.00, 0.30, function () { steady(function (g, d) {
+      var n = noise(), f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 600;
+      n.connect(f); f.connect(g); n.start(0); n.stop(d);
+      var h = c.createOscillator(), hg = c.createGain(); h.frequency.value = 400; hg.gain.value = 0.05; h.connect(hg); hg.connect(g); h.start(0); h.stop(d);
+    }, 4); }]
+  };
+  var LOOP_NAMES = { engineLoop: 1, ambLoop: 1 };
+  var buffers = {}, wavUrls = {}, renderedCount = 0, renderFailed = false;
+
+  function renderCue(name) {
+    var def = CUES[name];
+    return new Promise(function (res) {
+      var oc;
+      try { oc = new OAC(1, Math.ceil(def[0] * SR), SR); } catch (e) { renderFailed = true; res(null); return; }
+      c = oc; NOISE = null;
+      out = oc.createGain(); out.gain.value = 1; out.connect(oc.destination);
+      try { def[2](); } catch (e) { /* keep going: one bad cue should not silence the rest */ }
+      c = null; out = null; NOISE = null;
+      var done = false;
+      function finish(buf) {
+        if (done) return; done = true;
+        if (buf) { // normalise to the cue's target loudness
+          var d = buf.getChannelData(0), peak = 0, i;
+          for (i = 0; i < d.length; i++) { var v = Math.abs(d[i]); if (v > peak) peak = v; }
+          if (peak > 0) { var k = def[1] / peak; for (i = 0; i < d.length; i++) d[i] *= k; }
+          if (LOOP_NAMES[name]) { // short fades at the seam
+            var fade = Math.floor(SR * 0.01);
+            for (i = 0; i < fade; i++) { d[i] *= i / fade; d[d.length - 1 - i] *= i / fade; }
+          }
+          buffers[name] = buf; renderedCount++;
+        }
+        res(buf);
+      }
+      oc.oncomplete = function (e) { finish(e.renderedBuffer); };
+      try { var p = oc.startRendering(); if (p && p.then) p.then(finish, function () { finish(null); }); } catch (e) { finish(null); }
+    });
+  }
+  function renderAll() {
+    if (!OAC) { renderFailed = true; return; }
+    var names = Object.keys(CUES), i = 0;
+    (function next() { if (i < names.length) renderCue(names[i++]).then(next); })();
   }
 
-  // Engine drone: filtered noise + low saw. level 0..1 sets spool.
-  function engineLoop(level) {
-    if (!ctx) return;
-    if (!loops.engine) {
-      var n = noise(), f = ctx.createBiquadFilter(), g = ctx.createGain(), o = ctx.createOscillator(), og = ctx.createGain();
-      f.type = 'bandpass'; f.frequency.value = 600; f.Q.value = 0.7;
-      o.type = 'sawtooth'; o.frequency.value = 90; og.gain.value = 0.03;
-      n.connect(f); f.connect(g); o.connect(og); og.connect(g); g.connect(sfxBus); g.gain.value = 0;
-      n.start(); o.start();
-      loops.engine = { n: n, f: f, g: g, o: o };
-    }
-    var e = loops.engine, t = now();
-    e.g.gain.setTargetAtTime(0.09 * level, t, 0.4);
-    e.f.frequency.setTargetAtTime(300 + 1400 * level, t, 0.6);
-    e.o.frequency.setTargetAtTime(50 + 120 * level, t, 0.6);
+  function wavUrl(name) {
+    if (wavUrls[name]) return wavUrls[name];
+    var buf = buffers[name]; if (!buf) return null;
+    var d = buf.getChannelData(0), n = d.length, ab = new ArrayBuffer(44 + n * 2), v = new DataView(ab);
+    function w(o, s) { for (var i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); }
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, buf.sampleRate, true); v.setUint32(28, buf.sampleRate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    w(36, 'data'); v.setUint32(40, n * 2, true);
+    for (var i = 0; i < n; i++) { var s = Math.max(-1, Math.min(1, d[i])); v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
+    wavUrls[name] = URL.createObjectURL(new Blob([ab], { type: 'audio/wav' }));
+    return wavUrls[name];
   }
-  function engineSpool(to, sec) {
-    if (!ctx || !loops.engine) engineLoop(0.01);
-    var e = loops.engine, t = now();
-    e.g.gain.cancelScheduledValues(t); e.g.gain.setValueAtTime(e.g.gain.value, t);
-    e.g.gain.linearRampToValueAtTime(Math.max(0.0001, 0.09 * to), t + sec);
-    e.f.frequency.cancelScheduledValues(t); e.f.frequency.setValueAtTime(e.f.frequency.value, t);
-    e.f.frequency.linearRampToValueAtTime(300 + 1400 * to, t + sec);
-    e.o.frequency.cancelScheduledValues(t); e.o.frequency.setValueAtTime(e.o.frequency.value, t);
-    e.o.frequency.linearRampToValueAtTime(50 + 120 * to, t + sec);
+  var SILENT_URL = (function () {
+    var n = 2205, ab = new ArrayBuffer(44 + n * 2), v = new DataView(ab);
+    function w(o, s) { for (var i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); }
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 22050, true); v.setUint32(28, 44100, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    w(36, 'data'); v.setUint32(40, n * 2, true);
+    return URL.createObjectURL(new Blob([ab], { type: 'audio/wav' }));
+  })();
+
+  /* ------------------------------------------------ 'web' playback */
+  var wctx = null, wmaster = null, wsfx = null, wmusic = null, wbuf = {}, wloops = {};
+  function ensureWeb() {
+    if (wctx || !AC) return;
+    try { wctx = new AC(); } catch (e) { return; }
+    wmaster = wctx.createGain(); wmaster.connect(wctx.destination);
+    wsfx = wctx.createGain(); wsfx.connect(wmaster);
+    wmusic = wctx.createGain(); wmusic.connect(wmaster);
+    applyWeb();
+  }
+  function applyWeb() {
+    if (!wctx) return;
+    wmaster.gain.value = muted ? 0 : volume;
+    wmusic.gain.value = musicOn ? 1 : 0;
+  }
+  function webBuffer(name) { // copy into this context (older Safari won't share buffers)
+    if (wbuf[name]) return wbuf[name];
+    var src = buffers[name]; if (!src) return null;
+    var b = wctx.createBuffer(1, src.length, src.sampleRate);
+    b.getChannelData(0).set(src.getChannelData(0));
+    return (wbuf[name] = b);
+  }
+  function wplay(name) {
+    if (!wctx) return;
+    var b = webBuffer(name); if (!b) return;
+    var s = wctx.createBufferSource(); s.buffer = b;
+    s.connect(CUES[name][3] ? wmusic : wsfx); s.start(0);
+  }
+  function wloop(name) {
+    if (wloops[name]) return wloops[name];
+    var b = webBuffer(name); if (!b) return null;
+    var s = wctx.createBufferSource(), g = wctx.createGain();
+    s.buffer = b; s.loop = true; g.gain.value = 0;
+    s.connect(g); g.connect(wsfx); s.start(0);
+    return (wloops[name] = { s: s, g: g });
+  }
+  function webEngine(level, sec) {
+    if (!wctx) return;
+    var L = wloop('engineLoop'); if (!L) return;
+    var t = wctx.currentTime, gain = level > 0.02 ? 0.4 + 0.6 * level : 0, rate = 0.7 + 0.6 * level;
+    L.g.gain.cancelScheduledValues(t); L.g.gain.setValueAtTime(L.g.gain.value, t); L.g.gain.linearRampToValueAtTime(gain, t + Math.max(0.05, sec));
+    L.s.playbackRate.cancelScheduledValues(t); L.s.playbackRate.setValueAtTime(L.s.playbackRate.value, t); L.s.playbackRate.linearRampToValueAtTime(rate, t + Math.max(0.05, sec));
+  }
+  function webAmb(on) {
+    if (!wctx) return;
+    var L = wloop('ambLoop'); if (!L) return;
+    var t = wctx.currentTime;
+    L.g.gain.cancelScheduledValues(t); L.g.gain.setValueAtTime(L.g.gain.value, t); L.g.gain.linearRampToValueAtTime(on ? 1 : 0, t + (on ? 1.5 : 0.5));
   }
 
-  // Cockpit ambience for the silence: wind over the airframe, avionics hum.
-  function ambience(on) {
-    if (!ctx) return;
-    if (on && !loops.amb) {
-      var n = noise(), f = ctx.createBiquadFilter(), g = ctx.createGain(), hum = ctx.createOscillator(), hg = ctx.createGain();
-      f.type = 'lowpass'; f.frequency.value = 420;
-      hum.type = 'sine'; hum.frequency.value = 400; hg.gain.value = 0.006;
-      n.connect(f); f.connect(g); hum.connect(hg); hg.connect(g); g.connect(sfxBus);
-      g.gain.value = 0.0001; g.gain.setTargetAtTime(0.06, now(), 1.2);
-      n.start(); hum.start();
-      loops.amb = { n: n, g: g, hum: hum };
-    } else if (!on && loops.amb) {
-      var a = loops.amb; loops.amb = null;
-      a.g.gain.setTargetAtTime(0.0001, now(), 0.4);
-      setTimeout(function () { try { a.n.stop(); a.hum.stop(); } catch (e) {} }, 1500);
+  /* ------------------------------------------------ 'media' playback */
+  var pool = [], POOL = 10, loopEl = {}, rr = 0;
+  function makeEl() {
+    var a = document.createElement('audio');
+    a.preload = 'auto'; a.setAttribute('playsinline', ''); a.setAttribute('x-webkit-airplay', 'deny');
+    a.src = SILENT_URL; a._cue = null; a._unlocked = false;
+    return a;
+  }
+  function ensureMedia() {
+    if (pool.length) return;
+    for (var i = 0; i < POOL; i++) pool.push(makeEl());
+    loopEl.engineLoop = makeEl(); loopEl.ambLoop = makeEl();
+  }
+  function unlockEl(a) {
+    if (a._unlocked) return;
+    try {
+      var p = a.play();
+      if (p && p.then) p.then(function () { a._unlocked = true; if (!a._cue) a.pause(); }, function () {});
+      else { a._unlocked = true; if (!a._cue) a.pause(); }
+    } catch (e) {}
+  }
+  function allEls() { return pool.concat([loopEl.engineLoop, loopEl.ambLoop]).filter(Boolean); }
+  function mplay(name) {
+    var url = wavUrl(name); if (!url) return;
+    var a = null, i;
+    for (i = 0; i < pool.length; i++) { var cand = pool[(rr + i) % pool.length]; if (cand._unlocked && (cand.paused || cand.ended)) { a = cand; break; } }
+    if (!a) { a = pool[rr % pool.length]; }
+    rr = (rr + 1) % pool.length;
+    a._cue = name; a.loop = false; a.src = url;
+    a.volume = volume; a.muted = muted;
+    try { var p = a.play(); if (p && p.then) p.then(function () { a._unlocked = true; }, function () {}); } catch (e) {}
+  }
+  function mloop(name, on) {
+    var a = loopEl[name]; if (!a) return;
+    if (on && !muted) {
+      var url = wavUrl(name); if (!url) return;
+      if (a._cue !== name) { a._cue = name; a.src = url; a.loop = true; }
+      a.volume = volume; a.muted = false;
+      if (a.paused) { try { var p = a.play(); if (p && p.then) p.then(function () { a._unlocked = true; }, function () {}); } catch (e) {} }
+    } else if (!a.paused) a.pause();
+  }
+
+  /* ------------------------------------------------ mode + unlock */
+  function setMode(m) {
+    if (m === mode) return;
+    // silence the old mode's loops, then replay the wanted loops in the new one
+    if (mode === 'web') { webEngine(0, 0.05); webAmb(false); }
+    if (mode === 'media') { mloop('engineLoop', false); mloop('ambLoop', false); }
+    mode = m;
+    applyLoops(0.3);
+  }
+  function decideMode() {
+    if (pref === 'web' && AC) return setMode('web');
+    if (pref === 'media' && OAC) return setMode('media');
+    setMode((isIOS || !AC) && OAC ? 'media' : 'web');
+  }
+  function applyLoops(sec) {
+    if (mode === 'web') { webEngine(engineLevel, sec); webAmb(ambOn); }
+    else if (mode === 'media') { mloop('engineLoop', engineLevel > 0.05); mloop('ambLoop', ambOn); }
+  }
+  // Called on every tap / key press (see game.js).
+  function unlock() {
+    ensureWeb(); ensureMedia();
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    if (wctx) {
+      if (wctx.state !== 'running') { try { wctx.resume(); } catch (e) {} }
+      try { var s = wctx.createBufferSource(); s.buffer = wctx.createBuffer(1, 1, 22050); s.connect(wctx.destination); s.start(0); } catch (e) {}
+    }
+    allEls().forEach(unlockEl);
+    if (!unlockedOnce) {
+      unlockedOnce = true;
+      decideMode();
+      // Auto: if Web Audio is still blocked after a tap, switch to media.
+      if (pref === 'auto' && mode === 'web') setTimeout(function () { if (mode === 'web' && (!wctx || wctx.state !== 'running') && OAC) setMode('media'); }, 900);
     }
   }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { allEls().forEach(function (a) { if (!a.paused) a.pause(); }); }
+    else applyLoops(0.3);
+  });
+
+  function play(name) {
+    if (muted || !CUES[name]) return;
+    if (CUES[name][3] && !musicOn) return;
+    if (mode === 'media') mplay(name); else if (mode === 'web') wplay(name);
+  }
+  function setEngine(level, sec) { engineLevel = level; if (mode === 'web') webEngine(level, sec); else if (mode === 'media') mloop('engineLoop', level > 0.05); }
+  function cue(name) { return function () { play(name); }; }
+
+  renderAll();
 
   var A = {
-    init: init,
     resume: unlock,
-    // 'running' when sound can play; 'suspended' or 'unsupported' when not.
-    state: function () { return ctx ? ctx.state : 'unsupported'; },
-    test: function () { unlock(); [523, 659, 784, 1047].forEach(function (f, i) { tone(f, 0.4, 'triangle', 0.2, i * 0.12); }); },
-    setVolume: function (v) { volume = v; apply(); },
-    setMuted: function (m) { muted = m; apply(); },
-    setMusic: function (m) { musicOn = m; apply(); },
+    setVolume: function (v) { volume = v; applyWeb(); allEls().forEach(function (a) { a.volume = v; }); },
+    setMuted: function (m) { muted = m; applyWeb(); allEls().forEach(function (a) { a.muted = m; }); applyLoops(0.2); },
+    setMusic: function (m) { musicOn = m; applyWeb(); },
+    setPref: function (p) { pref = p || 'auto'; if (unlockedOnce) decideMode(); },
     get muted() { return muted; },
+    // Diagnostics for the Test Sound panel.
+    info: function () {
+      return {
+        mode: mode || 'not started (tap first)', pref: pref, ios: isIOS,
+        webAudio: wctx ? wctx.state : (AC ? 'not created' : 'unsupported'),
+        sounds: renderedCount + '/' + Object.keys(CUES).length + (renderFailed ? ' (render failed)' : ''),
+        players: pool.filter(function (a) { return a._unlocked; }).length + '/' + pool.length + ' unlocked',
+        session: navigator.audioSession ? navigator.audioSession.type : 'n/a'
+      };
+    },
+    test: function () { unlock(); play('test'); },
 
-    click: function () { tone(880, 0.06, 'square', 0.04); },
-    spinStart: function () { burst(0.25, 'highpass', 2000, 0.05); },
-    reelStop: function (i) { tone(140 - i * 6, 0.12, 'triangle', 0.18); burst(0.06, 'lowpass', 900, 0.08); },
-    tension: function () { tone(220, 0.5, 'sawtooth', 0.04); tone(233, 0.5, 'sawtooth', 0.04, 0.05); },
-    goose: function () { tone(520, 0.12, 'square', 0.05); tone(470, 0.16, 'square', 0.05, 0.12); },
-    win: function (big) {
-      var notes = big ? [523, 659, 784, 1047, 1319] : [659, 784, 988];
-      notes.forEach(function (f, i) { tone(f, 0.35, 'triangle', 0.12, i * 0.09, musicBus); });
+    click: cue('click'), spinStart: cue('spinStart'), tension: cue('tension'), goose: cue('goose'),
+    reelStop: cue('reelStop'), tick: cue('tick'), chime: cue('chime'), masterCaution: cue('masterCaution'),
+    step: cue('step'), lock: cue('lock'), hudson: cue('hudson'), gold: cue('gold'), apu: cue('apu'),
+    respin: cue('respin'), splash: cue('splash'), horn: cue('horn'), fanfare: cue('fanfare'),
+    jackpot: cue('jackpot'), silenceTease: cue('silenceTease'), lose: cue('lose'),
+    win: function (big) { play(big ? 'winBig' : 'win'); },
+    // Bird strike: impact, compressor bangs, engines run down (baked into the cue).
+    birdStrike: function () { play('birdStrike'); setEngine(0, 3.5); },
+    engine: function (level) { setEngine(level, 0.8); },
+    engineSpool: function (to, sec) {
+      if (to > 0.5) {
+        play('spoolUp');
+        if (mode === 'web') setEngine(to, sec);
+        else setTimeout(function () { setEngine(to, 0); }, sec * 800);
+      } else setEngine(to, sec);
     },
-    tick: function () { tone(1600, 0.03, 'square', 0.02); },
-    chime: function () { tone(1047, 0.8, 'sine', 0.12); tone(1319, 0.9, 'sine', 0.08, 0.22); }, // cabin chime
-    // Bird strike: thumps, compressor surge bangs, then engines run down.
-    birdStrike: function () {
-      if (!ctx) return;
-      [0, 0.12, 0.3, 0.42].forEach(function (w, i) { burst(0.25, 'lowpass', 300 + i * 80, 0.6, w); tone(60, 0.3, 'sine', 0.5, w); });
-      burst(1.2, 'bandpass', 1800, 0.12, 0.5, 2);
-      engineSpool(0.01, 4);
-    },
-    masterCaution: function () { for (var i = 0; i < 3; i++) { tone(988, 0.18, 'square', 0.06, i * 0.5); tone(740, 0.18, 'square', 0.06, i * 0.5 + 0.2); } },
-    engine: engineLoop, engineSpool: engineSpool, ambience: ambience,
-    step: function () { burst(0.07, 'lowpass', 500, 0.08); },
-    lock: function () { tone(196, 0.25, 'triangle', 0.22); tone(392, 0.25, 'sine', 0.08, 0.02); },
-    hudson: function () { burst(0.6, 'bandpass', 1200, 0.12, 0, 1.5); [784, 988, 1175, 1568].forEach(function (f, i) { tone(f, 0.4, 'sine', 0.07, i * 0.07); }); },
-    gold: function () { [523, 659, 784, 1047, 1319, 1568, 2093].forEach(function (f, i) { tone(f, 0.6, 'triangle', 0.1, i * 0.07, musicBus); }); },
-    apu: function () { tone(300, 0.6, 'sawtooth', 0.05); tone(600, 0.6, 'sine', 0.06, 0.25); },
-    respin: function () { burst(0.15, 'highpass', 3000, 0.03); },
-    splash: function () { burst(1.6, 'lowpass', 1400, 0.5); burst(2.2, 'bandpass', 600, 0.25, 0.2, 0.8); },
-    horn: function () { tone(146, 1.2, 'sawtooth', 0.08); tone(220, 1.2, 'sawtooth', 0.05); },
-    fanfare: function () { [392, 523, 659, 784, 659, 784, 1047].forEach(function (f, i) { tone(f, 0.5, 'triangle', 0.13, i * 0.16, musicBus); tone(f / 2, 0.5, 'sine', 0.08, i * 0.16, musicBus); }); },
-    jackpot: function () { for (var i = 0; i < 10; i++) tone(1047 + (i % 2) * 262, 0.15, 'square', 0.05, i * 0.08, musicBus); },
-    // Very subtle music tease for the silence beat (can be disabled: Music off).
-    silenceTease: function () { tone(110, 3, 'sine', 0.03, 0, musicBus); tone(164.8, 3, 'sine', 0.02, 1.5, musicBus); },
-    lose: function () { tone(330, 0.2, 'sine', 0.05); tone(247, 0.3, 'sine', 0.05, 0.15); }
+    ambience: function (on) { ambOn = on; if (mode === 'web') webAmb(on); else if (mode === 'media') mloop('ambLoop', on); }
   };
   root.HH_AUDIO = A;
 })(window);

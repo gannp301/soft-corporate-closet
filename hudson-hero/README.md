@@ -122,7 +122,9 @@ There is no near-miss weighting. Reel "tension" only shows when the real result 
 
 ## Art pipeline
 
-Everything in `js/art.js` is marked `[ART PLACEHOLDER]`. Swap a placeholder by returning an `<img>`, `<video>` or `<canvas>` for the rendered asset at the same square size. Target look: photoreal-but-heightened 3D with cinematic lighting and soft particles, in the register of premium Asian-theme cabinets (Master Sensei, Peace & Long Life) rather than cartoon slots.
+Everything in `js/art.js` is marked `[ART PLACEHOLDER]`. Swap a placeholder by returning an `<img>`, `<video>` or `<canvas>` for the rendered asset at the same square size.
+
+**Current look: bold cartoon.** Symbols are sticker-style tiles with thick dark outlines, candy-bright gradients, glossy highlights and outlined bubbly lettering. Sully, the goose and the airliner are friendly cartoons. Final art can keep this direction (polished 2D or stylised 3D cartoon) or go to the photoreal-but-heightened 3D look in the original brief; the reference notes below apply either way. Whatever the style, Sully stays dignified and kind: no caricature, no mugging.
 
 **Captain Sullenberger (walk-on, Collect symbol, dialogue bust)**
 - Reference: 2009 news and press photography and video (the post-landing press appearances, the 2009 inauguration and Super Bowl appearances), plus modern interviews for the dignified older look.
@@ -149,7 +151,7 @@ Everything in `js/art.js` is marked `[ART PLACEHOLDER]`. Swap a placeholder by r
 
 ## Audio
 
-Every cue in `js/audio.js` is synthesised and named for the final recording it stands in for. To use recordings, replace each cue with a sample: CFM56 engine run-up, spool-down and relight; bird-strike thumps and compressor stalls; Airbus master caution; cabin chime; cockpit wind and avionics hum (the silence); water impact and spray; ferry horns. Music: restrained orchestral on big wins, with a single sustained low note (optional) under the silence. Sully's lines are subtitled. Browser text-to-speech can read them (off by default); final VO should be a respectful sound-alike read, or licensed.
+Every cue in `js/audio.js` is synthesised and named for the final recording it stands in for. Cues are rendered once at load and normalised. On iPhone/iPad they play through `<audio>` elements (which ignore the silent switch); elsewhere through Web Audio. Settings has a Sound mode option and a TEST SOUND button that shows a diagnostic report. To use recordings, replace each cue with a sample: CFM56 engine run-up, spool-down and relight; bird-strike thumps and compressor stalls; Airbus master caution; cabin chime; cockpit wind and avionics hum (the silence); water impact and spray; ferry horns. Music: restrained orchestral on big wins, with a single sustained low note (optional) under the silence. Sully's lines are subtitled. Browser text-to-speech can read them (off by default); final VO should be a respectful sound-alike read, or licensed.
 
 ## Rights and licensing
 
