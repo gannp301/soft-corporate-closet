@@ -851,8 +851,11 @@
 
   async function buyFeature(b) {
     var price = b.priceX * bet();
-    if (busy || blocked() || !canAfford(price)) return;
+    // Close the Buy and Confirm dialogs first: blocked() treats any open
+    // dialog as "not now", which used to cancel every purchase.
     closeAllModals();
+    if (busy || !canAfford(price)) return;
+    if (session.locked) { limitReached(); return; }
     busy = true; roundX = 0; pendingGamble = 0;
     S.credits -= price; session.wagered += price; session.spins++;
     updateHud(); save();
@@ -929,7 +932,8 @@
         '<tr><td>Free spins, average</td><td>1 in ' + rtp.freeEvery + ' spins</td></tr>' +
         '<tr><td>Full board (HERO), average</td><td>1 in ~' + rtp.fullBoardEvery.toLocaleString() + ' spins</td></tr>' +
         '<tr><td>Ways</td><td>243</td></tr></table>' +
-        '<p>RTP is a long-run average over millions of spins; any session can be far above or below it. Every result comes from a random number generator; nothing in the game depends on your previous results, and there is no near-miss weighting. Reel tension only appears when the real result already shows 4+ geese. Bets: ' + C.bets.map(fmt).join(', ') + '. <b>Play credits only:</b> they have no cash value and cannot be bought or cashed out.</p>',
+        '<p>RTP is a long-run average over millions of spins; any session can be far above or below it. Every result comes from a random number generator; nothing in the game depends on your previous results, and there is no near-miss weighting. Reel tension only appears when the real result already shows 4+ geese. Bets: ' + C.bets.map(fmt).join(', ') + '. <b>Play credits only:</b> they have no cash value and cannot be bought or cashed out.</p>' +
+        '<h3>NO SOUND?</h3><p>Tap anywhere in the game once (browsers only allow sound after a tap). Check the ♪ button is not showing ✕ and your device volume is up. Open the file in Safari or Chrome itself: some in-app file previews block sound. Settings has a TEST SOUND button.</p>',
       responsible: responsibleHTML()
     };
   }
@@ -954,7 +958,7 @@
     var opt = function (v, cur, label) { return '<option value="' + v + '"' + (String(v) === String(cur) ? ' selected' : '') + '>' + label + '</option>'; };
     var m = openModal('<h2>SETTINGS</h2>' +
       '<div class="row"><label>Volume</label><input type="range" id="sVol" min="0" max="1" step="0.05" value="' + st.volume + '"></div>' +
-      '<div class="row"><label>Sound</label><select id="sMute">' + opt(false, st.muted, 'On') + opt(true, st.muted, 'Muted') + '</select></div>' +
+      '<div class="row"><label>Sound</label><select id="sMute">' + opt(false, st.muted, 'On') + opt(true, st.muted, 'Muted') + '</select><button class="btn" id="sTest">TEST SOUND</button></div>' +
       '<div class="row"><label>Music & silence tease</label><select id="sMusic">' + opt(true, st.music, 'On') + opt(false, st.music, 'Off') + '</select></div>' +
       '<div class="row"><label>Speak Sully’s lines (browser voice)</label><select id="sVoice">' + opt(false, st.voice, 'Off (subtitles only)') + opt(true, st.voice, 'On') + '</select></div>' +
       '<div class="row"><label>Turbo</label><select id="sTurbo">' + opt(false, st.turbo, 'Off') + opt(true, st.turbo, 'On') + '</select></div>' +
@@ -973,6 +977,15 @@
     var bool = function (v) { return v === 'true'; };
     q('sVol').oninput = function () { st.volume = +this.value; SND.setVolume(st.volume); };
     q('sMute').onchange = function () { st.muted = bool(this.value); SND.setMuted(st.muted); updateHud(); };
+    q('sTest').onclick = function () {
+      if (st.muted) { st.muted = false; SND.setMuted(false); q('sMute').value = 'false'; updateHud(); }
+      if (st.volume < 0.2) { st.volume = 0.7; SND.setVolume(0.7); q('sVol').value = 0.7; }
+      SND.test();
+      setTimeout(function () {
+        var ok = SND.state() === 'running';
+        toast(ok ? 'SOUND IS ON · CHECK YOUR DEVICE VOLUME' : 'YOUR BROWSER IS BLOCKING SOUND · SEE HELP', ok ? 'green' : '', 3000);
+      }, 300);
+    };
     q('sMusic').onchange = function () { st.music = bool(this.value); SND.setMusic(st.music); };
     q('sVoice').onchange = function () { st.voice = bool(this.value); };
     q('sTurbo').onchange = function () { st.turbo = bool(this.value); updateHud(); };
@@ -1140,6 +1153,10 @@
     $('rgBtn').onclick = function () { SND.click(); openHelp('responsible'); };
     $('muteBtn').onclick = function () { S.settings.muted = !S.settings.muted; SND.setMuted(S.settings.muted); save(); updateHud(); };
     $('silenceSkip').onclick = function () { skip(); };
+    // Every tap or key press retries the audio unlock (mobile browsers).
+    ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) {
+      document.addEventListener(ev, function () { SND.resume(); }, { capture: true, passive: true });
+    });
     stage.addEventListener('click', function (e) { if (busy && !e.target.closest('button')) skip(); });
     document.addEventListener('keydown', function (e) {
       if (!$('loading').hidden) return;

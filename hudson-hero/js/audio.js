@@ -23,6 +23,48 @@
     musicBus = ctx.createGain(); musicBus.connect(master);
     apply();
   }
+  /* Mobile unlock. Browsers only allow sound after a tap, and iPhones mute
+   * Web Audio when the ring/silent switch is on. Each tap calls unlock():
+   *  - resume the AudioContext and play one silent sample (classic unlock)
+   *  - ask for a "playback" audio session (Safari 16.4+ / iOS 17+), which
+   *    plays even with the silent switch on
+   *  - on older iOS, keep a silent <audio> element playing, which moves the
+   *    page into the same playback category */
+  var silentEl = null;
+  var isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function silentWavUrl() {
+    var sr = 8000, n = 4000, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    function w(o, str) { for (var i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); }
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    w(36, 'data'); v.setUint32(40, n * 2, true);
+    return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+  }
+  function unlock() {
+    init();
+    if (!ctx) return;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    if (ctx.state !== 'running') { try { ctx.resume(); } catch (e) {} }
+    try {
+      var b = ctx.createBuffer(1, 1, 22050), src = ctx.createBufferSource();
+      src.buffer = b; src.connect(ctx.destination); src.start(0);
+    } catch (e) {}
+    if (isIOS && !navigator.audioSession) {
+      try {
+        if (!silentEl) {
+          silentEl = document.createElement('audio');
+          silentEl.setAttribute('x-webkit-airplay', 'deny');
+          silentEl.preload = 'auto'; silentEl.loop = true; silentEl.src = silentWavUrl();
+        }
+        if (silentEl.paused) { var pr = silentEl.play(); if (pr && pr.catch) pr.catch(function () {}); }
+      } catch (e) {}
+    }
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && silentEl) silentEl.pause();
+  });
+
   function apply() {
     if (!master) return;
     master.gain.setTargetAtTime(muted ? 0 : volume, ctx.currentTime, 0.05);
@@ -111,7 +153,10 @@
 
   var A = {
     init: init,
-    resume: function () { init(); if (ctx && ctx.state === 'suspended') ctx.resume(); },
+    resume: unlock,
+    // 'running' when sound can play; 'suspended' or 'unsupported' when not.
+    state: function () { return ctx ? ctx.state : 'unsupported'; },
+    test: function () { unlock(); [523, 659, 784, 1047].forEach(function (f, i) { tone(f, 0.4, 'triangle', 0.2, i * 0.12); }); },
     setVolume: function (v) { volume = v; apply(); },
     setMuted: function (m) { muted = m; apply(); },
     setMusic: function (m) { musicOn = m; apply(); },

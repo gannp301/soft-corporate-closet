@@ -1434,6 +1434,48 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     musicBus = ctx.createGain(); musicBus.connect(master);
     apply();
   }
+  /* Mobile unlock. Browsers only allow sound after a tap, and iPhones mute
+   * Web Audio when the ring/silent switch is on. Each tap calls unlock():
+   *  - resume the AudioContext and play one silent sample (classic unlock)
+   *  - ask for a "playback" audio session (Safari 16.4+ / iOS 17+), which
+   *    plays even with the silent switch on
+   *  - on older iOS, keep a silent <audio> element playing, which moves the
+   *    page into the same playback category */
+  var silentEl = null;
+  var isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function silentWavUrl() {
+    var sr = 8000, n = 4000, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    function w(o, str) { for (var i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); }
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    w(36, 'data'); v.setUint32(40, n * 2, true);
+    return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+  }
+  function unlock() {
+    init();
+    if (!ctx) return;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    if (ctx.state !== 'running') { try { ctx.resume(); } catch (e) {} }
+    try {
+      var b = ctx.createBuffer(1, 1, 22050), src = ctx.createBufferSource();
+      src.buffer = b; src.connect(ctx.destination); src.start(0);
+    } catch (e) {}
+    if (isIOS && !navigator.audioSession) {
+      try {
+        if (!silentEl) {
+          silentEl = document.createElement('audio');
+          silentEl.setAttribute('x-webkit-airplay', 'deny');
+          silentEl.preload = 'auto'; silentEl.loop = true; silentEl.src = silentWavUrl();
+        }
+        if (silentEl.paused) { var pr = silentEl.play(); if (pr && pr.catch) pr.catch(function () {}); }
+      } catch (e) {}
+    }
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && silentEl) silentEl.pause();
+  });
+
   function apply() {
     if (!master) return;
     master.gain.setTargetAtTime(muted ? 0 : volume, ctx.currentTime, 0.05);
@@ -1522,7 +1564,10 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
 
   var A = {
     init: init,
-    resume: function () { init(); if (ctx && ctx.state === 'suspended') ctx.resume(); },
+    resume: unlock,
+    // 'running' when sound can play; 'suspended' or 'unsupported' when not.
+    state: function () { return ctx ? ctx.state : 'unsupported'; },
+    test: function () { unlock(); [523, 659, 784, 1047].forEach(function (f, i) { tone(f, 0.4, 'triangle', 0.2, i * 0.12); }); },
     setVolume: function (v) { volume = v; apply(); },
     setMuted: function (m) { muted = m; apply(); },
     setMusic: function (m) { musicOn = m; apply(); },
@@ -2420,8 +2465,11 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
 
   async function buyFeature(b) {
     var price = b.priceX * bet();
-    if (busy || blocked() || !canAfford(price)) return;
+    // Close the Buy and Confirm dialogs first: blocked() treats any open
+    // dialog as "not now", which used to cancel every purchase.
     closeAllModals();
+    if (busy || !canAfford(price)) return;
+    if (session.locked) { limitReached(); return; }
     busy = true; roundX = 0; pendingGamble = 0;
     S.credits -= price; session.wagered += price; session.spins++;
     updateHud(); save();
@@ -2498,7 +2546,8 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
         '<tr><td>Free spins, average</td><td>1 in ' + rtp.freeEvery + ' spins</td></tr>' +
         '<tr><td>Full board (HERO), average</td><td>1 in ~' + rtp.fullBoardEvery.toLocaleString() + ' spins</td></tr>' +
         '<tr><td>Ways</td><td>243</td></tr></table>' +
-        '<p>RTP is a long-run average over millions of spins; any session can be far above or below it. Every result comes from a random number generator; nothing in the game depends on your previous results, and there is no near-miss weighting. Reel tension only appears when the real result already shows 4+ geese. Bets: ' + C.bets.map(fmt).join(', ') + '. <b>Play credits only:</b> they have no cash value and cannot be bought or cashed out.</p>',
+        '<p>RTP is a long-run average over millions of spins; any session can be far above or below it. Every result comes from a random number generator; nothing in the game depends on your previous results, and there is no near-miss weighting. Reel tension only appears when the real result already shows 4+ geese. Bets: ' + C.bets.map(fmt).join(', ') + '. <b>Play credits only:</b> they have no cash value and cannot be bought or cashed out.</p>' +
+        '<h3>NO SOUND?</h3><p>Tap anywhere in the game once (browsers only allow sound after a tap). Check the ♪ button is not showing ✕ and your device volume is up. Open the file in Safari or Chrome itself: some in-app file previews block sound. Settings has a TEST SOUND button.</p>',
       responsible: responsibleHTML()
     };
   }
@@ -2523,7 +2572,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     var opt = function (v, cur, label) { return '<option value="' + v + '"' + (String(v) === String(cur) ? ' selected' : '') + '>' + label + '</option>'; };
     var m = openModal('<h2>SETTINGS</h2>' +
       '<div class="row"><label>Volume</label><input type="range" id="sVol" min="0" max="1" step="0.05" value="' + st.volume + '"></div>' +
-      '<div class="row"><label>Sound</label><select id="sMute">' + opt(false, st.muted, 'On') + opt(true, st.muted, 'Muted') + '</select></div>' +
+      '<div class="row"><label>Sound</label><select id="sMute">' + opt(false, st.muted, 'On') + opt(true, st.muted, 'Muted') + '</select><button class="btn" id="sTest">TEST SOUND</button></div>' +
       '<div class="row"><label>Music & silence tease</label><select id="sMusic">' + opt(true, st.music, 'On') + opt(false, st.music, 'Off') + '</select></div>' +
       '<div class="row"><label>Speak Sully’s lines (browser voice)</label><select id="sVoice">' + opt(false, st.voice, 'Off (subtitles only)') + opt(true, st.voice, 'On') + '</select></div>' +
       '<div class="row"><label>Turbo</label><select id="sTurbo">' + opt(false, st.turbo, 'Off') + opt(true, st.turbo, 'On') + '</select></div>' +
@@ -2542,6 +2591,15 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     var bool = function (v) { return v === 'true'; };
     q('sVol').oninput = function () { st.volume = +this.value; SND.setVolume(st.volume); };
     q('sMute').onchange = function () { st.muted = bool(this.value); SND.setMuted(st.muted); updateHud(); };
+    q('sTest').onclick = function () {
+      if (st.muted) { st.muted = false; SND.setMuted(false); q('sMute').value = 'false'; updateHud(); }
+      if (st.volume < 0.2) { st.volume = 0.7; SND.setVolume(0.7); q('sVol').value = 0.7; }
+      SND.test();
+      setTimeout(function () {
+        var ok = SND.state() === 'running';
+        toast(ok ? 'SOUND IS ON · CHECK YOUR DEVICE VOLUME' : 'YOUR BROWSER IS BLOCKING SOUND · SEE HELP', ok ? 'green' : '', 3000);
+      }, 300);
+    };
     q('sMusic').onchange = function () { st.music = bool(this.value); SND.setMusic(st.music); };
     q('sVoice').onchange = function () { st.voice = bool(this.value); };
     q('sTurbo').onchange = function () { st.turbo = bool(this.value); updateHud(); };
@@ -2709,6 +2767,10 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     $('rgBtn').onclick = function () { SND.click(); openHelp('responsible'); };
     $('muteBtn').onclick = function () { S.settings.muted = !S.settings.muted; SND.setMuted(S.settings.muted); save(); updateHud(); };
     $('silenceSkip').onclick = function () { skip(); };
+    // Every tap or key press retries the audio unlock (mobile browsers).
+    ['pointerdown', 'touchend', 'keydown'].forEach(function (ev) {
+      document.addEventListener(ev, function () { SND.resume(); }, { capture: true, passive: true });
+    });
     stage.addEventListener('click', function (e) { if (busy && !e.target.closest('button')) skip(); });
     document.addEventListener('keydown', function (e) {
       if (!$('loading').hidden) return;
