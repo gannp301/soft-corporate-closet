@@ -17,9 +17,9 @@ cd hudson-hero && python3 -m http.server 8000
 # http://localhost:8000/            normal play
 ```
 
-**Test Lab (test only):** Settings → OPEN TEST LAB. One button per outcome, each played on its own: Big / Mega / Miracle win, Captain Collect, Bird Strike from a spin, free spins (trigger, full screen of x8 wilds, retrigger, Bird Strike inside), the Glide (real odds, water landing, each Hudson River effect, APU), jackpot planes, each Golden Hudson jackpot, the full-board fly-away, and "Everything at once". Base-game tests use fixed screens and Glide tests use a scripted board, all played through the normal presentation code. Nothing is charged or paid: credits, jackpot meters and session stats are restored afterwards. The Bird Strike intro can be short, the full Rehearsal silence, or skipped.
+**Test Lab (test only):** Settings → OPEN TEST LAB. One button per outcome, each played on its own: Big / Mega / Miracle win, Captain Collect, Bird Strike from a spin, free spins (trigger, full screen of x8 wilds, retrigger, Bird Strike inside), the Glide (real odds, water landing, each Hudson River effect, Mayday), the 23 seconds (silence pays, silence meter free games), jackpot planes, each Golden Hudson jackpot, the full-board fly-away, and "Everything at once". Base-game tests use fixed screens and Glide tests use a scripted board, all played through the normal presentation code. Nothing is charged or paid: credits, jackpot meters and session stats are restored afterwards. The Bird Strike intro can be short, the full Rehearsal silence, or skipped.
 
-There is no build step and nothing is downloaded: art is inline SVG/Canvas and audio is synthesised with Web Audio.
+There is no build step and nothing is downloaded: art is inline SVG/Canvas (reel symbols are pre-rendered to bitmaps at load so they paint instantly and move with their reels) and audio is synthesised with Web Audio.
 
 **Keys:** Space or Enter spins. In the base game Space (or a tap) slam-stops the reels and skips win animations. Inside a feature a tap only skips cinematics, count-ups and the silence (when allowed), so respins and free spins always play at their proper pace. Esc closes a dialog, M mutes, I opens the paytable.
 
@@ -31,7 +31,7 @@ There is no build step and nothing is downloaded: art is inline SVG/Canvas and a
 | `css/hudson-hero.css` | All styling, animations and responsive rules |
 | `js/config.js` | **Every tunable**: weights, pays, Glide odds, jackpots, buy prices, silence timing, Sully's lines, limits |
 | `js/engine.js` | Pure math (no DOM). Used by the game and the simulator |
-| `js/art.js` | Placeholder art: symbols, Sully walk-on figure, airliner, skyline |
+| `js/art.js` | Placeholder art: symbols (plus the bitmap cache used on the reels), Sully walk-on figure, airliner, skyline |
 | `js/audio.js` | Placeholder audio, synthesised |
 | `js/game.js` | UI, presentation, feature flow, responsible-play tools |
 | `tools/simulate.js` | RTP simulator |
@@ -41,12 +41,21 @@ There is no build step and nothing is downloaded: art is inline SVG/Canvas and a
 | | |
 | --- | --- |
 | Layout | 5 × 3, 243 ways |
-| RTP (simulated, 20M spins) | 95.4% (base ways 45.1, Captain Collect 6.9, Glide 32.3, free spins 11.1; jackpots are 10.0 of the total) |
-| Volatility | Medium-high · hit frequency 26.3% |
+| RTP by denomination | 1¢ 88.0% · 2¢ 89.5% · 5¢ 91.0% · 10¢ 92.5% · 25¢ 94.0% · $1 95.6% |
+| RTP at $1 (simulated, 10M spins) | 95.6% (base ways 41.6, Captain Collect 7.0, Glide 32.9, free spins 10.6, silence pays 0.9, silence meter 2.6; jackpots are 10.2 of the total) |
+| Volatility | Medium-high · hit frequency 26.4% |
 | Bird Strike (Glide) | about 1 in 142 spins |
 | Free spins | about 1 in 273 spins |
-| Full board (HERO) | about 1 in 125,000 spins |
-| Bets | $0.40 to $20.00 |
+| Silence meter free games | about 1 in 951 spins (per denomination and bet) |
+| Full board (HERO) | about 1 in 112,000 spins |
+| Denominations | 1¢, 2¢, 5¢, 10¢, 25¢, $1 |
+| Bets | 50, 100, 150, 250 or 500 credits (50¢ at 1¢ up to $500 at $1) |
+
+**Denominations.** As on casino cabinets, the player picks what one credit is worth, then a bet in credits, and higher denominations pay more. Each denomination has its own paytable: `denoms[*].payScale` multiplies the line (ways) pays, while feature values, silence pays and jackpots stay the same multiples of the bet. The simulator measures the line-pay share and prints the payScale each target RTP needs. Pays are whole credits.
+
+**The 23 seconds.** After every Bird Strike the clock runs 23 seconds of silence, and every second is an independent roll for a silence pay (2x to 100x bet, `silencePays`). It is rare: about 1 Bird Strike in 8 pays anything.
+
+**Silence meter (progressive free games).** A meter of "seconds of silence" kept for every denomination and bet level. Each paid spin adds a little (`silenceMeter`); at 0:23 it awards 8 free games and resets. Like a must-hit-by progressive it only pays once enough has been played, about every 950 spins on average. Bonus buys do not add to it. The meter is saved with the credits.
 
 ### Symbols
 
@@ -59,7 +68,7 @@ There is no build step and nothing is downloaded: art is inline SVG/Canvas and a
 | Canada goose | 6 or more trigger the **Bird Strike** |
 | Miracle Medallion | Reels 1, 3 and 5: **Cleared for Takeoff** free spins |
 | Captain (Sully) | Reel 5: **Captain Collect** gathers every plane value on screen (the Monopoly-Man role) |
-| APU | Glide only: resets respins, does not lock |
+| Mayday call | Glide only: resets respins, does not lock |
 | Cap, tower, life vest, ferry | High pays |
 | Altimeter, attitude, wings, checklist | Low pays |
 
@@ -74,7 +83,7 @@ HERO (Grand, progressive) · MIRACLE (Major, progressive) · SILENCE BROKEN (Max
 | 15:24:54 cleared for takeoff, LaGuardia | Base game. The altitude readout climbs with each spin |
 | 15:27:11 geese strike both engines at about 2,800 ft | 6+ geese: flock, impact, ECAM "ENG 1 FAIL / ENG 2 FAIL" |
 | "My aircraft." / "Your aircraft." | The wild |
-| Captain starts the APU | APU resets Glide respins |
+| 15:27:32 "Mayday, mayday, mayday" radio call | MAYDAY resets Glide respins |
 | F/O Skiles runs the dual-engine-failure checklist | CHECKLIST jackpot |
 | Hudson chosen over LaGuardia and Teterboro | Hudson River modifiers |
 | 15:30:41 "Brace for impact" | Shown before the landing cinematic |
@@ -84,8 +93,8 @@ HERO (Grand, progressive) · MIRACLE (Major, progressive) · SILENCE BROKEN (Max
 
 ## The Rehearsal beat (and its guardrails)
 
-- **The silence.** After the impact, the game holds cockpit ambience and a running clock. The default "Rehearsal" mode holds **23–28 seconds of real time** (`config.timing.silence`). Settings offer a compressed ~5 s version and can stop the silence from being skipped.
-- **The walk-on.** Sully walks across the reels at a measured pace (not sped up by turbo), stops, turns toward the first officer's seat and the player, and delivers one of "Got any ideas?", "You got any plans?" or "Do you have any thoughts?". That line starts the Glide.
+- **The silence.** After the impact, the game holds cockpit ambience and a running clock for exactly **23 seconds** (`config.timing.silence`), with a row of 23 lights, one per second; any second can pay. The default "Rehearsal" mode holds them in real time. Settings offer a compressed version (the same 23-second clock in about 7 s) and can stop the silence from being skipped; skipping races the clock but still shows and pays every second.
+- **The walk-on.** Sully walks across the reels at a measured pace (not sped up by turbo), stops, turns toward the first officer's seat and the player, and asks "Got any ideas?". That line starts the Glide.
 - **Accuracy note, also in the help screen.** In the real cockpit voice recording the captain asks "Got any ideas?" late in the glide, and First Officer Skiles answers "Actually not." The game moves the question for timing. It does not claim the real crew sat in silence for that long.
 - **Tone.** The humour comes from timing and from a slot machine rehearsing the moment over and over (the HUD counts "REHEARSAL 1, 2, 3…"). Sully is never the butt of the joke. His lines are calm and professional. The fly-away is the only fiction, and its subtitle says so.
 
@@ -106,7 +115,11 @@ The simulator plays the real engine with a seeded RNG and live progressive meter
 | How often the board fills | `glide.land.PLANE` (very sensitive) |
 | Hudson effects | `glide.hudsonEffects`, `upgradeLadder`, `maxCellX` |
 | Jackpot sizes and growth | `jackpots` |
-| Length of the silence | `timing.silence` |
+| Length of the silence | `timing.silence` (the clock always shows 23 s) |
+| Silence pays | `silencePays` |
+| Silence meter | `silenceMeter` |
+| Denominations and their paytables | `denoms`, `creditBets` |
+| Reel speed and feel | `timing.reelSpin`, `reelStagger`, `reelSpeed`, `anticipationExtra` |
 | Sully's walk and lines | `timing.sullyWalk`, `timing.sullyLineHold`, `sullyLines` |
 | Buy prices | `bonusBuy[*].priceX` |
 
@@ -125,7 +138,7 @@ There is no near-miss weighting. Reel "tension" only shows when the real result 
 
 Everything in `js/art.js` is marked `[ART PLACEHOLDER]`. Swap a placeholder by returning an `<img>`, `<video>` or `<canvas>` for the rendered asset at the same square size.
 
-**Current look: illustrated.** A middle ground between flat placeholders and bold cartoon: semi-realistic objects with soft shading and thin ink lines, set on jewel-tone panels (sapphire for low symbols, crimson for high, violet wild) inside bevelled gold or silver frames, with engraved gold lettering on dark plaques. Instruments are drawn like the real ones (black-faced altimeter, attitude ball, an A320 side-stick for the wild, the overhead APU START pushbutton). Sully, the goose and the airliner use natural proportions. Final art can push this further toward stylised 3D or the photoreal-but-heightened look in the original brief; the reference notes below apply either way. Whatever the style, Sully stays dignified and kind: no caricature, no mugging.
+**Current look: illustrated.** A middle ground between flat placeholders and bold cartoon: semi-realistic objects with soft shading and thin ink lines, set on jewel-tone panels (sapphire for low symbols, crimson for high, violet wild) inside bevelled gold or silver frames, with engraved gold lettering on dark plaques. Instruments are drawn like the real ones (black-faced altimeter, attitude ball, an A320 side-stick for the wild, a pilot headset keying the Mayday call). Sully, the goose and the airliner use natural proportions. Final art can push this further toward stylised 3D or the photoreal-but-heightened look in the original brief; the reference notes below apply either way. Whatever the style, Sully stays dignified and kind: no caricature, no mugging.
 
 **Captain Sullenberger (walk-on, Collect symbol, dialogue bust)**
 - Reference: 2009 news and press photography and video (the post-landing press appearances, the 2009 inauguration and Super Bowl appearances), plus modern interviews for the dignified older look.

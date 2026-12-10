@@ -68,6 +68,9 @@
       <div class="hud-box">LOCKED <b id="glideLocked">0</b>/15</div>
       <div class="hud-box">ON BOARD <b id="glideTotal">$0.00</b></div>
     </div>
+    <div class="smeter" id="silenceMeter" title="Progressive silence meter: free games at 0:23">
+      <b>SILENCE METER</b><span>0:00.00</span><em>/ 0:23 · FREE GAMES</em><i><u></u></i>
+    </div>
     <div class="fs-hud" id="fsHud" hidden>
       <div class="hud-box">FREE SPINS <b id="fsLeft">0</b></div>
       <div class="hud-box">MULTIPLIER <b id="fsMult">x1</b></div>
@@ -80,6 +83,8 @@
     <div class="ecam" id="ecam" hidden></div>
     <div class="silence" id="silence" hidden>
       <div class="clock" id="silenceClock">0:00<small>SINCE BIRD STRIKE</small></div>
+      <div class="pips" id="silencePips" aria-hidden="true"></div>
+      <div class="paid" id="silencePaid" aria-live="polite"></div>
       <div class="caption" id="silenceCaption"></div>
       <button class="skip" id="silenceSkip">SKIP ▸▸</button>
     </div>
@@ -93,6 +98,7 @@
   <!-- ======================================================= CONTROLS -->
   <footer class="controls" id="controls">
     <div class="ctl-left">
+      <button class="btn denom" id="denomBtn" aria-label="Denomination">1¢<small>DENOM</small></button>
       <div class="meter"><div class="k">CREDIT</div><div class="v" id="creditVal">$0.00</div></div>
       <div class="betbox">
         <button class="btn round" id="betDown" aria-label="Lower bet">−</button>

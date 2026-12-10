@@ -62,6 +62,7 @@
     rg('p-teal', [[0, '#35b9bd'], [0.6, '#0f5a6f'], [1, '#042733']]) +
     rg('p-gold', [[0, '#ffe68f'], [0.6, '#c27f12'], [1, '#583203']]) +
     rg('p-red', [[0, '#dc4f3d'], [0.6, '#6e1515'], [1, '#2b0505']]) +
+    rg('p-alert', [[0, '#ff7a3d'], [0.6, '#a3201a'], [1, '#3a0606']]) +
     rg('p-green', [[0, '#48cb7c'], [0.6, '#14603a'], [1, '#05291a']]) +
     rg('vignette', [[0.55, '#000', 0], [1, '#000', 0.5]], 0.5, 0.5, 0.72) +
     rg('glint', [[0, '#fff', 0.95], [1, '#fff', 0]], 0.5, 0.5, 0.5) +
@@ -78,7 +79,7 @@
   var TILES = {
     low: ['p-sapphire', 'm-silver'], high: ['p-crimson', 'm-gold'], wild: ['p-violet', 'm-gold'], sky: ['p-sky', 'm-silver'],
     navy: ['p-navy', 'm-silver'], rose: ['p-rose', 'm-gold'], teal: ['p-teal', 'm-silver'], gold: ['p-gold', 'm-gold'],
-    red: ['p-red', 'm-gold'], green: ['p-green', 'm-silver']
+    red: ['p-red', 'm-gold'], green: ['p-green', 'm-silver'], alert: ['p-alert', 'm-silver']
   };
   function tile(kind) {
     var t = TILES[kind];
@@ -346,13 +347,14 @@
     // [ART PLACEHOLDER] Descending airliner + value. Main "money" symbol.
     PLANE: function (cell, fmt) {
       var isJp = cell && cell.jp;
-      var t = isJp ? root.HH_CONFIG.jackpots[cell.jp].name : (cell && cell.value != null ? fmt(cell.value) : '');
+      var bare = cell && cell.bare;
+      var t = isJp ? root.HH_CONFIG.jackpots[cell.jp].name : (!bare && cell && cell.value != null ? fmt(cell.value) : '');
       var size = isJp ? (t.length > 10 ? 8.4 : 11) : (t.length > 7 ? 14 : 17);
       return svg(tile(isJp ? 'rose' : 'navy') +
         '<path d="M8 24 L28 31 M10 34 L24 38 M16 14 L32 22" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-opacity=".4"/>' +
         '<g transform="translate(53 40) rotate(14) scale(.74)">' + airliner(isJp ? '#e0a020' : '#c8282f') + '</g>' +
-        plaque(70, Math.min(84, t.length * size * 0.6 + 14), 20) +
-        txt(t, 85, size, isJp ? 'url(#t-white)' : 'url(#t-gold)', 50, isJp ? '#4a0d2a' : '#3a2205'), 'sym-plane');
+        plaque(70, bare ? 80 : Math.min(84, t.length * size * 0.6 + 14), 20) +
+        (t ? txt(t, 85, size, isJp ? 'url(#t-white)' : 'url(#t-gold)', 50, isJp ? '#4a0d2a' : '#3a2205') : ''), 'sym-plane');
     },
     // [ART PLACEHOLDER] Gold medal on a ribbon, "155". FREE SPINS.
     MEDAL: function () {
@@ -377,7 +379,7 @@
     // [ART PLACEHOLDER] The Hudson at dusk: skyline, river, rescue boat.
     HUDSON: function (cell, fmt) {
       var eff = cell && cell.effect ? { DOUBLE: 'x2', UPGRADE: 'UPGRADE', ADD: 'ADD' }[cell.effect] : 'HUDSON';
-      var val = cell && cell.value ? fmt(cell.value) : '';
+      var val = cell && cell.value && !cell.bare ? fmt(cell.value) : '';
       return svg(tile('teal') +
         '<g clip-path="url(#c-tile)"><rect x="5" y="5" width="90" height="50" fill="url(#c-dusk)" fill-opacity=".6"/></g>' +
         skyline('#1d2a4a', 52) + water(52, 'url(#c-water)') +
@@ -385,7 +387,7 @@
         '<path d="M60 63 H78" stroke="#c8282f" stroke-width="1.4"/>' +
         '<rect x="' + (50 - eff.length * 3.6 - 6) + '" y="10" width="' + (eff.length * 7.2 + 12) + '" height="13" rx="6.5" fill="#06091a" fill-opacity=".7" stroke="url(#m-silver)" stroke-width=".9"/>' +
         '<text x="50" y="19.8" text-anchor="middle" font-size="9.6" font-weight="800" letter-spacing=".04em" fill="#e9f7ff">' + eff + '</text>' +
-        (val ? txt(val, 88, val.length > 7 ? 13 : 16, 'url(#t-gold)') : txt('RIVER', 88, 12, 'url(#t-white)', 50, '#06313d')), 'sym-hudson');
+        (cell && cell.bare ? '' : val ? txt(val, 88, val.length > 7 ? 13 : 16, 'url(#t-gold)') : txt('RIVER', 88, 12, 'url(#t-white)', 50, '#06313d')), 'sym-hudson');
     },
     // [ART PLACEHOLDER] The river turned gold at sunset. WIN ALL.
     GOLD: function () {
@@ -396,17 +398,20 @@
         plaque(62, 72, 20) + txt('WIN ALL', 77, 15) +
         txt('GOLDEN', 24, 9.5, 'url(#t-white)', 50, '#5a3304'), 'sym-gold');
     },
-    // [ART PLACEHOLDER] Overhead-panel APU START pushbutton, AVAIL lit.
-    APU: function () {
-      return svg(tile('green') +
-        '<rect x="22" y="14" width="56" height="58" rx="4" fill="url(#c-dark)"' + INK + '/>' +
-        '<text x="50" y="23.5" text-anchor="middle" font-size="7" font-weight="800" letter-spacing=".1em" fill="#e9edf3">APU START</text>' +
-        '<rect x="31" y="28" width="38" height="38" rx="3" fill="url(#m-silver)"' + INK + '/>' +
-        '<rect x="34" y="31" width="32" height="32" rx="2" fill="#0b0f1a"/>' +
-        '<text x="50" y="43" text-anchor="middle" font-size="7.4" font-weight="800" fill="#5fb7ff">ON</text>' +
-        '<circle cx="50" cy="54" r="12" fill="url(#glow-green)"/>' +
-        '<text x="50" y="57" text-anchor="middle" font-size="7.4" font-weight="800" fill="#7dffae">AVAIL</text>' +
-        plaque(74, 60, 15) + txt('RESPINS', 85.5, 10, 'url(#t-white)', 50, '#0d3a20'), 'sym-apu');
+    // [ART PLACEHOLDER] Pilot headset keying the radio: "Mayday, mayday,
+    // mayday" (15:27:32). Resets Glide respins.
+    MAYDAY: function () {
+      var wave = function (r, o) { return '<path d="M' + (66 + r * 0.5) + ' ' + (60 - r) + ' A' + r + ' ' + r + ' 0 0 1 ' + (66 + r * 0.5) + ' ' + (60 + r * 0.4) + '" stroke="#ffe39a" stroke-opacity="' + o + '" stroke-width="2.2" fill="none" stroke-linecap="round"/>'; };
+      return svg(tile('alert') +
+        '<circle cx="46" cy="40" r="30" fill="url(#glow-gold)" opacity=".3"/>' +
+        '<path d="M22 44 Q22 14 46 14 Q70 14 70 44" stroke="url(#c-dark)" stroke-width="6" fill="none" stroke-linecap="round"/>' +
+        '<path d="M24 40 Q24 18 46 18 Q68 18 68 40" stroke="#fff" stroke-opacity=".25" stroke-width="1.2" fill="none"/>' +
+        '<rect x="13" y="36" width="16" height="24" rx="7" fill="url(#c-green)"' + INK + '/><rect x="16" y="40" width="5" height="16" rx="2.5" fill="#fff" fill-opacity=".25"/>' +
+        '<rect x="63" y="36" width="16" height="24" rx="7" fill="url(#c-green)"' + INK + '/>' +
+        '<path d="M25 56 Q28 68 44 66" stroke="url(#c-dark)" stroke-width="3.2" fill="none" stroke-linecap="round"/>' +
+        '<ellipse cx="48" cy="66" rx="5.6" ry="4.2" fill="url(#c-dark)"' + INK + '/>' +
+        wave(6, 0.95) + wave(11, 0.7) + wave(16, 0.45) +
+        plaque(73, 70, 18) + txt('MAYDAY', 87, 14, 'url(#t-white)', 50, '#5a0a0a'), 'sym-mayday');
     }
   };
 
@@ -469,8 +474,80 @@
     return '<svg viewBox="-50 -45 100 90" width="' + size + '" height="' + size + '" class="flock-goose">' + gooseShape('wing') + '</svg>';
   }
 
+  /* ------------------------------------------------------- bitmap cache
+   * Reel symbols are pre-rendered once to bitmaps (SVG -> canvas -> PNG) so
+   * a reel strip paints instantly: the art is on screen the moment the reel
+   * moves and lands with it. Bet-dependent values (plane and river values)
+   * are drawn on top as a small text-only overlay. Falls back to inline SVG
+   * until (or if) a bitmap is ready. */
+  var FONT = '"Avenir Next Condensed", "Futura", "Franklin Gothic Medium", "Arial Narrow", "Roboto Condensed", "Trebuchet MS", sans-serif';
+  var DEFS_INNER = DEFS.slice(DEFS.indexOf('<defs>'), DEFS.indexOf('</defs>') + 7);
+  var CACHE = {}, PENDING = {}, PX = 288;
+  function variant(sym, cell) {
+    cell = cell || {};
+    if (sym === 'PLANE') return cell.jp ? { key: 'PLANE:' + cell.jp, cell: { jp: cell.jp } } : { key: 'PLANE', cell: { bare: true }, val: cell.value != null };
+    if (sym === 'HUDSON') { var v = !!cell.value; return { key: 'HUDSON:' + (cell.effect || '') + (v ? ':v' : ''), cell: { effect: cell.effect, value: v ? 1 : 0, bare: v }, val: v }; }
+    return { key: SYMBOL_ART[sym] ? sym : 'QRH', cell: {} };
+  }
+  function standalone(markup) {
+    var open = markup.indexOf('>') + 1;
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="' + PX + '" height="' + PX + '" viewBox="0 0 100 100" font-family=\'' + FONT.replace(/"/g, '') + '\'>' +
+      DEFS_INNER + markup.slice(open);
+  }
+  function rasterize(key, sym, cell) {
+    if (CACHE[key] || PENDING[key]) return PENDING[key] || Promise.resolve();
+    var svgUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(standalone(SYMBOL_ART[sym](cell, String)));
+    PENDING[key] = new Promise(function (done) {
+      var im = new Image();
+      im.onload = function () {
+        var url = svgUrl;
+        try {
+          var cv = document.createElement('canvas'); cv.width = cv.height = PX;
+          var c2 = cv.getContext('2d');
+          c2.shadowColor = 'rgba(0,0,0,.55)'; c2.shadowBlur = PX * 0.03; c2.shadowOffsetY = PX * 0.02;
+          c2.drawImage(im, 0, 0, PX, PX);
+          url = cv.toDataURL('image/png');
+        } catch (e) { /* older Safari: keep the SVG image */ }
+        var out = new Image();
+        out.src = url;
+        var ready = function () { CACHE[key] = url; delete PENDING[key]; done(); };
+        if (out.decode) out.decode().then(ready, ready); else out.onload = ready;
+        CACHE['img:' + key] = out; // keep the decoded image alive
+      };
+      im.onerror = function () { delete PENDING[key]; done(); };
+      im.src = svgUrl;
+    });
+    return PENDING[key];
+  }
+  // Value overlay: text only, same 100x100 box as the art.
+  function overlay(sym, cell, fmt) {
+    var t = fmt(cell.value);
+    if (sym === 'PLANE') return '<svg class="sym-ov" viewBox="0 0 100 100" aria-hidden="true">' + txt(t, 85, t.length > 7 ? 14 : 17) + '</svg>';
+    return '<svg class="sym-ov" viewBox="0 0 100 100" aria-hidden="true">' + txt(t, 88, t.length > 7 ? 13 : 16, 'url(#t-gold)') + '</svg>';
+  }
+  // Fast reel/board symbol: cached bitmap plus value overlay.
+  function cellArt(sym, cell, fmt) {
+    var v = variant(sym, cell);
+    if (!CACHE[v.key]) { rasterize(v.key, SYMBOL_ART[sym] ? sym : 'QRH', v.cell); return (SYMBOL_ART[sym] || SYMBOL_ART.QRH)(cell, fmt || String); }
+    return '<div class="sym-svg sym-box"><img class="sym-img" src="' + CACHE[v.key] + '" alt="" draggable="false">' + (v.val ? overlay(sym, cell, fmt || String) : '') + '</div>';
+  }
+  function prepare() {
+    var jobs = [];
+    Object.keys(SYMBOL_ART).forEach(function (k) { if (k !== 'PLANE' && k !== 'HUDSON') jobs.push(rasterize(k, k, {})); });
+    jobs.push(rasterize('PLANE', 'PLANE', { bare: true }));
+    Object.keys(root.HH_CONFIG.jackpots).forEach(function (j) { jobs.push(rasterize('PLANE:' + j, 'PLANE', { jp: j })); });
+    ['DOUBLE', 'UPGRADE', 'ADD', ''].forEach(function (e) {
+      jobs.push(rasterize('HUDSON:' + e, 'HUDSON', { effect: e || undefined }));
+      jobs.push(rasterize('HUDSON:' + e + ':v', 'HUDSON', { effect: e || undefined, value: 1, bare: true }));
+    });
+    return Promise.all(jobs);
+  }
+
   var ART = {
     DEFS: DEFS,
+    cell: cellArt,
+    prepare: prepare,
+    ready: function () { return Object.keys(CACHE).filter(function (k) { return k.indexOf('img:') !== 0; }).length; },
     symbol: function (sym, cell, fmt) { return (SYMBOL_ART[sym] || SYMBOL_ART.QRH)(cell, fmt || String); },
     sullyFigure: sullyFigure,
     portrait: function () { return '<svg viewBox="0 0 100 100" class="portrait-svg sym-svg illus"><g transform="translate(50 42) scale(1.05)">' + bust() + '</g></svg>'; },

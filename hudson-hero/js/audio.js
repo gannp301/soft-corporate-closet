@@ -103,6 +103,9 @@
     win:       [0.90, 0.70, function () { arp([659, 784, 988], 0.09, 'triangle', 0.5); }],
     winBig:    [1.10, 0.80, function () { arp([523, 659, 784, 1047, 1319], 0.09, 'triangle', 0.5); }],
     tick:      [0.08, 0.25, function () { tone(2200, 0.03, 'square', 0.5); }],
+    coin:      [0.16, 0.30, function () { tone(1568, 0.05, 'square', 0.35); tone(2349, 0.09, 'triangle', 0.5, 0.03); }],
+    clock:     [0.12, 0.22, function () { burst(0.02, 'bandpass', 3200, 0.7, 0, 4); tone(1800, 0.03, 'sine', 0.3); }],
+    bell:      [1.60, 0.70, function () { tone(1319, 1.3, 'sine', 0.7); tone(2637, 0.9, 'sine', 0.25); tone(1976, 1.1, 'sine', 0.3, 0.12); }],
     chime:     [1.40, 0.60, function () { tone(1047, 0.8, 'sine', 0.7); tone(1319, 0.9, 'sine', 0.5, 0.22); }],
     birdStrike:[5.00, 0.95, function () {
       [0, 0.12, 0.3, 0.42].forEach(function (w) { burst(0.25, 'lowpass', 700, 1, w); burst(0.12, 'bandpass', 1500, 0.7, w, 1); tone(110, 0.3, 'sine', 0.7, w); });
@@ -114,7 +117,7 @@
     lock:      [0.45, 0.60, function () { tone(392, 0.25, 'triangle', 0.9); tone(784, 0.2, 'sine', 0.4, 0.02); }],
     hudson:    [1.10, 0.70, function () { burst(0.6, 'bandpass', 1200, 0.5, 0, 1.5); arp([784, 988, 1175, 1568], 0.07, 'sine', 0.5, 0.4); }],
     gold:      [1.30, 0.80, function () { arp([523, 659, 784, 1047, 1319, 1568, 2093], 0.07, 'triangle', 0.5, 0.6); }, true],
-    apu:       [1.10, 0.55, function () { sweep(300, 900, 0.6, 'sawtooth', 0.4); tone(900, 0.5, 'sine', 0.5, 0.4); }],
+    mayday:    [1.30, 0.60, function () { burst(0.08, 'bandpass', 2500, 0.9, 0, 2); burst(0.5, 'bandpass', 1800, 0.25, 0.06, 0.7); for (var i = 0; i < 3; i++) { tone(1400, 0.12, 'square', 0.45, 0.25 + i * 0.22); tone(700, 0.12, 'sine', 0.3, 0.25 + i * 0.22); } burst(0.06, 'bandpass', 2500, 0.8, 0.95, 2); }],
     respin:    [0.30, 0.30, function () { burst(0.15, 'highpass', 3000, 0.6); }],
     splash:    [2.80, 0.85, function () { burst(1.6, 'lowpass', 1800, 1); burst(2.2, 'bandpass', 700, 0.6, 0.2, 0.8); }],
     horn:      [1.50, 0.60, function () { tone(196, 1.2, 'sawtooth', 0.6); tone(294, 1.2, 'sawtooth', 0.4); }],
@@ -420,9 +423,10 @@
 
     click: cue('click'), spinStart: cue('spinStart'), tension: cue('tension'), goose: cue('goose'),
     reelStop: cue('reelStop'), tick: cue('tick'), chime: cue('chime'), masterCaution: cue('masterCaution'),
-    step: cue('step'), lock: cue('lock'), hudson: cue('hudson'), gold: cue('gold'), apu: cue('apu'),
+    step: cue('step'), lock: cue('lock'), hudson: cue('hudson'), gold: cue('gold'), mayday: cue('mayday'),
     respin: cue('respin'), splash: cue('splash'), horn: cue('horn'), fanfare: cue('fanfare'),
     jackpot: cue('jackpot'), silenceTease: cue('silenceTease'), lose: cue('lose'),
+    coin: cue('coin'), clock: cue('clock'), bell: cue('bell'),
     win: function (big) { play(big ? 'winBig' : 'win'); },
     // Bird strike: impact, compressor bangs, engines run down (baked into the cue).
     birdStrike: function () { play('birdStrike'); setEngine(0, 3.5); },

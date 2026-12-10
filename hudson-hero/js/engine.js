@@ -74,6 +74,7 @@
     glide: tableFromList(CONFIG.planeValues.glide),
     glideNoJp: tableFromList(CONFIG.planeValues.glide.filter(function (e) { return !e.jp; }))
   };
+  var SILENCE_TABLE = tableFromList(CONFIG.silencePays.prizes, function (e) { return e.x; });
   var HUDSON_TABLE = tableFromList(CONFIG.glide.hudsonEffects, function (e) { return e.id; });
   var GOLD_TABLE = tableFromList(CONFIG.glide.goldJackpot, function (e) { return e.jp; });
 
@@ -101,6 +102,10 @@
     return x;
   }
 
+  // ctx.payScale: the denomination's PAYTABLE scale (1 at the top
+  // denomination). Like a real cabinet's per-denomination par sheet it
+  // changes the line pays only; feature values and jackpots stay round.
+  function scaleOf(ctx) { return ctx && ctx.payScale ? ctx.payScale : 1; }
   function newPlane(tb, rng) {
     var e = pick(tb, rng);
     return e.jp ? { jp: e.jp, value: 0 } : { jp: null, value: e.v };
@@ -127,8 +132,8 @@
   }
 
   // 243 ways, left to right. Wild substitutes for paying symbols only.
-  function evaluateWays(grid, multiplier) {
-    var wins = [], total = 0, mult = multiplier || 1;
+  function evaluateWays(grid, multiplier, scale) {
+    var wins = [], total = 0, mult = (multiplier || 1) * (scale || 1);
     PAYING.forEach(function (s) {
       var ways = 1, len = 0, positions = [], allWild = true;
       for (var r = 0; r < REELS; r++) {
@@ -187,7 +192,7 @@
       else if (c.sym === 'SULLY') sullys++;
     }
 
-    var ways = evaluateWays(grid, multiplier);
+    var ways = evaluateWays(grid, multiplier, scaleOf(ctx));
     var result = {
       grid: grid, free: !!opts.free, expanded: expanded, preExpand: preExpand, multiplier: multiplier,
       wins: ways.wins, waysX: ways.totalX,
@@ -216,7 +221,7 @@
   /* ---------------------------------------------------------- GLIDE
    * Hold & Spin board fill. Story: both engines are out; the plane glides
    * powerless toward the river. Every respin the altitude drops. Planes lock
-   * with values, Hudson Rivers modify the board, APU restarts the respins.
+   * with values, Hudson Rivers modify the board, MAYDAY restarts the respins.
    * Ends with a water landing, or (full board) engines restart: fly-away. */
   function glideFromSpin(spinResult, ctx) {
     var cells = new Array(CELLS).fill(null);
@@ -275,18 +280,18 @@
   // One respin. Returns the events, in order, for the UI to animate.
   function glideStep(st, ctx) {
     if (st.done) return null;
-    var rng = ctx.rng, L = CONFIG.glide.land, ev = { landed: [], effects: [], apu: [], winAll: [] };
+    var rng = ctx.rng, L = CONFIG.glide.land, ev = { landed: [], effects: [], mayday: [], winAll: [] };
     var pg = L.GOLD * st.hudsonBoost, ph = L.HUDSON * st.hudsonBoost;
-    var apus = 0;
+    var maydays = 0;
 
     st.respinCount++;
     // TEST LAB ONLY: st.script[n] lists what lands on respin n+1, as
-    // {idx, type: 'PLANE'|'HUDSON'|'GOLD'|'APU', value, jp, effect, tier}.
+    // {idx, type: 'PLANE'|'HUDSON'|'GOLD'|'MAYDAY', value, jp, effect, tier}.
     // Past the end of the script nothing lands, so the feature winds down.
     if (st.script) {
       (st.script[st.respinCount - 1] || []).forEach(function (f) {
         if (st.cells[f.idx]) return;
-        if (f.type === 'APU') { ev.apu.push(f.idx); return; }
+        if (f.type === 'MAYDAY') { ev.mayday.push(f.idx); return; }
         if (f.type === 'PLANE') {
           st.cells[f.idx] = { type: 'PLANE', value: f.jp ? 0 : f.value, jp: f.jp || null };
           ev.landed.push(f.idx);
@@ -303,8 +308,8 @@
         st.cells[i] = { type: 'PLANE', value: p.value, jp: p.jp };
         ev.landed.push(i);
         if (ctx.meters) ctx.meters.GRAND += CONFIG.glide.planeContributionX;
-      } else if (r < pg + ph + L.PLANE * st.landBoost + L.APU && apus < CONFIG.glide.maxApuPerRespin) {
-        apus++; ev.apu.push(i); // APU: power for the instruments, respins reset (not locked)
+      } else if (r < pg + ph + L.PLANE * st.landBoost + L.MAYDAY && maydays < CONFIG.glide.maxMaydayPerRespin) {
+        maydays++; ev.mayday.push(i); // MAYDAY: power for the instruments, respins reset (not locked)
       }
     }
 
@@ -343,7 +348,7 @@
       }
     }
 
-    if (ev.landed.length || ev.apu.length) st.respins = CONFIG.glide.respins;
+    if (ev.landed.length || ev.mayday.length) st.respins = CONFIG.glide.respins;
     else st.respins--;
     if (lockedCount(st) === CELLS) { st.full = true; st.done = true; }
     else if (st.respins <= 0) st.done = true;
@@ -378,6 +383,30 @@
     return glideFinish(st, ctx);
   }
 
+  /* ------------------------------------------------- THE SILENCE PAYS
+   * The 23 seconds of cockpit silence after the bird strike. Every second
+   * is an independent roll: rarely, the machine pays during the silence.
+   * Returns one entry per second: 0, or a prize in x total bet. */
+  function silenceRolls(ctx) {
+    var cfg = CONFIG.silencePays, out = [];
+    for (var i = 0; i < cfg.seconds; i++) out.push(ctx.rng() < cfg.perSecond ? pick(SILENCE_TABLE, ctx.rng) : 0);
+    return out;
+  }
+
+  /* ------------------------------------------- SILENCE METER (free games)
+   * A progressive meter of "seconds of silence", one per bet level. Each
+   * PAID spin adds a little (more coin-in, more seconds); it pays free games
+   * when it reaches 0:23, then starts again from zero. Like a must-hit-by
+   * meter, it cannot hit before enough has been played at that bet.
+   * Returns { value, award }. */
+  function meterStep(ctx, value) {
+    var m = CONFIG.silenceMeter;
+    var add = (m.target / m.meanSpins) * (1 + m.jitter * (2 * ctx.rng() - 1));
+    value = (value || 0) + add;
+    if (value >= m.target) return { value: 0, award: true };
+    return { value: value, award: false };
+  }
+
   /* ---------------------------------------------------------- gamble
    * "Altitude Check": will the next altimeter readout be above or below the
    * line? A fair 50/50 (gamble RTP is exactly 100%). */
@@ -395,7 +424,7 @@
     spin: spin, evaluateWays: evaluateWays,
     glideFromSpin: glideFromSpin, glideFromBuy: glideFromBuy, glideStep: glideStep,
     glideFinish: glideFinish, runGlide: runGlide, creditSum: creditSum, lockedCount: lockedCount,
-    altitudeCheck: altitudeCheck,
+    altitudeCheck: altitudeCheck, silenceRolls: silenceRolls, meterStep: meterStep,
     randomSymbol: function (rng, set) { return pick(REEL_TABLES[set || 'base'][Math.floor(rng() * REELS)], rng); }
   };
 });

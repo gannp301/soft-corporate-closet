@@ -11,14 +11,18 @@
  *   birdStrike()                6+ geese, 15:27:11 at ~2,800 ft. Flock, impact,
  *                               ECAM "ENG 1 FAIL / ENG 2 FAIL", reels freeze.
  *   silence()                   THE REHEARSAL BEAT. Cockpit ambience and a
- *                               running clock for 23-28 s (config.timing.silence).
+ *                               23-second clock; every second is a roll for a
+ *                               (rare) silence pay (config.silencePays).
  *   sullyWalkOn()               Sully walks across the reels, stops, faces the
  *                               first officer's seat / the player: "Got any ideas?"
  *                               That line starts the Glide.
  *   runGlide()                  Hold & Spin: powerless glide, altitude falling.
- *                               Planes lock, Hudson Rivers modify, APU resets.
+ *                               Planes lock, Hudson Rivers modify, MAYDAY resets.
  *   landing() / flyaway()       Water landing, ferries, 155/155 saved;
  *                               or full board: engines restart, fly-away, HERO.
+ *   silence meter               Progressive "seconds of silence" meter per
+ *                               denomination and bet: paid spins fill it, at
+ *                               0:23 it awards free games (meterFreeGames()).
  * ========================================================================== */
 (function () {
   'use strict';
@@ -35,12 +39,14 @@
   };
   var S = load();
   function load() {
-    var d = { credits: C.currency.startingCredits, betIndex: C.defaultBetIndex, meters: E.newMeters(), rehearsal: 1, settings: Object.assign({}, DEFAULT_SETTINGS) };
+    var d = { credits: C.currency.startingCredits, denomIndex: C.defaultDenomIndex, betIndex: C.defaultBetIndex, meters: E.newMeters(), silence: {}, rehearsal: 1, settings: Object.assign({}, DEFAULT_SETTINGS) };
     try {
       var raw = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
       if (raw) {
         d.credits = typeof raw.credits === 'number' ? raw.credits : d.credits;
-        d.betIndex = Math.min(C.bets.length - 1, Math.max(0, raw.betIndex | 0));
+        d.betIndex = Math.min(C.creditBets.length - 1, Math.max(0, raw.betIndex | 0));
+        d.denomIndex = Math.min(C.denoms.length - 1, Math.max(0, raw.denomIndex == null ? C.defaultDenomIndex : raw.denomIndex | 0));
+        if (raw.silence && typeof raw.silence === 'object') Object.keys(raw.silence).forEach(function (k) { var v = +raw.silence[k]; if (v > 0 && v < C.silenceMeter.target) d.silence[k] = v; });
         d.rehearsal = raw.rehearsal || 1;
         Object.keys(d.meters).forEach(function (k) { if (raw.meters && typeof raw.meters[k] === 'number') d.meters[k] = Math.max(C.jackpots[k].seed, raw.meters[k]); });
         d.settings = Object.assign({}, DEFAULT_SETTINGS, raw.settings || {});
@@ -51,13 +57,19 @@
   function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) {} }
 
   var session = { start: Date.now(), spins: 0, wagered: 0, won: 0, lastReality: Date.now(), realityDue: false, locked: false };
-  var ctx = { rng: E.cryptoRng(), meters: S.meters };
+  var ctx = { rng: E.cryptoRng(), meters: S.meters, payScale: 1 };
   var busy = false, auto = null, roundX = 0, lastGrid = null, altitude = 0, pendingGamble = 0;
-  var skipWaiters = [], modalStack = [], sullyToken = 0, lastLine = {}, inFeature = 0, testing = false;
+  var skipWaiters = [], modalStack = [], sullyToken = 0, lastLine = {}, inFeature = 0, testing = false, testSilence = null;
 
   /* ============================================================== helpers */
-  function bet() { return C.bets[S.betIndex]; }
-  function cents(x) { return Math.round(x * bet()); }
+  // Money, cabinet style: a DENOMINATION (what one credit is worth) and a
+  // bet in credits. Each denomination has its own paytable (ctx.payScale).
+  function denom() { return C.denoms[S.denomIndex] || C.denoms[0]; }
+  function betCredits() { return C.creditBets[S.betIndex]; }
+  function bet() { return betCredits() * denom().cents; }            // total bet, cents
+  function cents(x) { return Math.round(x * betCredits()) * denom().cents; } // pays are whole credits
+  function applyDenom() { ctx.payScale = denom().payScale; }
+  applyDenom();
   function fmt(c) { return C.currency.symbol + (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function fmtShort(c) {
     var d = c / 100;
@@ -67,6 +79,8 @@
     return C.currency.symbol + d.toFixed(2);
   }
   function fmtX(x) { return fmtShort(cents(x)); }
+  function fmtCr(c) { return Math.floor(c / denom().cents).toLocaleString('en-US'); }
+  function nextFrame() { return new Promise(function (r) { requestAnimationFrame(function () { r(); }); }); }
   function T(ms) { return S.settings.turbo ? Math.round(ms * C.timing.turboFactor) : ms; }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]; }); }
 
@@ -98,7 +112,7 @@
   function layout() {
     var r = stage.getBoundingClientRect();
     // Room for the phase strip above the machine and the feature HUD below it.
-    var hudH = document.querySelector('.hud-top').offsetHeight + (window.innerHeight <= 520 ? 34 : 52);
+    var hudH = document.querySelector('.hud-top').offsetHeight + (window.innerHeight <= 520 ? 54 : 58);
     var w = Math.min(r.width * 0.94, (r.height - hudH) * 5 / 3);
     stage.style.setProperty('--machine-w', Math.max(240, w) + 'px');
   }
@@ -118,15 +132,17 @@
     });
   }
   function updateHud() {
-    $('creditVal').textContent = fmt(S.credits);
-    $('betVal').textContent = fmt(bet());
+    $('creditVal').innerHTML = fmt(S.credits) + '<small>' + fmtCr(S.credits) + ' CREDITS</small>';
+    $('betVal').innerHTML = fmt(bet()) + '<small>' + betCredits() + ' CREDITS</small>';
+    $('denomBtn').innerHTML = denom().label + '<small>DENOM</small>';
+    updateSilenceMeter();
     $('winVal').textContent = fmt(cents(roundX));
     updateMeters();
     var spinBtn = $('spinBtn');
     spinBtn.classList.toggle('busy', busy && !auto);
     spinBtn.classList.toggle('auto', !!auto);
     spinBtn.innerHTML = auto ? 'STOP<small>' + auto.left + ' left</small>' : (busy ? 'SKIP' : 'SPIN');
-    ['betDown', 'betUp', 'maxBet', 'buyBtn', 'autoBtn'].forEach(function (id) { $(id).disabled = busy || !!auto; });
+    ['betDown', 'betUp', 'maxBet', 'buyBtn', 'autoBtn', 'denomBtn'].forEach(function (id) { $(id).disabled = busy || !!auto; });
     $('autoBtn').disabled = busy && !auto;
     if (pendingGamble && !busy && !auto) { $('buyBtn').textContent = 'ALTITUDE CHECK'; $('buyBtn').classList.add('gold'); }
     else { $('buyBtn').textContent = 'BUY FEATURE'; $('buyBtn').classList.remove('gold'); }
@@ -134,6 +150,26 @@
     $('muteBtn').textContent = S.settings.muted ? '✕' : '♪';
   }
   function addRoundWin(x) { roundX += x; $('winVal').textContent = fmt(cents(roundX)); }
+  // Adds x to the round win and rolls the WIN meter up to it, with coin ticks.
+  async function rollWin(x, ms) {
+    var from = cents(roundX);
+    roundX += x;
+    await countUp($('winVal'), cents(roundX), ms, from, 'meter');
+  }
+
+  /* SILENCE METER: progressive free games. One meter per denomination and
+   * bet; every paid spin adds seconds of silence; at 0:23 it pays. */
+  function meterKey() { return S.denomIndex + ':' + S.betIndex; }
+  function meterVal() { return S.silence[meterKey()] || 0; }
+  function fmtSec(v) { var s = Math.floor(v); return '0:' + (s < 10 ? '0' : '') + s + '.' + String(Math.floor((v - s) * 100)).padStart(2, '0'); }
+  var meterFull = false; // holds the meter at 0:23 while its free games play
+  function updateSilenceMeter(v) {
+    v = v == null ? (meterFull ? C.silenceMeter.target : meterVal()) : v;
+    var el = $('silenceMeter'), tgt = C.silenceMeter.target;
+    el.querySelector('span').textContent = fmtSec(v);
+    el.querySelector('u').style.width = Math.min(100, v / tgt * 100) + '%';
+    el.classList.toggle('hot', v >= tgt - 3);
+  }
 
   function setPhase(p) {
     document.querySelectorAll('#phase span').forEach(function (s) {
@@ -185,13 +221,19 @@
     }
   }
 
-  /* ================================================================ reels */
+  /* ================================================================ reels
+   * Symbols are pre-rendered bitmaps (ART.cell), so a strip paints at once
+   * and the art always moves with its reel. A spin builds one strip per
+   * reel, waits two frames so every image is on screen, then drives the
+   * reels frame by frame: a small wind-up kick, a steady spin, and a landing
+   * with a bounce and a thud. Nothing is re-rendered when a reel stops. */
   function cellHTML(cell, h) {
-    return '<div class="cell" data-sym="' + cell.sym + '" style="height:' + h + '%">' + ART.symbol(cell.sym, cell, fmtX) + '</div>';
+    return '<div class="cell" data-sym="' + cell.sym + '" style="height:' + h + '%">' + ART.cell(cell.sym, cell, fmtX) + '</div>';
   }
   function setStrip(r, cells) {
     var strip = reelsEl.children[r].querySelector('.strip');
     strip.style.height = (cells.length / 3 * 100) + '%';
+    strip.style.transform = '';
     var h = 100 / cells.length;
     strip.innerHTML = cells.map(function (c) { return cellHTML(c, h); }).join('');
     return strip;
@@ -226,94 +268,164 @@
     banner(null);
   }
 
+  var REEL = { kick: 0.28, kickMs: 170, accelMs: 220, landMs: 430, over: 0.3, settleMs: 230, slamMs: 170 };
   async function animateReels(res) {
     clearWins();
-    SND.spinStart();
+    reelsEl.classList.remove('result');
     var set = res.free ? 'free' : 'base';
     var prev = lastGrid;
     var dur = T(C.timing.reelSpin), stag = T(C.timing.reelStagger);
-    // Anticipation: if 4+ geese are already showing and 6 is still reachable,
-    // later reels slow down. Driven by the real result (no fake near misses).
+    var speed = C.timing.reelSpeed * (S.settings.turbo ? 1.6 : 1); // symbols per second
+    // Anticipation, driven only by the real result (no fake near misses):
+    // 4+ geese with 6 still reachable, or medallions on reels 1 and 3.
     var geese = res.grid.map(function (col) { return col.filter(function (c) { return c.sym === 'GOOSE'; }).length; });
+    var medal = res.grid.map(function (col) { return col.some(function (c) { return c.sym === 'MEDAL'; }); });
     var extra = [0, 0, 0, 0, 0], cum = 0, anticipateFrom = -1;
     for (var r = 0; r < 5; r++) {
       cum += geese[r];
       if (anticipateFrom < 0 && r < 4 && cum >= 4 && cum + 3 * (4 - r) >= C.glide.triggerGeese) anticipateFrom = r + 1;
     }
+    if (medal[0] && medal[2] && (anticipateFrom < 0 || anticipateFrom > 4)) anticipateFrom = 4;
     if (anticipateFrom > 0) for (r = anticipateFrom; r < 5; r++) extra[r] = T(C.timing.anticipationExtra) * (r - anticipateFrom + 1);
 
-    var strips = [], stopAt = [];
+    // Strip, top to bottom: one pad cell, the result, fillers, the old screen.
+    var reels = [];
     for (r = 0; r < 5; r++) {
       var shown = res.preExpand && res.preExpand[r] ? res.preExpand[r] : res.grid[r];
-      var fillers = [];
-      var n = 8 + r * 2 + Math.round(extra[r] / 90);
+      var stopAt = dur + r * stag + extra[r];
+      var n = Math.ceil(speed * stopAt / 1000) + 6, fillers = [];
       for (var i = 0; i < n; i++) fillers.push(randomCell(set));
-      var cells = shown.concat(fillers, prev[r]);
+      var cells = [randomCell(set)].concat(shown, fillers, prev[r]);
       var strip = setStrip(r, cells);
-      strip.style.transition = 'none';
-      strip.style.transform = 'translateY(' + (-(cells.length - 3) / cells.length * 100) + '%)';
-      strips.push(strip);
-      stopAt.push(dur + r * stag + extra[r]);
+      var R = { strip: strip, L: cells.length, o: cells.length - 3, cur: cells.length - 3, stopAt: stopAt, phase: 'wait', ps: 0 };
+      placeStrip(R);
+      reels.push(R);
     }
-    void reelsEl.offsetWidth;
-    strips.forEach(function (s, k) {
-      s.classList.add('spinning');
-      s.style.transition = 'transform ' + stopAt[k] + 'ms cubic-bezier(.25,.1,.3,1.03)';
-      s.style.transform = 'translateY(0)';
-    });
+    // Paint every symbol before anything moves.
+    await nextFrame(); await nextFrame();
+    SND.spinStart();
+    reelsEl.classList.add('spinning');
 
-    var t0 = performance.now(), slammed = false;
-    for (r = 0; r < 5; r++) {
-      var left = stopAt[r] - (performance.now() - t0);
-      if (left > 0 && !slammed) await wait(left);
-      if (performance.now() - t0 < stopAt[r] - 30 && !slammed) {
-        slammed = true; // player pressed Space: slam-stop all reels
-        strips.forEach(function (s) { s.style.transition = 'transform 110ms ease-out'; s.style.transform = 'translateY(0)'; });
-        await wait(120, false);
+    var slam = false, slamT = 0;
+    var waiter = function () { if (!slam) { slam = true; slamT = performance.now() - t0; } };
+    skipWaiters.push(waiter);
+    var t0 = performance.now(), last = t0, stopped = 0;
+    await new Promise(function (resolve) {
+      function frame(now) {
+        var t = now - t0, dt = Math.min(48, now - last); last = now;
+        for (var r = 0; r < 5; r++) {
+          var R = reels[r], e = now - R.ps;
+          if (R.phase === 'wait') { if (t >= r * 45) { R.phase = 'kick'; R.ps = now; e = 0; } else continue; }
+          if (R.phase === 'kick') {
+            // a short lift against the spin direction, then it drops away
+            if (e < REEL.kickMs) R.cur = R.o + REEL.kick * Math.sin(Math.PI * e / REEL.kickMs);
+            else { R.phase = 'spin'; R.ps = now; R.cur = R.o; e = 0; }
+          }
+          if (R.phase === 'spin') {
+            var v = speed * Math.min(1, e / REEL.accelMs);
+            R.o -= v * dt / 1000; R.cur = R.o;
+            var landAt = slam ? Math.min(R.stopAt - REEL.landMs, slamT + r * 55) : R.stopAt - REEL.landMs;
+            if (t >= landAt) {
+              // Land on the result: same sub-cell phase, so the hand-over
+              // during the fast spin is invisible.
+              var D = slam ? REEL.slamMs : REEL.landMs, end = 1 - REEL.over;
+              var dist = speed * D / 2000;
+              var start = end + dist;
+              start += ((R.o - start) % 1 + 1) % 1;
+              R.from = start; R.dist = start - end; R.D = 2000 * R.dist / speed;
+              R.phase = 'land'; R.ps = now; R.cur = R.o = start;
+              if (r > 0 && anticipateFrom > 0 && r >= anticipateFrom && !slam) reelsEl.children[r].classList.add('tension');
+            }
+          } else if (R.phase === 'land') {
+            var k = Math.min(1, e / R.D);
+            R.cur = R.from - R.dist * (1 - (1 - k) * (1 - k));
+            if (k >= 1) { R.phase = 'settle'; R.ps = now; onStop(r); }
+          } else if (R.phase === 'settle') {
+            var k2 = Math.min(1, e / REEL.settleMs);
+            R.cur = 1 - REEL.over * Math.cos(k2 * Math.PI / 2);
+            if (k2 >= 1) { R.cur = 1; R.phase = 'done'; stopped++; }
+          }
+          placeStrip(R);
+        }
+        if (stopped < 5) requestAnimationFrame(frame); else resolve();
       }
-      strips[r].classList.remove('spinning');
+      requestAnimationFrame(frame);
+    });
+    skipWaiters = skipWaiters.filter(function (f) { return f !== waiter; });
+    reelsEl.classList.remove('spinning');
+
+    function onStop(r) {
       reelsEl.children[r].classList.remove('tension');
       SND.reelStop(r);
-      if (geese[r] && !slammed) SND.goose();
-      if (anticipateFrom > 0 && r + 1 >= anticipateFrom && r < 4 && !slammed) {
+      if (geese[r] && !slam) SND.goose();
+      if (anticipateFrom > 0 && r + 1 >= anticipateFrom && r < 4 && !slam) {
         for (var k = r + 1; k < 5; k++) reelsEl.children[k].classList.add('tension');
         SND.tension();
       }
     }
-    for (r = 0; r < 5; r++) { setStrip(r, res.preExpand && res.preExpand[r] ? res.preExpand[r] : res.grid[r]); reelsEl.children[r].classList.remove('tension'); }
+    // Keep only the three result cells (same nodes: nothing repaints).
+    for (r = 0; r < 5; r++) {
+      var st = reels[r].strip, kids = st.children;
+      for (var j = kids.length - 1; j >= 0; j--) if (j < 1 || j > 3) st.removeChild(kids[j]);
+      for (j = 0; j < 3; j++) st.children[j].style.height = (100 / 3) + '%';
+      st.style.height = '100%'; st.style.transform = '';
+      reelsEl.children[r].classList.remove('tension');
+    }
     lastGrid = res.grid;
     reelsEl.classList.add('result');
 
     // Free spins: wilds expand to cover the reel ("My aircraft").
     if (res.expanded && res.expanded.length) {
-      for (var e = 0; e < res.expanded.length; e++) {
-        var rr = res.expanded[e];
+      for (var e2 = 0; e2 < res.expanded.length; e2++) {
+        var rr = res.expanded[e2];
         var cover = document.createElement('div');
         cover.className = 'wild-cover';
         cover.innerHTML = '<span class="w1">MY AIRCRAFT</span><span class="w2">WILD</span><span class="w3">x' + C.freeSpins.wildMultiplierEach + '</span>';
         reelsEl.children[rr].appendChild(cover);
         SND.lock();
-        await wait(T(260));
+        await wait(T(520), false);
       }
       $('fsMult').textContent = 'x' + res.multiplier;
+      toast('SPIN MULTIPLIER x' + res.multiplier, '', 1400);
+      await wait(T(500), false);
     }
   }
+  function placeStrip(R) { R.strip.style.transform = 'translate3d(0,' + (-R.cur / R.L * 100).toFixed(4) + '%,0)'; }
 
   /* ============================================================ wins */
-  async function presentWins(res) {
+  function markWin(positions) {
+    reelsEl.querySelectorAll('.cell.win').forEach(function (c) { c.classList.remove('win'); });
+    positions.forEach(function (p) { var el = cellEl(p[0], p[1]); if (el) { void el.offsetWidth; el.classList.add('win'); } });
+  }
+  // Ways wins: every winning symbol lights up while the WIN meter rolls up,
+  // then (when several pay) each winning way is shown on its own.
+  async function presentWins(res, big) {
     var x = 0;
     if (res.waysX > 0) {
       x += res.waysX;
-      var keys = {};
-      res.wins.forEach(function (w) { w.positions.forEach(function (p) { keys[p[0] + ',' + p[1]] = 1; }); });
+      var all = [];
+      res.wins.forEach(function (w) { w.positions.forEach(function (p) { all.push(p); }); });
       reelsEl.classList.add('showing-win');
-      Object.keys(keys).forEach(function (k) { var p = k.split(','); var el = cellEl(+p[0], +p[1]); if (el) el.classList.add('win'); });
-      var best = res.wins.slice().sort(function (a, b) { return b.payX - a.payX; })[0];
+      markWin(all);
+      var sorted = res.wins.slice().sort(function (a, b) { return b.payX - a.payX; }), best = sorted[0];
       var ways = res.wins.reduce(function (s, w) { return s + w.ways; }, 0);
       banner('WIN ' + fmt(cents(res.waysX)), best.len + ' × ' + C.symbols[best.sym].name.toUpperCase() + ' · ' + ways + (ways === 1 ? ' WAY' : ' WAYS') + (res.multiplier > 1 ? ' · x' + res.multiplier : ''));
       SND.win(res.waysX >= 5);
-      addRoundWin(res.waysX);
-      await wait(T(C.timing.winShow));
+      if (big) addRoundWin(res.waysX); // the celebration rolls it up
+      else await rollWin(res.waysX, T(Math.min(2600, 700 + res.waysX * 260)));
+      await wait(T(C.timing.winShow * 0.6));
+      if (sorted.length > 1 && !big) {
+        for (var i = 0; i < Math.min(sorted.length, 5); i++) {
+          var w = sorted[i];
+          markWin(w.positions);
+          banner(fmt(cents(w.payX)), w.len + ' × ' + C.symbols[w.sym].name.toUpperCase() + ' · ' + w.ways + (w.ways === 1 ? ' WAY' : ' WAYS') + (res.multiplier > 1 ? ' · x' + res.multiplier : ''));
+          SND.tick();
+          await wait(T(C.timing.wayShow));
+        }
+        markWin(all);
+        banner('WIN ' + fmt(cents(res.waysX)), ways + (ways === 1 ? ' WAY' : ' WAYS'));
+        await wait(T(500));
+      }
     }
     if (res.collect) x += await captainCollect(res);
     return x;
@@ -327,7 +439,7 @@
     sullyCells.forEach(function (el) { el.classList.add('win'); });
     reelsEl.classList.add('showing-win');
     var token = await sullyEnter(70, 'collect', true);
-    var target = sullyCells[0].getBoundingClientRect(), sr = stage.getBoundingClientRect();
+    var target = sullyCells[0].getBoundingClientRect(), sr = stage.getBoundingClientRect(), run = 0;
     for (var i = 0; i < res.collect.items.length; i++) {
       var it = res.collect.items[i], el = cellEl(it.pos[0], it.pos[1]);
       el.classList.add('win');
@@ -342,14 +454,19 @@
       chip.style.transform = 'translate(' + (target.left - rr.left) + 'px,' + (target.top - rr.top) + 'px) scale(.7)';
       chip.style.opacity = '.2';
       setTimeout(function (c) { c.remove(); }.bind(null, chip), 800);
-      SND.tick();
-      if (it.jp) { toast(C.jackpots[it.jp].name + ' JACKPOT ' + fmt(cents(it.x)), '', 2000); updateMeters(it.jp); SND.jackpot(); }
-      await wait(T(260));
+      SND.coin();
+      run += it.x;
+      banner('CAPTAIN COLLECT ' + fmt(cents(run)), (i + 1) + ' OF ' + res.collect.items.length + ' PLANES');
+      if (it.jp) { toast(C.jackpots[it.jp].name + ' JACKPOT ' + fmt(cents(it.x)), '', 2000); updateMeters(it.jp); SND.jackpot(); await wait(T(900)); }
+      await wait(T(560));
     }
-    banner('CAPTAIN COLLECT ' + fmt(cents(res.collect.totalX)), res.collect.sullys > 1 ? 'x' + res.collect.sullys + ' CAPTAINS' : 'EVERY PLANE ON SCREEN');
+    if (res.collect.sullys > 1) {
+      banner('CAPTAIN COLLECT ' + fmt(cents(res.collect.totalX)), 'x' + res.collect.sullys + ' CAPTAINS');
+      SND.win(true); await wait(T(900));
+    }
     SND.win(true);
-    addRoundWin(res.collect.totalX);
-    await wait(T(1500));
+    await rollWin(res.collect.totalX, T(1400));
+    await wait(T(1100));
     sullyExit(token);
     return res.collect.totalX;
   }
@@ -442,43 +559,66 @@
     stage.classList.add('frozen');
     setAltitude(2800, true);
     var ecam = $('ecam');
-    ecam.innerHTML = '<div class="l dim">15:27:11 · ALT 2,800 FT</div><div class="l red">BIRD STRIKE</div><div class="l">ENG 1 FAIL</div><div class="l">ENG 2 FAIL</div><div class="l dim">THRUST: NONE · APU: START</div>';
+    ecam.innerHTML = '<div class="l dim">15:27:11 · ALT 2,800 FT</div><div class="l red">BIRD STRIKE</div><div class="l">ENG 1 FAIL</div><div class="l">ENG 2 FAIL</div><div class="l dim">THRUST: NONE · MAYDAY CALLED</div>';
     ecam.hidden = false;
     await wait(T(C.timing.birdStrike));
     ecam.hidden = true;
-    await silence();
+    var sx = await silence();
     await sullyWalkOn();
+    return sx;
   }
 
   /* THE SILENCE — the Rehearsal beat.
-   * Default 'rehearsal' mode holds 23-28 s of real time (config.timing.silence)
-   * with only cockpit ambience and the clock. 'compressed' plays ~5 s and
-   * runs the same clock faster. Skippable when Settings allow it. */
+   * Always 23 seconds on the clock (config.timing.silence): 'rehearsal'
+   * holds them in real time, 'compressed' runs the same clock faster.
+   * Every second is an independent roll: rarely, the machine pays during
+   * the silence (config.silencePays). Skipping races the clock to 0:23 and
+   * still shows and pays every second. Returns the silence pays (x bet). */
   var SILENCE_CAPTIONS = ['(cockpit ambience)', '(wind over the airframe)', '…', '(nobody says anything)', '(the silence holds)', '(an instrument ticks)', '(still nothing)', '(a very long beat)', '…'];
   async function silence() {
-    var cfg = C.timing.silence;
+    var cfg = C.timing.silence, secs = C.silencePays.seconds;
     var realtime = S.settings.silenceMode === 'rehearsal';
-    var total = realtime ? rand(cfg.minMs, cfg.maxMs) : cfg.compressedMs;
-    var shownSec = realtime ? total / 1000 : rand(cfg.minMs, cfg.maxMs) / 1000;
-    var box = $('silence'), clock = $('silenceClock'), cap = $('silenceCaption');
+    var per = (realtime ? cfg.realMs : cfg.compressedMs) / secs;
+    var rolls = testSilence || E.silenceRolls(ctx); testSilence = null;
+    var box = $('silence'), clock = $('silenceClock'), cap = $('silenceCaption'), pips = $('silencePips'), paidEl = $('silencePaid');
     $('silenceSkip').hidden = !S.settings.allowSkip;
+    pips.innerHTML = new Array(secs + 1).join('<i></i>');
+    paidEl.className = 'paid'; paidEl.textContent = '';
     stage.classList.add('silent');
     box.hidden = false;
     SND.engine(0.001); SND.ambience(true); if (S.settings.music) SND.silenceTease();
-    var t0 = performance.now(), ci = 0;
+    var rushing = false, tick = null, sum = 0;
+    var rush = function () { rushing = true; if (tick) tick(); };
+    rush.always = true;
+    if (S.settings.allowSkip) skipWaiters.push(rush);
+    clock.innerHTML = '0:00<small>SINCE BIRD STRIKE</small>';
     cap.textContent = SILENCE_CAPTIONS[0];
-    var iv = setInterval(function () {
-      var f = Math.min(1, (performance.now() - t0) / total);
-      var s = Math.floor(f * shownSec);
+    for (var s = 1; s <= secs; s++) {
+      pips.children[s - 1].classList.add('rolling');
+      await new Promise(function (res) { var h = setTimeout(res, rushing ? 70 : per); tick = function () { clearTimeout(h); res(); }; });
+      tick = null;
       clock.innerHTML = '0:' + (s < 10 ? '0' : '') + s + '<small>SINCE BIRD STRIKE</small>';
-      var want = Math.floor((performance.now() - t0) / (realtime ? 3800 : 1400)) % SILENCE_CAPTIONS.length;
-      if (want !== ci) { ci = want; cap.textContent = SILENCE_CAPTIONS[ci]; }
-    }, 100);
-    await wait(total, S.settings.allowSkip ? 'always' : false);
-    clearInterval(iv);
+      var pip = pips.children[s - 1];
+      pip.classList.remove('rolling'); pip.classList.add('on');
+      if (!rushing && s % Math.max(1, Math.round(3800 / per)) === 0) cap.textContent = SILENCE_CAPTIONS[(s / Math.round(3800 / per)) % SILENCE_CAPTIONS.length | 0];
+      var x = rolls[s - 1] || 0;
+      if (x > 0) {
+        sum += x;
+        pip.classList.add('hit'); pip.textContent = '$';
+        addRoundWin(x);
+        paidEl.innerHTML = 'SILENCE PAYS <b>' + fmt(cents(x)) + '</b><small>AT 0:' + (s < 10 ? '0' : '') + s + (sum > x ? ' · TOTAL ' + fmt(cents(sum)) : '') + '</small>';
+        paidEl.className = 'paid'; void paidEl.offsetWidth; paidEl.className = 'paid show' + (x >= 25 ? ' big' : '');
+        SND.bell(); SND.win(x >= 10); sparks(x >= 25 ? 40 : 16);
+        if (!rushing) { /* the clock keeps running: the pay stays on screen */ }
+        else await new Promise(function (r) { setTimeout(r, 650); });
+      } else if (!rushing) SND.clock();
+    }
+    skipWaiters = skipWaiters.filter(function (f) { return f !== rush; });
+    if (sum > 0) await wait(1400, false);
     SND.ambience(false);
     box.hidden = true;
     stage.classList.remove('silent');
+    return sum;
   }
 
   // Sully walks across the reels, stops, faces the first officer's seat,
@@ -496,6 +636,21 @@
   }
 
   /* ============================================================ GLIDE */
+  // Glide board cells are diff-rendered: a cell is only redrawn when what
+  // it shows changes, so locked planes never flicker or reload.
+  function gkey(c) { return c ? c.type + '|' + (c.jp || '') + '|' + (c.effect || '') + '|' + (c.jp ? '' : fmtX(c.value || 0)) : ''; }
+  function setGCell(i, c, cls) {
+    var el = board.children[i], key = gkey(c);
+    el.classList.remove('landed', 'bump', 'rolling');
+    if (el._key !== key) {
+      el._key = key;
+      if (!c) { el.className = 'gcell empty'; el.innerHTML = ''; return el; }
+      el.className = 'gcell';
+      el.innerHTML = ART.cell(c.type, c, fmtX);
+    }
+    if (cls) { void el.offsetWidth; el.classList.add(cls); }
+    return el;
+  }
   function renderGlide(cells, opts) {
     opts = opts || {};
     if (board.children.length !== 15) {
@@ -503,22 +658,19 @@
       for (var i = 0; i < 15; i++) { var d = document.createElement('div'); d.className = 'gcell empty'; board.appendChild(d); }
     }
     cells.forEach(function (c, i) {
-      var el = board.children[i];
-      el.classList.remove('landed', 'bump', 'hudson-src', 'gold-src', 'rolling');
-      if (!c) { el.className = 'gcell empty'; el.innerHTML = ''; return; }
-      el.className = 'gcell';
-      el.innerHTML = ART.symbol(c.type, c, fmtX);
-      if (opts.landed && opts.landed.indexOf(i) >= 0) el.classList.add('landed');
-      if (opts.bump && !c.jp && c.type !== 'GOLD') { void el.offsetWidth; el.classList.add('bump'); }
+      board.children[i].classList.remove('hudson-src', 'gold-src', 'collect');
+      setGCell(i, c, opts.landed && opts.landed.indexOf(i) >= 0 ? 'landed' : null);
     });
   }
   function glideOnBoardX(st) { return E.creditSum(st) + st.winAllX + st.jackpots.reduce(function (s, j) { return s + j.x; }, 0); }
-  function updateGlideHud(st) {
+  function updateGlideHud(st, shown) {
     var dots = $('respinDots').children;
     for (var i = 0; i < dots.length; i++) dots[i].classList.toggle('on', i < st.respins);
-    $('glideLocked').textContent = E.lockedCount(st);
-    var jpLabels = st.cells.filter(function (c) { return c && c.jp; }).length;
-    $('glideTotal').textContent = fmt(cents(glideOnBoardX(st))) + (jpLabels ? ' +' + jpLabels + ' JP' : '');
+    var cells = shown || st.cells;
+    $('glideLocked').textContent = cells.filter(function (c) { return c; }).length;
+    var jpLabels = cells.filter(function (c) { return c && c.jp; }).length;
+    var x = shown ? cells.reduce(function (a, c) { return a + (c && !c.jp ? c.value || 0 : 0); }, 0) + st.winAllX : glideOnBoardX(st);
+    $('glideTotal').textContent = fmt(cents(x)) + (jpLabels ? ' +' + jpLabels + ' JP' : '');
   }
 
   async function runGlide(st) {
@@ -536,21 +688,32 @@
     SND.ambience(true, 0.55); // engines out: wind over the airframe under the respins
     var alt = 2800;
     while (!st.done) {
-      for (var i = 0; i < 15; i++) if (!st.cells[i]) board.children[i].classList.add('rolling');
+      var empty = [];
+      for (var i = 0; i < 15; i++) if (!st.cells[i]) { empty.push(i); board.children[i].classList.add('rolling'); }
       SND.respin();
+      board.classList.toggle('last-respin', st.respins === 1);
       await wait(T(C.timing.glideRespin));
       var ev = E.glideStep(st, ctx);
-      renderGlide(ev.before, { landed: ev.landed });
-      if (ev.landed.length) SND.lock();
-      ev.apu.forEach(function (idx) {
-        var el = board.children[idx];
-        el.insertAdjacentHTML('beforeend', '<div class="apu-ghost">' + ART.symbol('APU') + '</div>');
-        el.classList.add('apu-flash');
-        setTimeout(function () { el.classList.remove('apu-flash'); var g = el.querySelector('.apu-ghost'); if (g) g.remove(); }, 1100);
-      });
-      if (ev.apu.length) { SND.apu(); toast('APU ON · RESPINS RESET', 'green', 1400); }
+      // The empty positions stop one by one, reel by reel; whatever lands
+      // appears as its position stops.
+      for (var q = 0; q < empty.length; q++) {
+        var idx = empty[q], c = ev.before[idx];
+        if (c) { setGCell(idx, c, 'landed'); SND.lock(); updateGlideHud(st, ev.before); await wait(T(C.timing.glideLandHold * 0.55), false); }
+        else {
+          setGCell(idx, null);
+          if (ev.mayday.indexOf(idx) >= 0) {
+            var el = board.children[idx];
+            el.insertAdjacentHTML('beforeend', '<div class="mayday-ghost">' + ART.cell('MAYDAY') + '</div>');
+            el.classList.add('mayday-flash');
+            setTimeout(function (e) { e.classList.remove('mayday-flash'); var g = e.querySelector('.mayday-ghost'); if (g) g.remove(); }.bind(null, el), 1600);
+            SND.mayday(); toast('MAYDAY · MAYDAY · MAYDAY · RESPINS RESET', 'green', 1800);
+            await wait(T(C.timing.glideLandHold), false);
+          } else await wait(T(60), false);
+        }
+      }
+      board.classList.remove('last-respin');
       updateGlideHud(st);
-      await wait(T(ev.landed.length || ev.apu.length ? C.timing.glideLandHold : C.timing.glideEmptyHold));
+      await wait(T(ev.landed.length || ev.mayday.length ? C.timing.glideLandHold : C.timing.glideEmptyHold));
       for (var m = 0; m < ev.mods.length; m++) {
         var mod = ev.mods[m], src = board.children[mod.idx];
         if (mod.kind === 'hudson') {
@@ -558,7 +721,14 @@
           SND.hudson();
           toast({ DOUBLE: 'HUDSON RIVER · ALL VALUES x2', UPGRADE: 'HUDSON RIVER · UPGRADE ALL', ADD: 'HUDSON RIVER · ADD & DOUBLE' }[mod.effect], 'blue', 1600);
           await wait(T(1000));
-          renderGlide(mod.after, { bump: true });
+          // the river's effect sweeps the board one position at a time
+          for (var b = 0; b < 15; b++) {
+            var nc = mod.after[b];
+            if (gkey(nc) === board.children[b]._key) continue;
+            setGCell(b, nc, nc && !nc.jp && nc.type !== 'GOLD' ? 'bump' : null);
+            SND.coin();
+            await wait(T(170), false);
+          }
           board.children[mod.idx].classList.add('hudson-src');
         } else {
           src.classList.add('gold-src');
@@ -572,7 +742,7 @@
           setTimeout(function (k) { $('jp-' + k).classList.remove('won'); }.bind(null, mod.tier), 4000);
           renderGlide(mod.after);
         }
-        updateGlideHud(st);
+        updateGlideHud(st, mod.after);
         await wait(T(1200));
       }
       alt = Math.max(150, alt * 0.84);
@@ -582,6 +752,7 @@
     var fin = E.glideFinish(st, ctx);
     SND.ambience(false);
     updateMeters();
+    await glideCollect(st, fin);
     if (fin.full) await flyaway(fin); else await landing(fin);
     // Back to the reels for the next flight (one more rehearsal).
     board.hidden = true; $('glideHud').hidden = true; reelsEl.hidden = false;
@@ -589,10 +760,42 @@
     S.rehearsal++; setRehearsal();
     setAltitude(0); setPhase('takeoff');
     SND.engine(0.35);
-    addRoundWin(fin.totalX);
+    if (fin.totalX - glideCollected > 1e-9) addRoundWin(fin.totalX - glideCollected);
     save();
     inFeature = Math.max(0, inFeature - 1);
     return fin.totalX;
+  }
+
+  // End of the Glide: every position is collected one at a time, left to
+  // right, into the WIN meter; jackpot planes stop for their jackpot.
+  var glideCollected = 0;
+  async function glideCollect(st, fin) {
+    glideCollected = 0;
+    var hide = titleCard('COLLECTING', fin.locked + ' OF 15 POSITIONS', 'blue');
+    await wait(T(1200));
+    hide();
+    var jpQueue = fin.jackpots.filter(function (j) { return j.source === 'plane'; });
+    var run = 0, n = 0;
+    for (var i = 0; i < 15; i++) {
+      var c = st.cells[i];
+      if (!c) continue;
+      var el = board.children[i];
+      el.classList.remove('hudson-src', 'gold-src');
+      void el.offsetWidth; el.classList.add('collect');
+      var x = 0;
+      if (c.jp) {
+        var j = jpQueue.shift(); x = j ? j.x : 0;
+        toast(C.jackpots[c.jp].name + ' JACKPOT · ' + fmt(cents(x)), '', 1800);
+        SND.jackpot(); updateMeters(c.jp);
+      } else { x = c.value || 0; SND.coin(); }
+      run += x; n++;
+      glideCollected += x;
+      addRoundWin(x);
+      $('glideTotal').textContent = fmt(cents(run));
+      await wait(T(c.jp ? 1500 : Math.max(180, 420 - n * 14)), false);
+    }
+    if (fin.winAllX) { toast('GOLDEN HUDSON · WIN ALL ' + fmt(cents(fin.winAllX)), '', 1600); SND.gold(); await wait(T(1200), false); }
+    await wait(T(600), false);
   }
 
   function breakdown(fin) {
@@ -721,36 +924,59 @@
 
   /* ============================================================ CELEBRATIONS */
   function tierFor(x) { var t = null; C.winTiers.forEach(function (w) { if (x >= w.min) t = w; }); return t; }
-  async function countUp(el, toCents, ms) {
-    var t0 = performance.now(), done = false;
+  // Rolls a money display up to toCents with coin ticks. onStep(cents)
+  // lets a celebration react as the amount climbs. A tap finishes it.
+  async function countUp(el, toCents, ms, fromCents, kind, onStep) {
+    var t0 = performance.now(), done = false, from = fromCents || 0, lastTick = 0;
     var waiter = function () { done = true; };
     waiter.always = true;
     skipWaiters.push(waiter);
     while (!done) {
-      var f = Math.min(1, (performance.now() - t0) / ms);
-      el.textContent = fmt(Math.round(toCents * (1 - Math.pow(1 - f, 2))));
+      var now = performance.now(), f = Math.min(1, (now - t0) / Math.max(1, ms));
+      var v = Math.round(from + (toCents - from) * (kind === 'meter' ? f : 1 - Math.pow(1 - f, 1.6)));
+      el.textContent = fmt(v);
+      if (onStep) onStep(v);
       if (f >= 1) break;
-      if (Math.random() < 0.3) SND.tick();
-      await new Promise(requestAnimationFrame);
+      if (now - lastTick > 85) { lastTick = now; SND.coin(); }
+      await nextFrame();
     }
     skipWaiters = skipWaiters.filter(function (f) { return f !== waiter; });
     el.textContent = fmt(toCents);
+    if (onStep) onStep(toCents);
   }
   async function celebrate(x, label, sub, lines, lineCat) {
     var tier = tierFor(x);
     var el = $('celebrate');
-    el.innerHTML = '<div class="tier">' + esc(tier && !label ? tier.label : (label || 'WIN')) + '</div>' +
-      (tier && label ? '<div class="sub" style="color:var(--gold-2)">' + tier.label + '</div>' : '') +
+    el.innerHTML = '<div class="tier">' + esc(tier && !label ? 'WIN' : (label || 'WIN')) + '</div>' +
+      (tier && label ? '<div class="sub tierlbl" style="color:var(--gold-2)"></div>' : '') +
       '<div class="amt">$0.00</div>' + (sub ? '<div class="sub">' + esc(sub) + '</div>' : '') +
       (lines ? '<table class="kv" style="max-width:420px;margin-top:12px">' + lines.map(function (l) { return '<tr><td>' + esc(l[0]) + '</td><td>' + fmt(cents(l[1])) + '</td></tr>'; }).join('') + '</table>' : '') +
       '<div class="hint">SPACE / TAP TO CONTINUE</div>';
     el.hidden = false;
     var big = tier ? C.winTiers.indexOf(tier) : -1;
-    if (big >= 0) { SND.fanfare(); sparks(30 + big * 25); } else SND.win(true);
+    SND.win(true);
     var token = null;
     if (lineCat) token = sullyEnter(14, lineCat).then(function (t) { return t; });
     el.onclick = skip;
-    await countUp(el.querySelector('.amt'), cents(x), T(1500 + Math.max(0, big) * 1200));
+    // Escalating celebration: the label climbs BIG -> MEGA -> MIRACLE as the
+    // amount passes each threshold, with a coin shower each time.
+    var shown = -1, head = el.querySelector('.tier'), bet0 = bet();
+    var shower = setInterval(function () { if (shown >= 0) sparks(6 + shown * 6); }, 420);
+    el.classList.remove('lvl0', 'lvl1', 'lvl2');
+    await countUp(el.querySelector('.amt'), cents(x), T(big >= 0 ? 3200 + big * 2600 : 1800), 0, null, function (v) {
+      for (var k = C.winTiers.length - 1; k > shown; k--) {
+        if (v >= C.winTiers[k].min * bet0) {
+          shown = k;
+          if (!label) head.textContent = C.winTiers[k].label;
+          else { var sub = el.querySelector('.tierlbl'); if (sub) sub.textContent = C.winTiers[k].label; }
+          el.classList.add('lvl' + k);
+          SND.fanfare(); sparks(30 + k * 25);
+          if (k >= 1) { stage.classList.remove('shake'); void stage.offsetWidth; stage.classList.add('shake'); }
+          break;
+        }
+      }
+    });
+    clearInterval(shower);
     if (big >= 1) sparks(40);
     await wait(S.settings.turbo || auto ? 900 : 2600, 'always');
     el.hidden = true; el.onclick = null;
@@ -761,14 +987,14 @@
   /* ============================================================ FREE SPINS
    * "Cleared for takeoff": expanding x2 wilds; geese still fly here, so a
    * Bird Strike can interrupt free spins and play the full Glide. */
-  async function freeSpins(count, script) {
+  async function freeSpins(count, script, title) {
     inFeature++;
     stage.classList.add('free');
     $('fsHud').hidden = false;
     var left = count, total = 0, played = 0;
     $('fsLeft').textContent = left; $('fsMult').textContent = 'x1'; $('fsWin').textContent = fmt(0);
-    SND.fanfare();
-    var hide = titleCard('CLEARED FOR TAKEOFF', count + ' FREE SPINS · EXPANDING x2 WILDS');
+    SND.fanfare(); sparks(40);
+    var hide = titleCard(title || 'CLEARED FOR TAKEOFF', count + ' FREE SPINS · EXPANDING x2 WILDS');
     await wait(T(C.timing.featureIntro + 400));
     hide();
     while (left > 0 && played < 200) {
@@ -777,9 +1003,11 @@
       var r = E.spin(ctx, { free: true, grid: script && script[played - 1] });
       await animateReels(r);
       if (r.expanded.length) await wait(T(300));
+      var before = total;
       var x = await presentWins(r);
       total += x;
-      if (r.freeTrigger) { left += C.freeSpins.retrigger; toast('+' + C.freeSpins.retrigger + ' FREE SPINS', '', 1800); SND.win(true); await wait(T(900)); }
+      if (x > 0) await countUp($('fsWin'), cents(total), T(900), cents(before));
+      if (r.freeTrigger) { left += C.freeSpins.retrigger; $('fsLeft').textContent = left; toast('+' + C.freeSpins.retrigger + ' FREE SPINS', '', 1800); SND.fanfare(); sparks(30); await wait(T(1600)); }
       if (r.glideTrigger) {
         var g = await glideFromSpin(r);
         total += g;
@@ -799,8 +1027,24 @@
 
   async function glideFromSpin(res) {
     var st = E.glideFromSpin(res, ctx);
-    await birdStrike(res);
-    return runGlide(st);
+    var sx = await birdStrike(res);
+    return sx + await runGlide(st);
+  }
+
+  // The silence meter reached 0:23: free games.
+  async function meterFreeGames() {
+    var el = $('silenceMeter');
+    meterFull = true; updateSilenceMeter();
+    el.classList.add('award');
+    SND.bell(); SND.jackpot();
+    var hide = titleCard('0:23 OF SILENCE', 'THE SILENCE METER PAYS ' + C.silenceMeter.freeSpins + ' FREE GAMES', 'blue');
+    sparks(50);
+    await wait(T(2600), 'always');
+    hide();
+    var x = await freeSpins(C.silenceMeter.freeSpins, null, 'FREE GAMES');
+    el.classList.remove('award');
+    meterFull = false; updateSilenceMeter();
+    return x;
   }
 
   /* ============================================================ ROUND */
@@ -820,12 +1064,17 @@
     S.credits -= bet();
     session.wagered += bet(); session.spins++;
     E.contribute(S.meters, 1);
+    // Coin-in fills this bet level's silence meter.
+    var ms = E.meterStep(ctx, meterVal());
+    S.silence[meterKey()] = ms.value;
     updateHud();
+    if (ms.award) { meterFull = true; updateSilenceMeter(); }
     // Base game: takeoff and climb-out.
     setAltitude(Math.min(2800, altitude + rand(140, 320)));
     setPhase(altitude < 600 ? 'takeoff' : 'climb');
     var res = E.spin(ctx, {});
     var out = await playSpin(res);
+    if (ms.award) { await meterFreeGames(); out.feature = true; }
     await finishRound(!out.feature && out.baseX > 0 ? cents(out.baseX) : 0, out.feature);
   }
 
@@ -833,7 +1082,8 @@
   // screens through this same path. fsScript: Test Lab free-spin screens.
   async function playSpin(res, fsScript) {
     await animateReels(res);
-    var baseX = await presentWins(res);
+    var bigPre = !(res.glideTrigger || res.freeTrigger) && res.waysX >= C.winTiers[0].min;
+    var baseX = await presentWins(res, bigPre);
     var feature = res.glideTrigger || res.freeTrigger;
     if (res.glideTrigger) await glideFromSpin(res);
     if (res.freeTrigger) {
@@ -883,7 +1133,7 @@
     else {
       var st = E.glideFromBuy(ctx, b.startPlanes, b.hudsonBoost);
       clearWins();
-      await birdStrike(null);
+      await birdStrike(null); // silence pays reach roundX inside
       await runGlide(st);
     }
     await finishRound(0, true);
@@ -907,21 +1157,25 @@
   function closeAllModals() { modalStack.slice().forEach(function (m) { m.close(); }); }
 
   function paytableHTML() {
-    var b = bet();
+    var b = bet(), d = denom();
     var sym = function (k, cell) { return ART.symbol(k, cell || { value: 5 }, fmtX); };
+    var cr = function (x) { return Math.round(x * d.payScale * betCredits()); };
     var pays = E.PAYING.slice().reverse().map(function (k) {
       var p = C.symbols[k].pays;
-      return '<div class="pt-item">' + sym(k) + '<div><div class="nm">' + esc(C.symbols[k].name) + '</div><div class="pays"><b>5</b>' + fmt(Math.round(p[2] * b)) + '<br><b>4</b>' + fmt(Math.round(p[1] * b)) + '<br><b>3</b>' + fmt(Math.round(p[0] * b)) + '</div></div></div>';
+      return '<div class="pt-item">' + sym(k) + '<div><div class="nm">' + esc(C.symbols[k].name) + '</div><div class="pays"><b>5</b>' + cr(p[2]) + '<br><b>4</b>' + cr(p[1]) + '<br><b>3</b>' + cr(p[0]) + '</div></div></div>';
     }).join('');
-    var gl = C.glide, rtp = C.rtp;
+    var gl = C.glide, rtp = C.rtp, sp = C.silencePays;
+    var denomRows = C.denoms.map(function (x, i) { return '<tr' + (i === S.denomIndex ? ' class="on"' : '') + '><td>' + x.label + ' denomination' + (i === S.denomIndex ? ' (playing)' : '') + '</td><td>' + x.rtp.toFixed(1) + '%</td></tr>'; }).join('');
     return {
-      paytable: '<p>243 ways: matching symbols on adjacent reels from the leftmost reel. Pays shown for your current total bet of <b>' + fmt(b) + '</b>, per way. Ways wins on all combinations are added.</p><div class="pt-grid">' + pays + '</div>' +
+      paytable: '<p>243 ways: matching symbols on adjacent reels from the leftmost reel. Pays are in <b>credits</b> for your bet of <b>' + betCredits() + ' credits</b> at the <b>' + d.label + '</b> denomination (' + fmt(b) + '), per way. Each denomination has its own paytable: higher denominations pay more.</p><div class="pt-grid">' + pays + '</div>' +
         '<div class="feat">' + sym('WILD') + '<div><b>"MY AIRCRAFT" WILD</b><p>Reels 2-5. Substitutes for all paying symbols (not geese, planes, medallions or the Captain). In free spins it expands to cover its reel and adds x' + C.freeSpins.wildMultiplierEach + ' to the spin multiplier.</p></div></div>',
       features: '<div class="feat">' + sym('GOOSE') + '<div><b>BIRD STRIKE</b><p>' + gl.triggerGeese + ' or more geese anywhere trigger the Bird Strike. The engines fail, the cockpit goes quiet, and the Captain walks on to ask for input. Then the Glide begins: every goose becomes a locked plane, and planes already on screen lock too.</p></div></div>' +
         '<div class="feat">' + sym('PLANE', { value: 5 }) + '<div><b>GLIDE (HOLD & SPIN)</b><p>Locked planes keep their values. You get ' + gl.respins + ' respins; anything that lands resets them to ' + gl.respins + '. Fill all 15 positions and the engines restart: <b>HERO jackpot</b> and a fly-away. Otherwise the feature ends with a safe water landing and every value on the board is paid. Planes can carry the CHECKLIST, INPUT RECEIVED, SILENCE BROKEN or MIRACLE jackpots.</p></div></div>' +
         '<div class="feat">' + sym('HUDSON', { value: 0, effect: 'DOUBLE' }) + '<div><b>HUDSON RIVER</b><p>Locks with its own value and applies one effect: <b>x2</b> (doubles every value on the board), <b>UPGRADE</b> (every value climbs a step: ' + C.upgradeLadder.slice(0, 7).join(' → ') + '… x bet), or <b>ADD & DOUBLE</b> (this river takes the sum of every value on the board). Values cap at ' + C.maxCellX + 'x bet per position.</p></div></div>' +
         '<div class="feat">' + sym('GOLD') + '<div><b>GOLDEN HUDSON · WIN ALL</b><p>Pays every credit value on the board immediately (they stay on the board and pay again at the end) and awards a jackpot: SILENCE BROKEN, MIRACLE or, rarely, HERO.</p></div></div>' +
-        '<div class="feat">' + sym('APU') + '<div><b>APU START</b><p>Lights up for a moment during the Glide and resets respins to ' + gl.respins + '. Does not lock.</p></div></div>' +
+        '<div class="feat">' + sym('GOOSE') + '<div><b>THE 23 SECONDS · SILENCE PAYS</b><p>After every Bird Strike the cockpit goes quiet for 23 seconds. Each second is its own roll: rarely, the machine pays during the silence (' + sp.prizes.map(function (p) { return p.x + 'x'; }).join(', ') + ' bet). Most silences pay nothing; about 1 in 8 pays something.</p></div></div>' +
+        '<div class="feat">' + sym('MEDAL') + '<div><b>SILENCE METER · FREE GAMES</b><p>A progressive meter of seconds of silence, kept separately for every denomination and bet. Every paid spin adds to it. When it reaches <b>0:' + C.silenceMeter.target + '</b> it awards ' + C.silenceMeter.freeSpins + ' free games and starts again. It only hits once enough has been played: on average about every ' + rtp.meterEvery + ' spins. Bonus buys do not add to it.</p></div></div>' +
+        '<div class="feat">' + sym('MAYDAY') + '<div><b>MAYDAY CALL</b><p>The radio call for help. Flashes up during the Glide and resets respins to ' + gl.respins + '. Does not lock.</p></div></div>' +
         '<div class="feat">' + sym('SULLY') + '<div><b>CAPTAIN COLLECT</b><p>Reel 5 only. The Captain collects the value of every plane on screen, including plane jackpots.</p></div></div>' +
         '<div class="feat">' + sym('MEDAL') + '<div><b>CLEARED FOR TAKEOFF · FREE SPINS</b><p>A Miracle Medallion on reels 1, 3 and 5 awards ' + C.freeSpins.awarded + ' free spins (retrigger +' + C.freeSpins.retrigger + '). Expanding x' + C.freeSpins.wildMultiplierEach + ' wilds, more geese: a Bird Strike can happen mid-feature.</p></div></div>' +
         '<h3>BUY FEATURE</h3><p>' + C.bonusBuy.map(function (x) { return '<b>' + esc(x.name) + '</b>: ' + x.priceX + 'x bet (' + fmt(x.priceX * b) + '). ' + esc(x.desc); }).join('<br>') + '</p>' +
@@ -932,26 +1186,30 @@
         '<li><span>15:24:54</span>Cleared for takeoff, LaGuardia runway 4 → <b>base game</b>: takeoff and climb. The altitude readout climbs.</li>' +
         '<li><span>15:27:11</span>Canada geese strike both engines at about 2,800 ft → <b>6+ geese: Bird Strike</b>.</li>' +
         '<li><span>15:27:23</span>"My aircraft." "Your aircraft." → the <b>WILD</b>.</li>' +
-        '<li><span>~15:27</span>The Captain starts the APU, keeping power and flight protections → <b>APU</b> resets respins.</li>' +
+        '<li><span>15:27:32</span>The Captain radios “Mayday, mayday, mayday… we’ve lost thrust in both engines” → <b>MAYDAY</b> resets respins.</li>' +
         '<li><span>~15:28</span>First Officer Jeffrey Skiles runs the dual-engine-failure checklist → <b>CHECKLIST</b> jackpot.</li>' +
         '<li><span>~15:29</span>LaGuardia and Teterboro ruled out; the Hudson chosen → <b>HUDSON RIVER</b> modifiers.</li>' +
         '<li><span>15:30:41</span>"Brace for impact." → the landing cinematic.</li>' +
         '<li><span>15:30:43</span>Water landing, about 208 seconds after the strike → <b>Glide ends</b>.</li>' +
         '<li><span>minutes</span>Ferries and responders reach the aircraft; all 155 aboard survive → <b>155 / 155 SAVED</b>.</li></ul>' +
-        '<h3>THE REHEARSAL BEAT</h3><p>A deadpan nod to the cockpit-communication theme in Nathan Fielder’s <i>The Rehearsal</i>: after the bird strike the game holds a long silence, then the Captain walks across the reels and calmly asks for input ("Got any ideas?"). In the real cockpit voice recording that question comes late in the glide (First Officer Skiles answered "Actually not."); the game moves it for timing. The joke is the slot machine and the rehearsal, never the crew. Change the length of the silence in Settings.</p>' +
+        '<h3>THE REHEARSAL BEAT</h3><p>A deadpan nod to the cockpit-communication theme in Nathan Fielder’s <i>The Rehearsal</i>: after the bird strike the game holds a long silence, then the Captain walks across the reels and calmly asks for input ("Got any ideas?"). In the real cockpit voice recording that question comes late in the glide (First Officer Skiles answered "Actually not."); the game moves it for timing. The joke is the slot machine and the rehearsal, never the crew. The silence always runs 23 seconds on the clock; Settings can compress it.</p>' +
         '<p>Captain Chesley "Sully" Sullenberger: US Air Force Academy, F-4 Phantom II pilot, glider pilot, safety expert, about 20,000 flight hours. Flight attendants Sheila Dail, Donna Dent and Doreen Welsh led the evacuation. The fly-away is fiction; everything else happened.</p>',
-      rules: '<table class="kv">' +
-        '<tr><td>Theoretical RTP (simulated, ' + (rtp.spins / 1e6) + 'M spins)</td><td>' + rtp.total + '%</td></tr>' +
+      rules: '<h3>RTP BY DENOMINATION</h3><table class="kv">' + denomRows + '</table>' +
+        '<p class="note">Like casino cabinets, higher denominations return more. The line pays change with the denomination; feature values, silence pays and jackpots are the same multiples of the bet at every denomination.</p>' +
+        '<table class="kv">' +
+        '<tr><td>Theoretical RTP at $1 (simulated, ' + (rtp.spins / 1e6) + 'M spins)</td><td>' + rtp.total + '%</td></tr>' +
         '<tr><td>· base game ways</td><td>' + rtp.base + '%</td></tr><tr><td>· Captain Collect</td><td>' + rtp.collect + '%</td></tr>' +
         '<tr><td>· Glide (incl. jackpots)</td><td>' + rtp.glide + '%</td></tr><tr><td>· Free spins</td><td>' + rtp.free + '%</td></tr>' +
+        '<tr><td>· Silence pays</td><td>' + rtp.silence + '%</td></tr><tr><td>· Silence meter free games</td><td>' + rtp.meter + '%</td></tr>' +
         '<tr><td>· of which jackpots</td><td>' + rtp.jackpots + '%</td></tr>' +
-        '<tr><td>Bonus buys RTP</td><td>' + rtp.buys.GLIDE + '% / ' + rtp.buys.ENHANCED + '% / ' + rtp.buys.FREE + '%</td></tr>' +
+        '<tr><td>Bonus buys RTP (at $1)</td><td>' + rtp.buys.GLIDE + '% / ' + rtp.buys.ENHANCED + '% / ' + rtp.buys.FREE + '%</td></tr>' +
         '<tr><td>Volatility</td><td>' + C.volatility + '</td></tr><tr><td>Hit frequency</td><td>' + rtp.hitFrequency + '%</td></tr>' +
         '<tr><td>Bird Strike (Glide), average</td><td>1 in ' + rtp.glideEvery + ' spins</td></tr>' +
         '<tr><td>Free spins, average</td><td>1 in ' + rtp.freeEvery + ' spins</td></tr>' +
         '<tr><td>Full board (HERO), average</td><td>1 in ~' + rtp.fullBoardEvery.toLocaleString() + ' spins</td></tr>' +
+        '<tr><td>Silence meter free games, average</td><td>1 in ' + rtp.meterEvery + ' spins</td></tr>' +
         '<tr><td>Ways</td><td>243</td></tr></table>' +
-        '<p>RTP is a long-run average over millions of spins; any session can be far above or below it. Every result comes from a random number generator; nothing in the game depends on your previous results, and there is no near-miss weighting. Reel tension only appears when the real result already shows 4+ geese. Bets: ' + C.bets.map(fmt).join(', ') + '. <b>Play credits only:</b> they have no cash value and cannot be bought or cashed out.</p>' +
+        '<p>RTP is a long-run average over millions of spins; any session can be far above or below it. Every result comes from a random number generator; nothing in the game depends on your previous results, and there is no near-miss weighting. Reel tension only appears when the real result already shows 4+ geese or medallions on reels 1 and 3. Denominations: ' + C.denoms.map(function (x) { return x.label; }).join(', ') + '. Bets: ' + C.creditBets.join(', ') + ' credits. <b>Play credits only:</b> they have no cash value and cannot be bought or cashed out.</p>' +
         '<h3>NO SOUND?</h3><p>Tap anywhere in the game once (browsers only allow sound after a tap). Check the ♪ button is not showing ✕ and your device volume is up. On iPhone, turn off Silent mode and open the game in Safari rather than inside another app (the Claude app’s file viewer can block game audio). Settings → SOUND SETUP walks you through a quick test and keeps whichever sound method works.</p>',
       responsible: responsibleHTML()
     };
@@ -982,7 +1240,7 @@
       '<div class="row"><label>Music & silence tease</label><select id="sMusic">' + opt(true, st.music, 'On') + opt(false, st.music, 'Off') + '</select></div>' +
       '<div class="row"><label>Speak Sully’s lines (browser voice)</label><select id="sVoice">' + opt(false, st.voice, 'Off (subtitles only)') + opt(true, st.voice, 'On') + '</select></div>' +
       '<div class="row"><label>Turbo</label><select id="sTurbo">' + opt(false, st.turbo, 'Off') + opt(true, st.turbo, 'On') + '</select></div>' +
-      '<div class="row"><label>The silence (after bird strike)</label><select id="sSilence">' + opt('rehearsal', st.silenceMode, 'Rehearsal: real time, 23-28 s') + opt('compressed', st.silenceMode, 'Compressed: ~5 s') + '</select></div>' +
+      '<div class="row"><label>The silence (after bird strike)</label><select id="sSilence">' + opt('rehearsal', st.silenceMode, 'Rehearsal: real time, 23 s') + opt('compressed', st.silenceMode, 'Compressed: 23 s clock in ~7 s') + '</select></div>' +
       '<div class="row"><label>Allow skipping the silence</label><select id="sSkip">' + opt(true, st.allowSkip, 'Yes') + opt(false, st.allowSkip, 'No, hold the beat') + '</select></div>' +
       '<div class="row"><label>Altitude Check gamble</label><select id="sGamble">' + opt(true, st.gamble, 'Offer after wins') + opt(false, st.gamble, 'Off') + '</select></div>' +
       '<h3>PLAY RESPONSIBLY</h3>' +
@@ -1046,43 +1304,46 @@
   function P(idx, v) { return typeof v === 'string' ? { idx: idx, type: 'PLANE', jp: v } : { idx: idx, type: 'PLANE', value: v }; }
   function HUD(idx, effect, v) { return { idx: idx, type: 'HUDSON', effect: effect, value: v }; }
   function GOLD(idx, tier) { return { idx: idx, type: 'GOLD', tier: tier }; }
-  function APU(idx) { return { idx: idx, type: 'APU' }; }
+  function MAYDAY(idx) { return { idx: idx, type: 'MAYDAY' }; }
 
   async function testGlide(cells, script) {
     var st = E.glideFromBuy(ctx, 0, 1);
     st.cells = cells; st.script = script || [];
     clearWins();
-    if (testIntro === 'skip') inFeature++; // runGlide() releases it
+    if (testIntro === 'skip' && !testSilence) inFeature++; // runGlide() releases it
     else await birdStrike(null);
     await runGlide(st);
   }
   async function testScreen(key, fsScript) { await playSpin(E.spin(ctx, { grid: tgrid(TGRID[key]) }), fsScript); }
 
   var TESTS = [
-    { g: 'BASE GAME', id: 'big', name: 'Big Win', d: '28.8x · five Captains', run: function () { return testScreen('big'); } },
-    { g: 'BASE GAME', id: 'mega', name: 'Mega Win', d: '57.6x', run: function () { return testScreen('mega'); } },
-    { g: 'BASE GAME', id: 'miracle', name: 'Miracle Win', d: '239x · top celebration', run: function () { return testScreen('miracle'); } },
+    { g: 'BASE GAME', id: 'big', name: 'Big Win', d: 'Five Captains across', run: function () { return testScreen('big'); } },
+    { g: 'BASE GAME', id: 'mega', name: 'Mega Win', d: 'Towers and Captains', run: function () { return testScreen('mega'); } },
+    { g: 'BASE GAME', id: 'miracle', name: 'Miracle Win', d: 'Top celebration: BIG, MEGA, MIRACLE', run: function () { return testScreen('miracle'); } },
     { g: 'BASE GAME', id: 'collect', name: 'Captain Collect', d: 'Sully collects 4 planes + Mini + Minor', run: function () { return testScreen('collect'); } },
     { g: 'BASE GAME', id: 'strike', name: 'Bird Strike from a spin', d: '6 geese land, real Glide odds', run: function () { return testScreen('strike'); } },
     { g: 'FREE SPINS', id: 'free', name: 'Free spins trigger', d: '3 medallions, real free-spin odds', run: function () { return testScreen('medals'); } },
     { g: 'FREE SPINS', id: 'allwild', name: 'Full screen of wilds', d: 'First free spin: all 4 wild reels expand, x8', run: function () { return testScreen('medals', [tgrid(TGRID.allWild)]); } },
     { g: 'FREE SPINS', id: 'retrigger', name: 'Retrigger', d: 'First free spin lands 3 medallions: +5 spins', run: function () { return testScreen('medals', [tgrid(TGRID.medals)]); } },
     { g: 'FREE SPINS', id: 'fsstrike', name: 'Bird Strike inside free spins', d: 'First free spin lands 6 geese', run: function () { return testScreen('medals', [tgrid(TGRID.strike)]); } },
+    { g: 'THE 23 SECONDS', id: 'silencepay', name: 'Silence pays', d: 'Two seconds of the silence pay (5x at 0:04, 25x at 0:15)',
+      run: function () { var r = []; for (var i = 0; i < C.silencePays.seconds; i++) r.push(0); r[3] = 5; r[14] = 25; testSilence = r; return testGlide(tboard(START), []); } },
+    { g: 'THE 23 SECONDS', id: 'meter', name: 'Silence meter: free games', d: 'The meter reaches 0:23 and pays ' + C.silenceMeter.freeSpins + ' free games', run: function () { return meterFreeGames(); } },
     { g: 'GLIDE (HOLD & SPIN)', id: 'glide', name: 'Glide, real odds', d: '6 planes, then normal play', run: function () { var st = E.glideFromBuy(ctx, 6, 1); clearWins(); return (testIntro === 'skip' ? (inFeature++, Promise.resolve()) : birdStrike(null)).then(function () { return runGlide(st); }); } },
     { g: 'GLIDE (HOLD & SPIN)', id: 'land', name: 'Water landing', d: 'Nothing lands: straight to the Hudson, 155 saved', run: function () { return testGlide(tboard(START), []); } },
     { g: 'GLIDE (HOLD & SPIN)', id: 'double', name: 'Hudson River: x2', d: 'Doubles every value on the board', run: function () { return testGlide(tboard(START), [[P(2, 10)], [HUD(7, 'DOUBLE', 5)], [P(12, 3)]]); } },
     { g: 'GLIDE (HOLD & SPIN)', id: 'upgrade', name: 'Hudson River: Upgrade All', d: 'Every value climbs one rung', run: function () { return testGlide(tboard(START), [[P(2, 10)], [HUD(7, 'UPGRADE', 5)], [P(12, 3)]]); } },
     { g: 'GLIDE (HOLD & SPIN)', id: 'add', name: 'Hudson River: Add & Double', d: 'The river holds the whole board again', run: function () { return testGlide(tboard(START), [[P(2, 10)], [HUD(7, 'ADD', 5)], [P(12, 3)]]); } },
-    { g: 'GLIDE (HOLD & SPIN)', id: 'apu', name: 'APU: respins reset', d: 'Down to the last respin, then the APU', run: function () { return testGlide(tboard(START), [[], [], [APU(5)], [P(11, 4)]]); } },
+    { g: 'GLIDE (HOLD & SPIN)', id: 'mayday', name: 'Mayday: respins reset', d: 'Down to the last respin, then a Mayday call', run: function () { return testGlide(tboard(START), [[], [], [MAYDAY(5)], [P(11, 4)]]); } },
     { g: 'GLIDE (HOLD & SPIN)', id: 'jps', name: 'Jackpot planes', d: 'Mini, Minor, Maxi and Major planes pay at landing', run: function () { return testGlide(tboard(START.slice(0, 4).concat([[1, 'MINI'], [7, 'MINOR'], [9, 'MAXI']])), [[P(13, 'MAJOR')]]); } },
     { g: 'JACKPOTS', id: 'goldMaxi', name: 'Golden Hudson: Silence Broken', d: 'Win All + Maxi jackpot', run: function () { return testGlide(tboard(START), [[P(3, 5)], [GOLD(9, 'MAXI')]]); } },
     { g: 'JACKPOTS', id: 'goldMajor', name: 'Golden Hudson: Miracle', d: 'Win All + Major jackpot', run: function () { return testGlide(tboard(START), [[P(3, 5)], [GOLD(9, 'MAJOR')]]); } },
     { g: 'JACKPOTS', id: 'goldGrand', name: 'Golden Hudson: Hero', d: 'Win All + Grand jackpot', run: function () { return testGlide(tboard(START), [[P(3, 5)], [GOLD(9, 'GRAND')]]); } },
     { g: 'JACKPOTS', id: 'full', name: 'Full board: fly-away', d: 'All 15 locked: HERO jackpot cinematic', run: function () { return testGlide(tboard(START), [[P(1, 3), P(2, 5)], [P(3, 2)], [P(5, 10), P(7, 4)], [P(9, 1)], [P(11, 8), P(12, 2)], [P(13, 15)]]); } },
-    { g: 'JACKPOTS', id: 'everything', name: 'Everything at once', d: 'Jackpot planes, all 3 Hudson Rivers, APU, Golden Hudson, full board',
+    { g: 'JACKPOTS', id: 'everything', name: 'Everything at once', d: 'Jackpot planes, all 3 Hudson Rivers, Mayday, Golden Hudson, full board',
       run: function () {
         return testGlide(tboard(START), [
-          [P(1, 10), P(2, 'MINI')], [HUD(3, 'DOUBLE', 5)], [], [], [APU(5)],
+          [P(1, 10), P(2, 'MINI')], [HUD(3, 'DOUBLE', 5)], [], [], [MAYDAY(5)],
           [HUD(7, 'UPGRADE', 8)], [GOLD(9, 'MAJOR')], [HUD(11, 'ADD', 10)], [P(12, 25), P(13, 'MAXI'), P(5, 15)]
         ]);
       } }
@@ -1093,9 +1354,9 @@
     var groups = [];
     TESTS.forEach(function (t) { if (groups.indexOf(t.g) < 0) groups.push(t.g); });
     var opt = function (v, label) { return '<option value="' + v + '"' + (v === testIntro ? ' selected' : '') + '>' + label + '</option>'; };
-    var m = openModal('<h2>TEST LAB</h2><p class="note"><b>Test only.</b> Each button plays one outcome on demand at your current bet (' + fmt(bet()) + '). ' +
+    var m = openModal('<h2>TEST LAB</h2><p class="note"><b>Test only.</b> Each button plays one outcome on demand at your current bet (' + fmt(bet()) + ', ' + denom().label + '). ' +
       'Nothing is charged or paid: credits, jackpots and stats are restored when the test ends.</p>' +
-      '<div class="row"><label>Bird strike intro</label><select id="tIntro">' + opt('short', 'Short silence (~5 s)') + opt('full', 'Full Rehearsal silence (23-28 s)') + opt('skip', 'Skip: straight to the board') + '</select></div>' +
+      '<div class="row"><label>Bird strike intro</label><select id="tIntro">' + opt('short', 'Compressed silence (~7 s)') + opt('full', 'Full Rehearsal silence (23 s)') + opt('skip', 'Skip: straight to the board') + '</select></div>' +
       groups.map(function (g) {
         return '<h3>' + g + '</h3><div class="lab-grid">' + TESTS.filter(function (t) { return t.g === g; }).map(function (t) {
           return '<button class="lab-btn" data-test="' + t.id + '"><b>' + esc(t.name) + '</b><span>' + esc(t.d) + '</span></button>';
@@ -1111,8 +1372,8 @@
     closeAllModals();
     stopAuto();
     var keep = {
-      credits: S.credits, meters: JSON.parse(JSON.stringify(S.meters)), rehearsal: S.rehearsal,
-      silence: S.settings.silenceMode, session: JSON.parse(JSON.stringify(session))
+      credits: S.credits, meters: JSON.parse(JSON.stringify(S.meters)), rehearsal: S.rehearsal, silence: JSON.parse(JSON.stringify(S.silence)),
+      silenceMode: S.settings.silenceMode, session: JSON.parse(JSON.stringify(session))
     };
     busy = true; testing = true; roundX = 0; pendingGamble = 0;
     S.settings.silenceMode = testIntro === 'full' ? 'rehearsal' : 'compressed';
@@ -1121,10 +1382,11 @@
     var failed = null;
     try { await t.run(); } catch (e) { failed = e; if (window.console) console.error(e); }
     var shown = roundX;
-    S.settings.silenceMode = keep.silence;
+    S.settings.silenceMode = keep.silenceMode;
     S.credits = keep.credits;
     Object.keys(keep.meters).forEach(function (k) { S.meters[k] = keep.meters[k]; });
     S.rehearsal = keep.rehearsal; setRehearsal();
+    S.silence = keep.silence; testSilence = null;
     Object.keys(keep.session).forEach(function (k) { session[k] = keep.session[k]; });
     inFeature = 0; testing = false; busy = false; roundX = 0;
     stage.classList.remove('testing'); $('testBadge').hidden = true;
@@ -1302,8 +1564,9 @@
   function bind() {
     $('spinBtn').onclick = function () { SND.resume(); if (auto) { stopAuto(); return; } spin(); };
     $('betDown').onclick = function () { if (busy) return; S.betIndex = Math.max(0, S.betIndex - 1); pendingGamble = 0; SND.click(); save(); renderAfterBet(); };
-    $('betUp').onclick = function () { if (busy) return; S.betIndex = Math.min(C.bets.length - 1, S.betIndex + 1); pendingGamble = 0; SND.click(); save(); renderAfterBet(); };
-    $('maxBet').onclick = function () { if (busy) return; S.betIndex = C.bets.length - 1; pendingGamble = 0; SND.click(); save(); renderAfterBet(); };
+    $('betUp').onclick = function () { if (busy) return; S.betIndex = Math.min(C.creditBets.length - 1, S.betIndex + 1); pendingGamble = 0; SND.click(); save(); renderAfterBet(); };
+    $('maxBet').onclick = function () { if (busy) return; S.betIndex = C.creditBets.length - 1; pendingGamble = 0; SND.click(); save(); renderAfterBet(); };
+    $('denomBtn').onclick = function () { if (busy || auto) return; SND.click(); openDenom(); };
     $('autoBtn').onclick = function () { SND.click(); if (auto) stopAuto(); else openAutoplay(); };
     $('buyBtn').onclick = function () { SND.click(); if (pendingGamble) openGamble(); else openBuy(); };
     $('turboBtn').onclick = function () { S.settings.turbo = !S.settings.turbo; SND.click(); save(); updateHud(); };
@@ -1326,6 +1589,16 @@
       else if (e.key === 'i' || e.key === 'I') openHelp();
     });
   }
+  // Denomination select, like a cabinet's denom screen.
+  function openDenom() {
+    var m = openModal('<h2>SELECT DENOMINATION</h2><p class="note">What one credit is worth. Higher denominations have richer paytables: the return to player rises with the denomination. Each denomination and bet keeps its own silence meter.</p><div class="denom-grid">' +
+      C.denoms.map(function (d, i) {
+        return '<button class="denom-btn' + (i === S.denomIndex ? ' on' : '') + '" data-d="' + i + '"><b>' + d.label + '</b><span>RTP ' + d.rtp.toFixed(1) + '%</span><span>' + C.creditBets[0] + '–' + C.creditBets[C.creditBets.length - 1] + ' credits: ' + fmt(C.creditBets[0] * d.cents) + '–' + fmt(C.creditBets[C.creditBets.length - 1] * d.cents) + '</span></button>';
+      }).join('') + '</div>', { cls: 'sm' });
+    m.el.querySelectorAll('[data-d]').forEach(function (b) {
+      b.onclick = function () { S.denomIndex = +b.dataset.d; applyDenom(); pendingGamble = 0; SND.click(); save(); m.close(); renderAfterBet(); toast(denom().label + ' · RTP ' + denom().rtp.toFixed(1) + '%', 'green', 1500); };
+    });
+  }
   function renderAfterBet() {
     // Re-render plane values on screen for the new bet.
     if (lastGrid) for (var r = 0; r < 5; r++) setStrip(r, lastGrid[r]);
@@ -1338,7 +1611,7 @@
     'Captain Chesley “Sully” Sullenberger and First Officer Jeffrey Skiles glided the Airbus A320 onto the Hudson River about 208 seconds after the bird strike.',
     'All 155 people aboard, 150 passengers and 5 crew, survived. Ferries and rescue boats reached the aircraft within minutes.',
     'Sullenberger graduated from the US Air Force Academy, flew F-4 Phantom IIs, was a glider pilot and had about 20,000 flight hours.',
-    'Within seconds of the strike the Captain started the APU, keeping electrical power and flight protections available.',
+    'Seconds after the strike the Captain radioed: “Mayday, mayday, mayday… hit birds, we’ve lost thrust in both engines.”',
     'Flight attendants Sheila Dail, Donna Dent and Doreen Welsh evacuated the cabin onto the wings and slide-rafts.',
     'This game rehearses that afternoon. Repeatedly. On a slot machine.'
   ];
@@ -1347,6 +1620,8 @@
     $('loadPortrait').innerHTML = ART.portrait();
     $('bgSkyline').innerHTML = ART.skylineSvg();
     renderJackpots(); buildReels(); sullyInit(); bind(); layout();
+    // Pre-render every symbol to a bitmap during the loading screen.
+    var artReady = ART.prepare().then(function () { if (!busy && lastGrid) for (var r = 0; r < 5; r++) setStrip(r, lastGrid[r]); });
     setRehearsal(); setAltitude(0); setPhase('takeoff');
     $('rtpVal').textContent = C.rtp.total + '%';
     SND.setVolume(S.settings.volume); SND.setMuted(S.settings.muted); SND.setMusic(S.settings.music); SND.setPref(S.settings.soundMode);
@@ -1357,7 +1632,7 @@
     var p = 0, bar = $('loadBar');
     var piv = setInterval(function () {
       p = Math.min(100, p + rand(8, 22)); bar.style.width = p + '%';
-      if (p >= 100) { clearInterval(piv); var b = $('boardBtn'); b.disabled = false; b.textContent = 'BOARD FLIGHT 1549'; }
+      if (p >= 100) { clearInterval(piv); artReady.then(function () { var b = $('boardBtn'); b.disabled = false; b.textContent = 'BOARD FLIGHT 1549'; }); }
     }, 180);
     $('boardBtn').onclick = function () {
       clearInterval(fiv);
@@ -1370,7 +1645,7 @@
       // iPhone/iPad: point first-time players at the sound test.
       if (SND.info().ios && !S.settings.soundSetupDone) setTimeout(function () { if (!busy) toast('NO SOUND? ⚙ SETTINGS → SOUND SETUP', 'blue', 5000); }, 900);
     };
-    window.HH = { state: S, session: session, testRun: testRun, TESTS: TESTS, setTestIntro: function (v) { testIntro = v; } };
+    window.HH = { state: S, session: session, testRun: testRun, TESTS: TESTS, setTestIntro: function (v) { testIntro = v; }, artReady: function () { return ART.ready(); } };
   }
   boot();
 })();
