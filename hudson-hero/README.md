@@ -8,7 +8,9 @@ Every feature ends with a safe water landing or, on a full board, the engines re
 
 ## Run it
 
-Open `hudson-hero/index.html` in a browser. Or serve the folder:
+**Easiest:** open `hudson-hero/hudson-hero-standalone.html` in any browser. It is one file with everything inside, so you can download it, email it to yourself or put it on your phone and double-click/tap it. Rebuild it after editing with `node hudson-hero/tools/bundle.js`.
+
+Or open `hudson-hero/index.html`, or serve the folder:
 
 ```
 cd hudson-hero && python3 -m http.server 8000
