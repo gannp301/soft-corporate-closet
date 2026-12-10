@@ -60,6 +60,7 @@
   var ctx = { rng: E.cryptoRng(), meters: S.meters, payScale: 1 };
   var busy = false, auto = null, roundX = 0, lastGrid = null, altitude = 0, pendingGamble = 0;
   var skipWaiters = [], modalStack = [], sullyToken = 0, lastLine = {}, inFeature = 0, testing = false, testSilence = null;
+  var musicBed = 'base'; // the bed to return to after a Glide: base game or free spins
 
   /* ============================================================== helpers */
   // Money, cabinet style: a DENOMINATION (what one credit is worth) and a
@@ -536,6 +537,7 @@
   /* ============================================================ BIRD STRIKE */
   async function birdStrike(res) {
     inFeature++; // released at the end of runGlide()
+    SND.music(null, 0.35); // the music stops dead with the engines
     clearWins();
     setPhase('strike');
     if (res) res.grid.forEach(function (col, r) { col.forEach(function (c, y) { if (c.sym === 'GOOSE') cellEl(r, y).classList.add('goose-hit'); }); });
@@ -686,6 +688,7 @@
     await wait(T(C.timing.featureIntro));
     hide();
     SND.ambience(true, 0.55); // engines out: wind over the airframe under the respins
+    SND.music('glide', 0.4);
     var alt = 2800;
     while (!st.done) {
       var empty = [];
@@ -753,6 +756,7 @@
     SND.ambience(false);
     updateMeters();
     await glideCollect(st, fin);
+    SND.music(null, 1.5);
     if (fin.full) await flyaway(fin); else await landing(fin);
     // Back to the reels for the next flight (one more rehearsal).
     board.hidden = true; $('glideHud').hidden = true; reelsEl.hidden = false;
@@ -760,6 +764,7 @@
     S.rehearsal++; setRehearsal();
     setAltitude(0); setPhase('takeoff');
     SND.engine(0.35);
+    SND.music(musicBed, 1.5);
     if (fin.totalX - glideCollected > 1e-9) addRoundWin(fin.totalX - glideCollected);
     save();
     inFeature = Math.max(0, inFeature - 1);
@@ -811,6 +816,7 @@
     var hide = titleCard('BRACE FOR IMPACT', '15:30:41 · CABIN ANNOUNCEMENT', 'red');
     await wait(T(1600));
     hide();
+    setTimeout(function () { SND.landing(); }, T(C.timing.landingCinema) * 0.55); // ferries arrive
     await cinema('landing', T(C.timing.landingCinema));
     await summary('SAFE WATER LANDING', 'ALL 155 ABOARD SAVED · ' + fin.locked + '/15 LOCKED', fin.totalX, breakdown(fin), 'landing');
   }
@@ -954,6 +960,8 @@
       '<div class="hint">SPACE / TAP TO CONTINUE</div>';
     el.hidden = false;
     var big = tier ? C.winTiers.indexOf(tier) : -1;
+    var prevMusic = SND.musicNow();
+    if (big >= 0) SND.music('big', 0.3);
     SND.win(true);
     var token = null;
     if (lineCat) token = sullyEnter(14, lineCat).then(function (t) { return t; });
@@ -980,6 +988,7 @@
     if (big >= 1) sparks(40);
     await wait(S.settings.turbo || auto ? 900 : 2600, 'always');
     el.hidden = true; el.onclick = null;
+    if (big >= 0) SND.music(prevMusic, 1);
     if (token) token.then(function (t) { sullyExit(t, false); });
   }
   function summary(title, sub, x, lines, lineCat) { return celebrate(x, title, sub, lines, lineCat); }
@@ -994,6 +1003,7 @@
     var left = count, total = 0, played = 0;
     $('fsLeft').textContent = left; $('fsMult').textContent = 'x1'; $('fsWin').textContent = fmt(0);
     SND.fanfare(); sparks(40);
+    musicBed = 'free'; SND.music('free', 0.8);
     var hide = titleCard(title || 'CLEARED FOR TAKEOFF', count + ' FREE SPINS · EXPANDING x2 WILDS');
     await wait(T(C.timing.featureIntro + 400));
     hide();
@@ -1021,6 +1031,7 @@
     await summary('FREE SPINS COMPLETE', played + ' SPINS FLOWN', total, null, total >= 15 ? 'bigWin' : null);
     stage.classList.remove('free');
     $('fsHud').hidden = true;
+    musicBed = 'base'; SND.music('base', 1.5);
     inFeature = Math.max(0, inFeature - 1);
     return total;
   }
@@ -1237,7 +1248,7 @@
       '<div class="row"><label>Volume</label><input type="range" id="sVol" min="0" max="1" step="0.05" value="' + st.volume + '"></div>' +
       '<div class="row"><label>Sound</label><select id="sMute">' + opt(false, st.muted, 'On') + opt(true, st.muted, 'Muted') + '</select><button class="btn gold" id="sTest">SOUND SETUP</button></div>' +
       '<div class="row"><label>Sound mode</label><select id="sMode">' + opt('auto', st.soundMode, 'Auto (recommended)') + opt('media', st.soundMode, 'Phone-compatible') + opt('web', st.soundMode, 'Standard (desktop)') + '</select></div>' +
-      '<div class="row"><label>Music & silence tease</label><select id="sMusic">' + opt(true, st.music, 'On') + opt(false, st.music, 'Off') + '</select></div>' +
+      '<div class="row"><label>Music</label><select id="sMusic">' + opt(true, st.music, 'On') + opt(false, st.music, 'Off') + '</select></div>' +
       '<div class="row"><label>Speak Sully’s lines (browser voice)</label><select id="sVoice">' + opt(false, st.voice, 'Off (subtitles only)') + opt(true, st.voice, 'On') + '</select></div>' +
       '<div class="row"><label>Turbo</label><select id="sTurbo">' + opt(false, st.turbo, 'Off') + opt(true, st.turbo, 'On') + '</select></div>' +
       '<div class="row"><label>The silence (after bird strike)</label><select id="sSilence">' + opt('rehearsal', st.silenceMode, 'Rehearsal: real time, 23 s') + opt('compressed', st.silenceMode, 'Compressed: 23 s clock in ~7 s') + '</select></div>' +
@@ -1390,6 +1401,7 @@
     Object.keys(keep.session).forEach(function (k) { session[k] = keep.session[k]; });
     inFeature = 0; testing = false; busy = false; roundX = 0;
     stage.classList.remove('testing'); $('testBadge').hidden = true;
+    musicBed = 'base'; SND.music('base', 1);
     updateMeters(); updateHud(); save();
     toast(failed ? 'TEST STOPPED · ' + failed.message : 'TEST COMPLETE · ' + fmt(cents(shown)) + ' SHOWN · NOT PAID', 'green', 2800);
   }
@@ -1638,6 +1650,7 @@
       clearInterval(fiv);
       SND.resume(); SND.setVolume(S.settings.volume); SND.setMuted(S.settings.muted); SND.setMusic(S.settings.music);
       SND.engine(0.35);
+      SND.music('base', 2);
       $('loading').hidden = true;
       layout();
       session.start = Date.now(); session.lastReality = Date.now();

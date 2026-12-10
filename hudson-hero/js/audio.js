@@ -28,6 +28,12 @@
  *     <audio> element keeps the page in the "playback" audio session, so
  *     Web Audio is not muted by the silent switch. If Web Audio is not
  *     running, loops fall back to <audio loop>.
+ *  4. MUSIC: four looping beds (base game, free spins, Glide, big win)
+ *     and a landing theme, composed here note by note. A music loop is
+ *     rendered as one cycle plus a tail, and the tail (notes still ringing
+ *     past the loop point) is added back onto the start: the mix is a plain
+ *     sum of voices, so the loop is exactly seamless with no crossfade. music(name) crossfades between beds; the Music setting
+ *     mutes them. They play through Web Audio, or <audio loop> as fallback.
  * Nothing plays until the player taps (browser autoplay rules).
  * ========================================================================== */
 (function (root) {
@@ -92,6 +98,151 @@
   }
   function arp(notes, step, type, peak, len) { notes.forEach(function (f, i) { tone(f, len || 0.35, type, peak, i * step); tone(f * 2, (len || 0.35) * 0.6, 'sine', peak * 0.25, i * step); }); }
 
+  /* ---- instruments for the music (all take absolute start times) */
+  function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+  function adsr(g, t, a, peak, hold, rel) {
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a);
+    g.gain.setValueAtTime(peak, t + a + Math.max(0, hold)); g.gain.linearRampToValueAtTime(0, t + a + Math.max(0, hold) + rel);
+  }
+  function osc(type, f, t, end, detune) {
+    var o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); if (detune) o.detune.value = detune;
+    o.start(t); o.stop(end + 0.03); return o;
+  }
+  function lowpass(f, q) { var l = c.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = f; l.Q.value = q || 0.7; return l; }
+  // Warm pad: two detuned saws per note, low-passed, slow swell.
+  function pad(notes, t, dur, peak, cut) {
+    var g = c.createGain(), lp = lowpass(cut || 1400); lp.connect(g); g.connect(out);
+    adsr(g, t, Math.min(0.8, dur * 0.3), peak, dur - Math.min(0.8, dur * 0.3) - 0.6, 0.6);
+    notes.forEach(function (m) { [-7, 7].forEach(function (d) { osc('sawtooth', mtof(m), t, t + dur, d).connect(lp); }); });
+  }
+  // Plucked / mallet note: fast attack, exponential decay.
+  function pluck(m, t, peak, dec, type) {
+    var g = c.createGain(); g.connect(out);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dec);
+    osc(type || 'triangle', mtof(m), t, t + dec).connect(g);
+    var g2 = c.createGain(); g2.gain.value = 0.3; g2.connect(g); osc('sine', mtof(m + 12), t, t + dec).connect(g2);
+  }
+  function bassNote(m, t, dur, peak) {
+    var g = c.createGain(), lp = lowpass(500); lp.connect(g); g.connect(out);
+    adsr(g, t, 0.01, peak, dur * 0.6, dur * 0.4);
+    osc('triangle', mtof(m), t, t + dur).connect(lp); osc('sine', mtof(m), t, t + dur).connect(lp);
+  }
+  function lead(m, t, dur, peak, cut) {
+    var g = c.createGain(), lp = lowpass(cut || 2600); lp.connect(g); g.connect(out);
+    adsr(g, t, 0.02, peak, dur - 0.1, 0.12);
+    osc('square', mtof(m), t, t + dur + 0.1, 4).connect(lp); osc('sawtooth', mtof(m), t, t + dur + 0.1, -4).connect(lp);
+  }
+  // Brass-like stab: saws through a filter that opens then settles.
+  function brass(notes, t, dur, peak) {
+    var g = c.createGain(), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 1.2;
+    lp.frequency.setValueAtTime(500, t); lp.frequency.linearRampToValueAtTime(3200, t + 0.06); lp.frequency.exponentialRampToValueAtTime(1300, t + Math.max(0.1, dur));
+    lp.connect(g); g.connect(out); adsr(g, t, 0.03, peak, dur - 0.1, 0.15);
+    notes.forEach(function (m) { osc('sawtooth', mtof(m), t, t + dur + 0.2, 5).connect(lp); osc('sawtooth', mtof(m), t, t + dur + 0.2, -5).connect(lp); });
+  }
+  function kick(t, peak) {
+    var o = c.createOscillator(), g = c.createGain(); o.connect(g); g.connect(out);
+    o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+    o.start(t); o.stop(t + 0.32);
+  }
+  function hit(t, peak, type, freq, dec, q) { // filtered noise hit (hats, snares, cymbals)
+    var n = noise(), f = c.createBiquadFilter(), g = c.createGain();
+    f.type = type; f.frequency.value = freq; if (q) f.Q.value = q;
+    n.connect(f); f.connect(g); g.connect(out);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + dec);
+    n.start(t, Math.random() * 1.5); n.stop(t + dec + 0.02);
+  }
+  function hat(t, peak) { hit(t, peak, 'highpass', 7500, 0.05); }
+  function snare(t, peak) { hit(t, peak, 'bandpass', 1900, 0.16, 0.8); pluck(43, t, peak * 0.5, 0.08, 'triangle'); }
+  function crash(t, peak) { hit(t, peak, 'highpass', 5000, 1.6); }
+  // Plays a melody list [[beat, midi, beats], ...] with an instrument.
+  function melody(list, o, beat, fn) { list.forEach(function (n) { fn(n[1], o + n[0] * beat, n[2] * beat); }); }
+
+  /* ---- the compositions (o = start time of this cycle) */
+  var BASE_BEAT = 0.5;      // 120 BPM, 8 bars = 16 s
+  function musicBase(o) {
+    var b = BASE_BEAT, chords = [[60, 64, 67, 71], [57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 67]], roots = [36, 33, 29, 31];
+    var arp = [0, 1, 2, 3, 2, 1, 2, 3];
+    chords.forEach(function (ch, k) {
+      var t = o + k * 8 * b;
+      pad(ch, t, 8 * b + 0.3, 0.035, 1100);
+      for (var i = 0; i < 16; i++) pluck(ch[arp[i % 8]] + 12, t + i * b / 2, i % 4 === 0 ? 0.1 : 0.065, 0.45);
+      for (var bar = 0; bar < 2; bar++) {
+        var tb = t + bar * 4 * b;
+        bassNote(roots[k], tb, 1.4 * b, 0.32); bassNote(roots[k] + 7, tb + 1.5 * b, 0.9 * b, 0.2); bassNote(roots[k], tb + 2.5 * b, 1.4 * b, 0.26);
+        kick(tb, 0.22); kick(tb + 2.5 * b, 0.12);
+        for (var h = 0; h < 4; h++) hat(tb + (h + 0.5) * b, 0.035);
+      }
+    });
+    // a gentle answering phrase over the last two chords
+    melody([[16, 76, 1.5], [17.5, 77, 0.5], [18, 79, 2], [20, 81, 1], [21, 79, 1], [22, 77, 2], [24, 74, 1.5], [25.5, 76, 0.5], [26, 77, 1], [27, 79, 1], [28, 74, 4]], o, b,
+      function (m, t, d) { pluck(m, t, 0.09, Math.max(0.5, d + 0.3), 'sine'); });
+  }
+  var FREE_BEAT = 60 / 128; // 8 bars = 15 s
+  function musicFree(o) {
+    var b = FREE_BEAT, chords = [[62, 66, 69], [61, 64, 69], [62, 66, 71], [62, 67, 71]], roots = [38, 33, 35, 31];
+    chords.forEach(function (ch, k) {
+      var t = o + k * 8 * b;
+      for (var i = 0; i < 8; i++) {
+        var tb = t + i * b;
+        kick(tb, 0.5);
+        if (i % 2 === 1) snare(tb, 0.3);
+        hat(tb + b / 2, 0.09); hat(tb, 0.04);
+        bassNote(roots[k] + (i % 2 ? 12 : 0), tb, b * 0.45, 0.3); bassNote(roots[k] + 12, tb + b / 2, b * 0.4, 0.2);
+        if (i % 2 === 1) brass(ch, tb + b / 2, b * 0.35, 0.05);
+      }
+      pad(ch, t, 8 * b + 0.2, 0.02, 1800);
+    });
+    crash(o, 0.12);
+    melody([[0, 74, 1], [1, 76, 0.5], [1.5, 78, 0.5], [2, 81, 1], [3, 78, 1], [4, 76, 1.5], [5.5, 74, 0.5], [6, 76, 2],
+      [8, 73, 1], [9, 76, 0.5], [9.5, 78, 0.5], [10, 81, 1], [11, 76, 1], [12, 78, 1.5], [13.5, 76, 0.5], [14, 73, 2],
+      [16, 74, 1], [17, 78, 0.5], [17.5, 81, 0.5], [18, 83, 1], [19, 81, 1], [20, 78, 1.5], [21.5, 76, 0.5], [22, 74, 2],
+      [24, 79, 1], [25, 78, 0.5], [25.5, 76, 0.5], [26, 74, 1], [27, 76, 1], [28, 78, 1], [29, 76, 1], [30, 73, 1], [31, 76, 1]], o, b,
+      function (m, t, d) { lead(m, t, d * 0.9, 0.07, 2400); });
+  }
+  var GLIDE_BEAT = 0.6;     // 100 BPM, 8 bars = 19.2 s
+  function musicGlide(o) {
+    var b = GLIDE_BEAT, chords = [[62, 65, 69], [58, 62, 65], [55, 58, 62], [57, 61, 64]], roots = [38, 34, 31, 33];
+    chords.forEach(function (ch, k) {
+      var t = o + k * 8 * b;
+      pad(ch, t, 8 * b + 0.4, 0.03, 1300);
+      for (var i = 0; i < 32; i++) { // pulsing low strings, sixteenths
+        var tt = t + i * b / 4, g = c.createGain(), lp = lowpass(700 + (k === 3 ? i * 25 : 0));
+        lp.connect(g); g.connect(out); adsr(g, tt, 0.01, i % 4 === 0 ? 0.11 : 0.06, b / 8, b / 10);
+        osc('sawtooth', mtof(roots[k] + 12), tt, tt + b / 4).connect(lp);
+      }
+      for (var j = 0; j < 8; j++) {
+        hat(t + j * b, 0.03); hat(t + (j + 0.5) * b, 0.05);  // the clock keeps ticking
+        if (j % 4 === 0) { kick(t + j * b, 0.35); bassNote(roots[k] - 12, t + j * b, 2 * b, 0.22); }
+      }
+    });
+    // a rising line over the last chord: the river comes into view
+    melody([[24, 69, 2], [26, 72, 2], [28, 73, 2], [30, 76, 2]], o, b, function (m, t, d) { pad([m + 12], t, d + 0.2, 0.05, 2600); });
+  }
+  var BIG_BEAT = 60 / 140;  // 4 bars = 6.857 s
+  function musicBig(o) {
+    var b = BIG_BEAT, chords = [[60, 64, 67, 72], [60, 65, 69, 72], [62, 67, 71, 74], [60, 64, 67, 72]], roots = [36, 41, 43, 36];
+    chords.forEach(function (ch, k) {
+      var t = o + k * 4 * b;
+      brass(ch, t, b * 0.9, 0.06); brass(ch, t + 1.5 * b, b * 0.5, 0.05); brass(ch, t + 3 * b, b * 0.9, 0.055);
+      for (var i = 0; i < 4; i++) {
+        kick(t + i * b, i % 2 ? 0.3 : 0.55); if (i % 2) snare(t + i * b, 0.32);
+        hat(t + (i + 0.5) * b, 0.08);
+        bassNote(roots[k], t + i * b, b * 0.45, 0.3); bassNote(roots[k] + 12, t + (i + 0.5) * b, b * 0.4, 0.22);
+      }
+    });
+    crash(o, 0.22);
+    melody([[0, 72, 1], [1, 76, 0.5], [1.5, 79, 1.5], [3, 84, 1], [4, 81, 1], [5, 77, 0.5], [5.5, 81, 0.5], [6, 84, 2],
+      [8, 83, 1], [9, 79, 0.5], [9.5, 83, 0.5], [10, 86, 2], [12, 84, 3], [15, 79, 1]], o, b,
+      function (m, t, d) { lead(m, t, d * 0.92, 0.08, 3200); });
+  }
+  // One-shot: the landing theme (ferries arrive, 155 saved).
+  function musicLanding() {
+    pad([53, 57, 60, 65], 0, 1.7, 0.04, 1300); pad([55, 59, 62, 67], 1.6, 1.7, 0.04, 1300); pad([48, 55, 60, 64, 67], 3.2, 3.2, 0.045, 1500);
+    bassNote(29, 0, 1.6, 0.3); bassNote(31, 1.6, 1.6, 0.3); bassNote(24, 3.2, 3, 0.32);
+    melody([[0, 69, 0.75], [0.75, 72, 0.75], [1.6, 71, 0.75], [2.35, 74, 0.75], [3.2, 76, 3]], 0, 1, function (m, t, d) { pluck(m + 12, t, 0.12, d + 0.8, 'sine'); pluck(m, t, 0.08, d + 0.6); });
+  }
+
   var LOOP_XF = 0.5; // loops: extra tail rendered, then crossfaded into the head
   /* Cue table: [seconds, target peak 0..1, render fn, isMusic]. */
   var CUES = {
@@ -127,6 +278,7 @@
     lose:      [0.65, 0.50, function () { tone(330, 0.2, 'sine', 0.8); tone(247, 0.3, 'sine', 0.8, 0.15); }],
     spoolUp:   [3.30, 0.80, function () { noiseSweep(300, 1600, 3, 0.5); sweep(60, 180, 3, 'sawtooth', 0.25); sweep(400, 1300, 3, 'sine', 0.15); }],
     test:      [1.00, 0.85, function () { arp([523, 659, 784, 1047], 0.12, 'triangle', 0.5, 0.4); }],
+    landingTheme: [6.80, 0.55, musicLanding, true],
     // seamless loops
     engineLoop:[6.00, 0.22, function () { steady(function (g, d) {
       var n = noise(), f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1000; f.Q.value = 0.7;
@@ -138,9 +290,16 @@
       var n = noise(), f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 600;
       n.connect(f); f.connect(g); n.start(0); n.stop(d);
       var h = c.createOscillator(), hg = c.createGain(); h.frequency.value = 400; hg.gain.value = 0.05; h.connect(hg); hg.connect(g); h.start(0); h.stop(d);
-    }, 8 + LOOP_XF); }]
+    }, 8 + LOOP_XF); }],
+    // music beds (rendered last; looped seamlessly, see renderCue)
+    mBase:  [32 * BASE_BEAT, 0.30, musicBase, true],
+    mFree:  [32 * FREE_BEAT, 0.42, musicFree, true],
+    mGlide: [32 * GLIDE_BEAT, 0.38, musicGlide, true],
+    mBig:   [16 * BIG_BEAT, 0.50, musicBig, true]
   };
   var LOOP_NAMES = { engineLoop: 1, ambLoop: 1 };
+  var MUSIC_LOOPS = { mBase: 1, mFree: 1, mGlide: 1, mBig: 1 };
+  var MUSIC_KEYS = { base: 'mBase', free: 'mFree', glide: 'mGlide', big: 'mBig' };
   var buffers = {}, wavUrls = {}, renderedCount = 0, renderFailed = false;
   var errors = [];   // last few playback errors, shown in Sound Check
   function logErr(where, e) {
@@ -153,16 +312,18 @@
     var def = CUES[name];
     return new Promise(function (res) {
       var oc;
-      var isLoop = !!LOOP_NAMES[name], L = Math.ceil(def[0] * SR), X = isLoop ? Math.ceil(LOOP_XF * SR) : 0;
+      var isLoop = !!LOOP_NAMES[name], isMusic = !!MUSIC_LOOPS[name], L = Math.round(def[0] * SR), X = isLoop ? Math.ceil(LOOP_XF * SR) : 0;
+      if (isMusic) X = Math.ceil(MUSIC_TAIL * SR); // ringing tail, folded onto the start
       try { oc = new OAC(1, L + X, SR); } catch (e) { renderFailed = true; res(null); return; }
       c = oc; NOISE = null;
       out = oc.createGain(); out.gain.value = 1; out.connect(oc.destination);
-      try { def[2](); } catch (e) { /* keep going: one bad cue should not silence the rest */ }
+      try { def[2](0); } catch (e) { /* keep going: one bad cue should not silence the rest */ }
       c = null; out = null; NOISE = null;
       var done = false;
       function finish(buf) {
         if (done) return; done = true;
         if (buf && isLoop) buf = seamless(buf, L, X);
+        if (buf && isMusic) buf = foldTail(buf, L, X);
         if (buf) { // normalise to the cue's target loudness
           var d = buf.getChannelData(0), peak = 0, i;
           for (i = 0; i < d.length; i++) { var v = Math.abs(d[i]); if (v > peak) peak = v; }
@@ -170,6 +331,7 @@
           buffers[name] = buf; renderedCount++;
         }
         res(buf);
+        if (buf && MUSIC_LOOPS[name] && name === musicWant) applyMusic(0.1);
       }
       oc.oncomplete = function (e) { finish(e.renderedBuffer); };
       try { var p = oc.startRendering(); if (p && p.then) p.then(finish, function () { finish(null); }); } catch (e) { finish(null); }
@@ -186,6 +348,15 @@
     }
     // Plain object with the AudioBuffer bits the rest of this file uses.
     return { sampleRate: buf.sampleRate, length: L, getChannelData: function () { return out; } };
+  }
+  // Music: what rings past the loop point is added onto the start, exactly
+  // as it would sound when the loop comes round again.
+  var MUSIC_TAIL = 2;
+  function foldTail(buf, L, X) {
+    var src = buf.getChannelData(0), o2 = new Float32Array(L), i;
+    o2.set(src.subarray(0, L));
+    for (i = 0; i < X && i < L; i++) o2[i] += src[L + i];
+    return { sampleRate: buf.sampleRate, length: L, getChannelData: function () { return o2; } };
   }
   function renderAll() {
     if (!OAC) { renderFailed = true; return; }
@@ -225,7 +396,7 @@
     wmaster = wctx.createGain(); wmaster.connect(wctx.destination);
     wsfx = wctx.createGain(); wsfx.connect(wmaster);
     wmusic = wctx.createGain(); wmusic.connect(wmaster);
-    wctx.onstatechange = function () { applyLoops(0.3); };
+    wctx.onstatechange = function () { applyLoops(0.3); applyMusic(0.3); };
     applyWeb();
   }
   function applyWeb() {
@@ -269,6 +440,27 @@
     L.g.gain.cancelScheduledValues(t); L.g.gain.setValueAtTime(L.g.gain.value, t); L.g.gain.linearRampToValueAtTime(on ? ambLevel : 0, t + (on ? 1.5 : 0.8));
   }
 
+  var musicWant = null, musicCur = null, mus = {};
+  function webMusic(name, fade) {
+    if (!wctx) return;
+    var t = wctx.currentTime;
+    if (musicCur === name && (!name || mus[name])) return;
+    if (musicCur && mus[musicCur]) {
+      var old = mus[musicCur];
+      old.g.gain.cancelScheduledValues(t); old.g.gain.setValueAtTime(old.g.gain.value, t); old.g.gain.linearRampToValueAtTime(0, t + fade);
+      try { old.s.stop(t + fade + 0.05); } catch (e) {}
+      delete mus[musicCur];
+    }
+    musicCur = null;
+    if (!name) return;
+    var b = webBuffer(name); if (!b) return; // still rendering: applied when it is ready
+    var s = wctx.createBufferSource(), g = wctx.createGain();
+    s.buffer = b; s.loop = true; s.connect(g); g.connect(wmusic);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + Math.min(0.25, Math.max(0.03, fade)));
+    s.start(t + 0.01);
+    mus[name] = { s: s, g: g }; musicCur = name;
+  }
+
   /* ------------------------------------------------ 'media' playback */
   var pool = [], POOL = 10, loopEl = {}, rr = 0;
   function makeEl() {
@@ -280,7 +472,7 @@
   function ensureMedia() {
     if (pool.length) return;
     for (var i = 0; i < POOL; i++) pool.push(makeEl());
-    loopEl.engineLoop = makeEl(); loopEl.ambLoop = makeEl();
+    loopEl.engineLoop = makeEl(); loopEl.ambLoop = makeEl(); loopEl.music = makeEl();
     if (isIOS) { keepEl = makeEl(); keepEl.src = KEEP_URL; keepEl.loop = true; keepEl._cue = 'keepalive'; }
   }
   // iPhone/iPad: a silent looping <audio> keeps the page in the media
@@ -301,7 +493,7 @@
       else { a._unlocked = true; if (!a._cue) a.pause(); }
     } catch (e) {}
   }
-  function allEls() { return pool.concat([loopEl.engineLoop, loopEl.ambLoop, keepEl]).filter(Boolean); }
+  function allEls() { return pool.concat([loopEl.engineLoop, loopEl.ambLoop, loopEl.music, keepEl]).filter(Boolean); }
   function mplay(name) {
     var url = wavUrl(name); if (!url) return;
     var a = null, i;
@@ -324,14 +516,31 @@
     } else if (!a.paused) a.pause();
   }
 
+  function mMusic(name) {
+    var a = loopEl.music; if (!a) return;
+    if (name && buffers[name]) {
+      var url = wavUrl(name); if (!url) return;
+      if (a._cue !== name) { a._cue = name; a.src = url; a.loop = true; }
+      a.volume = volume; a.muted = muted;
+      if (a.paused) { try { var p = a.play(); if (p && p.then) p.then(function () { a._unlocked = true; }, function () {}); } catch (e) {} }
+    } else if (!a.paused) a.pause();
+  }
+  // Music goes the same way as the loops: Web Audio when running, else <audio>.
+  function applyMusic(fade) {
+    if (!mode) return;
+    if (loopsViaWeb()) { mMusic(null); webMusic(musicWant, fade); }
+    else if (mode === 'media') { webMusic(null, 0.05); mMusic(musicOn && !muted ? musicWant : null); }
+  }
+
   /* ------------------------------------------------ mode + unlock */
   function setMode(m) {
     if (m === mode) return;
     // silence the old mode's loops, then replay the wanted loops in the new one
     if (mode === 'web') { webEngine(0, 0.05); webAmb(false); }
     if (mode === 'media') { mloop('engineLoop', false); mloop('ambLoop', false); }
+    if (mode === 'media') mMusic(null);
     mode = m;
-    applyLoops(0.3);
+    applyLoops(0.3); applyMusic(0.3);
   }
   function decideMode() {
     if (pref === 'web' && AC) return setMode('web');
@@ -371,7 +580,7 @@
     if (document.hidden) { allEls().forEach(function (a) { if (!a.paused) a.pause(); }); }
     else {
       if (wctx && wctx.state !== 'running') { try { wctx.resume(); } catch (e) {} }
-      keepAlive(); applyLoops(0.3);
+      keepAlive(); applyLoops(0.3); applyMusic(0.3);
     }
   });
 
@@ -393,8 +602,12 @@
   var A = {
     resume: unlock,
     setVolume: function (v) { volume = v; applyWeb(); allEls().forEach(function (a) { a.volume = v; }); },
-    setMuted: function (m) { muted = m; applyWeb(); allEls().forEach(function (a) { a.muted = m; }); applyLoops(0.2); },
-    setMusic: function (m) { musicOn = m; applyWeb(); },
+    setMuted: function (m) { muted = m; applyWeb(); allEls().forEach(function (a) { a.muted = m; }); applyLoops(0.2); applyMusic(0.2); },
+    setMusic: function (m) { musicOn = m; applyWeb(); applyMusic(0.3); },
+    // Music bed: 'base', 'free', 'glide', 'big' or null (silence). fade in s.
+    music: function (key, fade) { musicWant = key ? MUSIC_KEYS[key] || null : null; applyMusic(fade == null ? 1.2 : fade); },
+    musicNow: function () { for (var k in MUSIC_KEYS) if (MUSIC_KEYS[k] === musicWant) return k; return null; },
+    landing: cue('landingTheme'),
     setPref: function (p) { pref = p || 'auto'; if (unlockedOnce) decideMode(); },
     get muted() { return muted; },
     // Diagnostics for the Test Sound panel.
@@ -446,6 +659,7 @@
       return { via: loopsViaWeb() ? 'web' : (mode === 'media' ? 'media' : 'web'), engineLevel: engineLevel, ambOn: ambOn,
         webEngineGain: wloops.engineLoop ? +wloops.engineLoop.g.gain.value.toFixed(3) : null, webAmbGain: wloops.ambLoop ? +wloops.ambLoop.g.gain.value.toFixed(3) : null,
         mediaEngine: loopEl.engineLoop ? !loopEl.engineLoop.paused : null, mediaAmb: loopEl.ambLoop ? !loopEl.ambLoop.paused : null,
+        musicWant: musicWant, musicCur: musicCur, mediaMusic: loopEl.music ? (loopEl.music.paused ? null : loopEl.music._cue) : null,
         keepalive: keepEl ? !keepEl.paused : null };
     }
   };
