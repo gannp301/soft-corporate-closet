@@ -113,7 +113,7 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 
 /* ------------------------------------------------------------ glide board */
 .glide-board { grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(3, 1fr); grid-auto-flow: column; }
-.gcell { position: relative; border-radius: 14px; display: flex; align-items: center; justify-content: center; padding: 4%; background: linear-gradient(180deg, rgba(30,70,140,.9), rgba(14,30,80,.94)); box-shadow: inset 0 0 0 1px rgba(127,209,255,.18), inset 0 6px 14px rgba(0,0,0,.6); overflow: hidden; }
+.gcell { position: relative; border-radius: 14px; display: flex; align-items: center; justify-content: center; padding: 4%; background: linear-gradient(180deg, rgba(30,70,140,.9), rgba(14,30,80,.94)); box-shadow: inset 0 0 0 1px rgba(127,209,255,.18), inset 0 6px 14px rgba(0,0,0,.6); overflow: visible; }
 .gcell .sym-svg { width: 100%; height: 100%; }
 .gcell.empty::before { content: ""; width: 30%; height: 30%; border-radius: 50%; border: 2px dashed rgba(127,209,255,.25); }
 .gcell.rolling { animation: rolling .18s linear infinite; }
@@ -252,16 +252,34 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 table.kv tr.on td { color: var(--gold-2); font-weight: 800; }
 
 /* Silence meter: progressive free games */
-.smeter { position: relative; z-index: 3; width: var(--machine-w, 90%); margin-top: 6px; display: flex; align-items: baseline; justify-content: center; gap: 10px; padding: 5px 12px 7px; border-radius: 10px; background: rgba(3,8,18,.78); border: 1px solid #2c3d5c; font-family: var(--mono); font-size: clamp(11px, 1.5vw, 15px); letter-spacing: .1em; overflow: hidden; white-space: nowrap; }
-.smeter b { color: var(--mute); font-weight: 400; }
-.smeter span { color: #e8f6ff; font-size: 1.25em; font-variant-numeric: tabular-nums; }
-.smeter em { font-style: normal; color: var(--gold-2); }
-.smeter i { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,.08); }
-.smeter u { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, #7fd1ff, var(--gold-2)); transition: width .6s ease; }
-.smeter.hot { border-color: var(--gold); box-shadow: 0 0 12px rgba(242,199,92,.5); animation: meterHot 1.2s ease-in-out infinite; }
-@keyframes meterHot { 50% { box-shadow: 0 0 22px rgba(242,199,92,.85); } }
-.smeter.award { background: linear-gradient(180deg, #f2c75c, #9a6510); }
-.smeter.award b, .smeter.award span, .smeter.award em { color: #2a1b03; }
+.smeter { position: relative; z-index: 3; width: var(--machine-w, 90%); margin-top: 6px; display: flex; align-items: center; gap: 10px; padding: 5px 12px; border-radius: 10px; background: linear-gradient(180deg, rgba(8,16,34,.9), rgba(3,8,18,.9)); border: 1px solid #3b4f73; font-family: var(--mono); font-size: clamp(11px, 1.5vw, 15px); letter-spacing: .08em; white-space: nowrap; }
+.smeter b { color: #9fd8ff; font-weight: 700; font-size: .85em; }
+.smeter .track { position: relative; flex: 1; height: 14px; border-radius: 8px; background: #0a1224; border: 1px solid #2c3d5c; overflow: visible; min-width: 60px; }
+.smeter u { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 8px; overflow: hidden; background: linear-gradient(90deg, #2a6fb8, #7fd1ff 60%, #f2c75c); box-shadow: 0 0 10px rgba(127,209,255,.6); }
+.smeter u::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,.65) 45%, transparent 70%); background-size: 200% 100%; animation: shimmer 2.2s linear infinite; }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.smeter .ticks { position: absolute; inset: 0; border-radius: 8px; background: repeating-linear-gradient(90deg, transparent 0, transparent calc(100% / 23 - 1px), rgba(3,8,18,.85) calc(100% / 23 - 1px), rgba(3,8,18,.85) calc(100% / 23)); pointer-events: none; }
+.smeter .jet { position: absolute; top: 50%; left: 0; width: 26px; height: 12px; transform: translate(-50%, -50%); filter: drop-shadow(0 0 4px #7fd1ff); }
+.smeter .jet svg { width: 100%; height: 100%; display: block; }
+.smeter .val { color: #fff; font-size: 1.25em; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 5.2em; text-align: right; }
+.smeter em { font-style: normal; color: var(--gold-2); font-size: .85em; }
+.smeter .plus { position: absolute; right: 30%; top: -4px; color: #9fd8ff; font-weight: 800; opacity: 0; pointer-events: none; }
+.smeter .plus.go { animation: plusUp 1s ease-out; }
+@keyframes plusUp { 0% { opacity: 0; transform: translateY(6px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-18px); } }
+.smeter.bump .val { animation: valBump .35s ease; }
+@keyframes valBump { 40% { transform: scale(1.12); color: #9fd8ff; } }
+.smeter.second { animation: secondFlash .9s ease; }
+@keyframes secondFlash { 25% { box-shadow: 0 0 0 2px #9fd8ff, 0 0 26px #7fd1ff; background: #13305a; } }
+.smeter.warm { border-color: #b8892a; }
+.smeter.warm u { background: linear-gradient(90deg, #2a6fb8, #f2c75c 55%, #ff9a3d); }
+.smeter.warm u::after { animation-duration: 1.2s; }
+.smeter.hot { border-color: var(--gold); box-shadow: 0 0 14px rgba(242,199,92,.55); animation: meterHot 1s ease-in-out infinite; }
+.smeter.hot em { color: #fff; }
+.smeter.hot .jet { animation: jetShake .25s linear infinite; }
+@keyframes jetShake { 50% { transform: translate(-50%, -62%); } }
+@keyframes meterHot { 50% { box-shadow: 0 0 26px rgba(242,199,92,.95); } }
+.smeter.award { background: linear-gradient(180deg, #f2c75c, #9a6510); animation: meterHot .4s ease-in-out infinite; }
+.smeter.award b, .smeter.award .val, .smeter.award em { color: #2a1b03; }
 .stage.glide .smeter, .stage.free .smeter { display: none; }
 .btn { border: 1px solid #3b4f73; background: linear-gradient(180deg, #23345a, #121c33); color: var(--ice); border-radius: 10px; padding: 8px 12px; font-weight: 800; letter-spacing: .08em; font-size: 12px; }
 .btn:hover:not(:disabled) { border-color: var(--gold); }
@@ -348,6 +366,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
   .meter { min-width: 76px; padding: 3px 6px; }
   .btn.denom { min-width: 42px; font-size: 12px; padding: 2px 4px; }
   .smeter b { display: none; }
+  .smeter em { display: none; }
   .meter .v small { display: none; }
   #maxBet { display: none; }
   .btn { padding: 6px 8px; font-size: 11px; }
@@ -388,6 +407,46 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
 .lab-btn:active { transform: translateY(1px); }
 .test-badge { position: fixed; z-index: 90; left: 0; right: 0; bottom: 0; padding: 6px 10px; background: #b3261e; color: #fff; font-weight: 800; font-size: 12px; letter-spacing: .08em; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; box-shadow: 0 -2px 10px rgba(0,0,0,.5); }
 .stage.testing { outline: 3px dashed rgba(255,90,80,.7); outline-offset: -3px; }
+
+/* ---------------------------------------------------------- Glide spin cells, coins, call-outs */
+.gcell.spinning { padding: 0; }
+.gspin { position: absolute; inset: 4%; overflow: hidden; border-radius: 10px; }
+.gspin::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8,16,40,.75), transparent 30%, transparent 70%, rgba(8,16,40,.75)); pointer-events: none; }
+.gstrip { position: absolute; left: 0; right: 0; top: 0; height: 600%; animation: gstrip .38s linear infinite; will-change: transform; }
+.gitem { height: calc(100% / 6); padding: 2%; box-sizing: border-box; }
+.gitem .sym-svg { width: 100%; height: 100%; }
+@keyframes gstrip { from { transform: translateY(-83.3333%); } to { transform: translateY(0); } }
+.glide-board.last-respin .gcell.spinning { box-shadow: inset 0 0 0 2px var(--amber), 0 0 14px rgba(255,170,60,.5); }
+.gcell.landed .sym-svg { animation: cellDrop .45s cubic-bezier(.25,.9,.35,1.25); }
+@keyframes cellDrop { 0% { transform: translateY(-55%); } 70% { transform: translateY(5%); } 100% { transform: translateY(0); } }
+.gcell.thud::before { animation: thud .25s ease; }
+@keyframes thud { 40% { transform: translateY(8%); } }
+.glide-board.dim-mod .gcell:not(.hudson-src):not(.target):not(.bump) { filter: brightness(.65); transition: filter .3s; }
+.gcell.target { box-shadow: 0 0 0 3px var(--gold-2), 0 0 24px var(--gold); }
+.gcell.bump .sym-svg { animation: bumpBig .6s cubic-bezier(.3,1.6,.5,1); }
+@keyframes bumpBig { 0% { transform: scale(.85); } 45% { transform: scale(1.22); filter: drop-shadow(0 0 16px #ffd76a) brightness(1.3); } 100% { transform: scale(1); } }
+.coin { position: absolute; left: 0; top: 0; z-index: 30; width: clamp(16px, 2.8vw, 32px); height: clamp(16px, 2.8vw, 32px); margin: calc(clamp(16px, 2.8vw, 32px) / -2); border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 35% 30%, #fff8d2, #f6d264 40%, #b97a16 80%, #7c4e0c); box-shadow: 0 0 10px rgba(255,210,90,.9), inset 0 0 0 2px rgba(124,78,12,.6); }
+.coin.blue { background: radial-gradient(circle at 35% 30%, #ffffff, #9fe0ff 40%, #2a7fc0 80%, #0c3567); box-shadow: 0 0 10px rgba(127,209,255,.9); }
+.pop-x { position: absolute; left: 50%; top: 40%; z-index: 4; transform: translate(-50%, -50%); font-weight: 900; font-size: clamp(16px, 3vw, 34px); color: #ffe08a; text-shadow: 0 2px 0 #3a2205, 0 0 14px rgba(255,200,80,.9); pointer-events: none; animation: popX 1.1s ease-out forwards; white-space: nowrap; }
+.pop-x.blue { color: #c9eeff; text-shadow: 0 2px 0 #06313d, 0 0 14px #7fd1ff; }
+.pop-x.big { font-size: clamp(20px, 4vw, 44px); }
+@keyframes popX { 0% { opacity: 0; transform: translate(-50%, -20%) scale(.5); } 25% { opacity: 1; transform: translate(-50%, -60%) scale(1.25); } 100% { opacity: 0; transform: translate(-50%, -140%) scale(1); } }
+.callout { position: absolute; left: 50%; top: 50%; z-index: 8; transform: translate(-50%, -50%) scale(.6); opacity: 0; pointer-events: none; text-align: center; transition: opacity .25s, transform .35s cubic-bezier(.3,1.5,.5,1); }
+.callout.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.callout b { display: block; font-size: clamp(40px, 10vw, 120px); font-weight: 900; line-height: 1; color: #ffe08a; -webkit-text-stroke: 2px #3a2205; text-shadow: 0 6px 0 #3a2205, 0 0 40px rgba(255,190,60,.8); }
+.callout.blue b { color: #e8f8ff; -webkit-text-stroke: 2px #06313d; text-shadow: 0 6px 0 #06313d, 0 0 40px #7fd1ff; }
+.callout small { display: inline-block; margin-top: 8px; padding: 4px 14px; border-radius: 20px; background: rgba(3,8,18,.85); border: 1px solid #7fd1ff; color: #e8f6ff; font-weight: 800; letter-spacing: .12em; font-size: clamp(11px, 1.6vw, 16px); }
+.feature-total { position: absolute; left: 50%; top: 50%; z-index: 7; transform: translate(-50%, -50%) scale(.7); opacity: 0; pointer-events: none; text-align: center; padding: 14px 34px 18px; border-radius: 22px; background: radial-gradient(ellipse at center, rgba(20,12,2,.92), rgba(20,12,2,.75)); border: 3px solid var(--gold); box-shadow: 0 0 40px rgba(242,199,92,.45), 0 20px 50px rgba(0,0,0,.7); transition: opacity .3s, transform .4s cubic-bezier(.3,1.5,.5,1); }
+.feature-total.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.feature-total small { display: block; color: var(--gold-2); font-weight: 900; letter-spacing: .2em; font-size: clamp(11px, 1.8vw, 18px); }
+.feature-total b { display: block; font-family: var(--mono); font-size: clamp(34px, 8vw, 96px); color: #fff; text-shadow: 0 0 30px rgba(255,220,130,.8); font-variant-numeric: tabular-nums; }
+.feature-total.tick b { animation: totalTick .3s ease; }
+@keyframes totalTick { 40% { transform: scale(1.08); color: #ffe08a; } }
+.feature-total.final { animation: totalFinal 1.2s ease-in-out infinite; }
+.feature-total.final b { color: #ffe08a; }
+@keyframes totalFinal { 50% { box-shadow: 0 0 80px rgba(242,199,92,.9), 0 20px 50px rgba(0,0,0,.7); } }
+@media (prefers-reduced-motion: reduce) { .gstrip { animation-duration: 1.2s; } .feature-total.final, .smeter.hot { animation: none; } }
 
 </style>
 </head>
@@ -444,6 +503,8 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
       <div class="reels" id="reels" aria-label="Reels"></div>
       <div class="glide-board" id="glideBoard" hidden aria-label="Glide board"></div>
       <div class="win-banner" id="winBanner"></div>
+      <div class="callout" id="callout"></div>
+      <div class="feature-total" id="featureTotal" hidden><small>FEATURE WIN</small><b>$0.00</b></div>
     </div>
 
     <div class="glide-hud" id="glideHud" hidden>
@@ -452,7 +513,9 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
       <div class="hud-box">ON BOARD <b id="glideTotal">$0.00</b></div>
     </div>
     <div class="smeter" id="silenceMeter" title="Progressive silence meter: free games at 0:23">
-      <b>SILENCE METER</b><span>0:00.00</span><em>/ 0:23 · FREE GAMES</em><i><u></u></i>
+      <b>SILENCE METER</b>
+      <div class="track"><u></u><i class="ticks"></i><span class="jet"><svg viewBox="-50 -20 100 40" aria-hidden="true"><path d="M-44 0 Q-46 -5 -38 -5 L28 -5 Q40 -5 46 0 Q40 5 28 5 L-38 5 Q-46 5 -44 0Z M0 -4 L-16 -19 L-8 -19 L14 -4Z M0 4 L-16 19 L-8 19 L14 4Z M-34 -4 L-44 -16 L-37 -16 L-26 -4Z" fill="#fff"/></svg></span></div>
+      <span class="val">0:00.00</span><em>/ 0:23 FREE GAMES</em><span class="plus"></span>
     </div>
     <div class="fs-hud" id="fsHud" hidden>
       <div class="hud-box">FREE SPINS <b id="fsLeft">0</b></div>
@@ -2628,13 +2691,43 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
   function meterKey() { return S.denomIndex + ':' + S.betIndex; }
   function meterVal() { return S.silence[meterKey()] || 0; }
   function fmtSec(v) { var s = Math.floor(v); return '0:' + (s < 10 ? '0' : '') + s + '.' + String(Math.floor((v - s) * 100)).padStart(2, '0'); }
-  var meterFull = false; // holds the meter at 0:23 while its free games play
+  var meterFull = false, meterAnim = false; // full: held at 0:23 while its free games play
   function updateSilenceMeter(v) {
+    if (v == null && meterAnim) return; // a spin's fill animation owns it
     v = v == null ? (meterFull ? C.silenceMeter.target : meterVal()) : v;
+    var el = $('silenceMeter'), tgt = C.silenceMeter.target, pct = Math.min(100, v / tgt * 100);
+    el.querySelector('.val').textContent = fmtSec(v);
+    el.querySelector('u').style.width = pct + '%';
+    el.querySelector('.jet').style.left = pct + '%';
+    el.classList.toggle('warm', v >= tgt - 6);
+    el.classList.toggle('hot', v >= tgt - 2.5);
+    el.querySelector('em').textContent = v >= tgt - 2.5 ? 'SO CLOSE · 0:23 FREE GAMES' : '/ 0:23 FREE GAMES';
+  }
+  // A paid spin fills the meter: the time counts up, "+0.02s" pops, and
+  // every whole second crossed lights a segment with a chime and coins.
+  async function animateMeter(from, to) {
     var el = $('silenceMeter'), tgt = C.silenceMeter.target;
-    el.querySelector('span').textContent = fmtSec(v);
-    el.querySelector('u').style.width = Math.min(100, v / tgt * 100) + '%';
-    el.classList.toggle('hot', v >= tgt - 3);
+    meterAnim = true;
+    var plus = el.querySelector('.plus');
+    plus.textContent = '+' + (to - from).toFixed(2) + 's';
+    plus.classList.remove('go'); void plus.offsetWidth; plus.classList.add('go');
+    el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+    var t0 = performance.now(), ms = 650;
+    while (true) {
+      var f = Math.min(1, (performance.now() - t0) / ms);
+      meterAnim = false; updateSilenceMeter(from + (to - from) * f); meterAnim = true;
+      if (f >= 1) break;
+      await nextFrame();
+    }
+    meterAnim = false;
+    if (Math.floor(to) > Math.floor(from)) {
+      el.classList.remove('second'); void el.offsetWidth; el.classList.add('second');
+      SND.clock(); setTimeout(function () { SND.coin(); }, 90);
+      if (to >= tgt - 6) SND.bell();
+      var jet = el.querySelector('.jet').getBoundingClientRect(), sr = stage.getBoundingClientRect();
+      var p = [jet.left - sr.left + jet.width / 2, jet.top - sr.top + jet.height / 2];
+      for (var k = 0; k < 6; k++) flyCoins(p, [p[0] + rand(-80, 80), p[1] - rand(40, 110)], 1, '', 600, k * 40, true);
+    } else if (to >= tgt - 2.5) SND.tick();
   }
 
   function setPhase(p) {
@@ -2685,6 +2778,43 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
       host.appendChild(s);
       setTimeout(function (el) { el.remove(); }.bind(null, s), 3200);
     }
+  }
+
+  /* ============================================================ coins & pops */
+  function centerOf(el) { var r = el.getBoundingClientRect(), s = stage.getBoundingClientRect(); return [r.left - s.left + r.width / 2, r.top - s.top + r.height / 2]; }
+  // Coins arc from point a to point b (stage coordinates). fade: burst that
+  // fades out instead of landing.
+  function flyCoins(a, b, n, cls, dur, delay, fade) {
+    return new Promise(function (res) {
+      var done = 0;
+      for (var k = 0; k < n; k++) {
+        var c = document.createElement('div');
+        c.className = 'coin' + (cls ? ' ' + cls : '');
+        stage.appendChild(c);
+        var dx = b[0] - a[0], dy = b[1] - a[1], lift = -40 - Math.random() * 70, j = (Math.random() - 0.5) * 36;
+        var frames = [
+          { transform: 'translate(' + a[0] + 'px,' + a[1] + 'px) scale(.5) rotateY(0deg)', opacity: 0 },
+          { transform: 'translate(' + (a[0] + dx * 0.5 + j) + 'px,' + (a[1] + dy * 0.5 + lift) + 'px) scale(1.15) rotateY(360deg)', opacity: 1, offset: 0.5 },
+          { transform: 'translate(' + b[0] + 'px,' + b[1] + 'px) scale(' + (fade ? 0.6 : 0.85) + ') rotateY(720deg)', opacity: fade ? 0 : 1 }
+        ];
+        var fin = function (el) { el.remove(); if (++done === n) res(); }.bind(null, c);
+        if (c.animate) { var an = c.animate(frames, { duration: dur, delay: (delay || 0) + k * 38, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'both' }); an.onfinish = fin; }
+        else setTimeout(fin, dur);
+      }
+    });
+  }
+  function popText(el, text, cls) {
+    var p = document.createElement('div');
+    p.className = 'pop-x' + (cls ? ' ' + cls : ''); p.textContent = text;
+    el.appendChild(p);
+    setTimeout(function () { p.remove(); }, 1100);
+  }
+  function callout(main, sub, cls) {
+    var c = $('callout');
+    c.className = 'callout ' + (cls || '');
+    c.innerHTML = '<b>' + esc(main) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '');
+    void c.offsetWidth; c.classList.add('show');
+    return function () { c.classList.remove('show'); };
   }
 
   /* ================================================================ reels
@@ -3110,13 +3240,31 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     var el = board.children[i], key = gkey(c);
     el.classList.remove('landed', 'bump', 'rolling');
     if (el._key !== key) {
-      el._key = key;
-      if (!c) { el.className = 'gcell empty'; el.innerHTML = ''; return el; }
+      el._key = key; el._cell = c;
+      if (!c) { el.className = 'gcell empty'; el.innerHTML = ''; if (cls) { void el.offsetWidth; el.classList.add(cls); } return el; }
       el.className = 'gcell';
       el.innerHTML = ART.cell(c.type, c, fmtX);
     }
     if (cls) { void el.offsetWidth; el.classList.add(cls); }
     return el;
+  }
+  // An empty Glide position spins like a little reel of its own: planes,
+  // rivers and blanks scroll past until it stops.
+  var GSPIN_N = 5;
+  function spinItem() {
+    var r = Math.random();
+    if (r < 0.42) return '<div class="gitem"></div>';
+    if (r < 0.88) return '<div class="gitem">' + ART.cell('PLANE', { value: [1, 2, 3, 5, 10][Math.floor(Math.random() * 5)] }, fmtX) + '</div>';
+    if (r < 0.96) return '<div class="gitem">' + ART.cell('HUDSON', { effect: ['DOUBLE', 'UPGRADE', 'ADD'][Math.floor(Math.random() * 3)] }, fmtX) + '</div>';
+    return '<div class="gitem">' + ART.cell('PLANE', { jp: 'MINI' }, fmtX) + '</div>';
+  }
+  function startGSpin(i) {
+    var el = board.children[i], items = [];
+    for (var k = 0; k < GSPIN_N; k++) items.push(spinItem());
+    items.push(items[0]);
+    el._key = 'spin';
+    el.className = 'gcell spinning';
+    el.innerHTML = '<div class="gspin"><div class="gstrip" style="animation-duration:' + (S.settings.turbo ? 0.26 : 0.38).toFixed(2) + 's;animation-delay:-' + Math.random().toFixed(2) + 's">' + items.join('') + '</div></div>';
   }
   function renderGlide(cells, opts) {
     opts = opts || {};
@@ -3131,6 +3279,8 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
   }
   function glideOnBoardX(st) { return E.creditSum(st) + st.winAllX + st.jackpots.reduce(function (s, j) { return s + j.x; }, 0); }
   function updateGlideHud(st, shown) {
+    if (st.respins == null) { shown = st.cells; st = hudSt; if (!st) return; } // from E_shown
+    hudSt = st;
     var dots = $('respinDots').children;
     for (var i = 0; i < dots.length; i++) dots[i].classList.toggle('on', i < st.respins);
     var cells = shown || st.cells;
@@ -3157,7 +3307,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     var alt = 2800;
     while (!st.done) {
       var empty = [];
-      for (var i = 0; i < 15; i++) if (!st.cells[i]) { empty.push(i); board.children[i].classList.add('rolling'); }
+      for (var i = 0; i < 15; i++) if (!st.cells[i]) { empty.push(i); startGSpin(i); }
       SND.respin();
       board.classList.toggle('last-respin', st.respins === 1);
       await wait(T(C.timing.glideRespin));
@@ -3168,7 +3318,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
         var idx = empty[q], c = ev.before[idx];
         if (c) { setGCell(idx, c, 'landed'); SND.lock(); updateGlideHud(st, ev.before); await wait(T(C.timing.glideLandHold * 0.55), false); }
         else {
-          setGCell(idx, null);
+          setGCell(idx, null, 'thud'); SND.tick();
           if (ev.mayday.indexOf(idx) >= 0) {
             var el = board.children[idx];
             el.insertAdjacentHTML('beforeend', '<div class="mayday-ghost">' + ART.cell('MAYDAY') + '</div>');
@@ -3176,7 +3326,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
             setTimeout(function (e) { e.classList.remove('mayday-flash'); var g = e.querySelector('.mayday-ghost'); if (g) g.remove(); }.bind(null, el), 1600);
             SND.mayday(); toast('MAYDAY · MAYDAY · MAYDAY · RESPINS RESET', 'green', 1800);
             await wait(T(C.timing.glideLandHold), false);
-          } else await wait(T(60), false);
+          } else await wait(T(110), false);
         }
       }
       board.classList.remove('last-respin');
@@ -3185,19 +3335,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
       for (var m = 0; m < ev.mods.length; m++) {
         var mod = ev.mods[m], src = board.children[mod.idx];
         if (mod.kind === 'hudson') {
-          src.classList.add('hudson-src');
-          SND.hudson();
-          toast({ DOUBLE: 'HUDSON RIVER · ALL VALUES x2', UPGRADE: 'HUDSON RIVER · UPGRADE ALL', ADD: 'HUDSON RIVER · ADD & DOUBLE' }[mod.effect], 'blue', 1600);
-          await wait(T(1000));
-          // the river's effect sweeps the board one position at a time
-          for (var b = 0; b < 15; b++) {
-            var nc = mod.after[b];
-            if (gkey(nc) === board.children[b]._key) continue;
-            setGCell(b, nc, nc && !nc.jp && nc.type !== 'GOLD' ? 'bump' : null);
-            SND.coin();
-            await wait(T(170), false);
-          }
-          board.children[mod.idx].classList.add('hudson-src');
+          await hudsonEffect(mod, src);
         } else {
           src.classList.add('gold-src');
           SND.gold();
@@ -3236,16 +3374,81 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     return fin.totalX;
   }
 
+  /* HUDSON RIVER: a call-out, then coins shoot out of the river to each
+   * value on the board, one position at a time, and the value doubles (or
+   * climbs) as they land. Add & Double runs the other way: every value
+   * sends its coins into the river, which then holds the whole board. */
+  async function hudsonEffect(mod, src) {
+    var info = { DOUBLE: ['x2', 'EVERY VALUE DOUBLES'], UPGRADE: ['UPGRADE', 'EVERY VALUE CLIMBS A STEP'], ADD: ['ADD & DOUBLE', 'THE RIVER COLLECTS THE BOARD'] }[mod.effect];
+    // The river turns over to show its effect (Add & Double fills in later).
+    var ra = mod.after[mod.idx];
+    setGCell(mod.idx, { type: 'HUDSON', effect: mod.effect, value: mod.effect === 'ADD' ? 0 : ra.value }, 'bump');
+    src = board.children[mod.idx];
+    src.classList.add('hudson-src');
+    board.classList.add('dim-mod');
+    SND.hudson(); sparks(16);
+    var hide = callout(info[0], 'HUDSON RIVER · ' + info[1], 'blue');
+    await wait(T(1500), false);
+    hide();
+    var changed = [];
+    for (var b = 0; b < 15; b++) if (gkey(mod.after[b]) !== board.children[b]._key) changed.push(b);
+    var targets = changed.filter(function (b) { return b !== mod.idx; });
+    var sp = centerOf(src), cls = mod.effect === 'UPGRADE' ? 'blue' : '';
+    if (targets.length) {
+      for (var t = 0; t < targets.length; t++) {
+        var tel = board.children[targets[t]], nc = mod.after[targets[t]];
+        tel.classList.add('target');
+        SND.coin();
+        await flyCoins(sp, centerOf(tel), 12, cls, T(560));
+        setGCell(targets[t], nc, 'bump');
+        board.children[targets[t]].classList.remove('target');
+        popText(board.children[targets[t]], mod.effect === 'DOUBLE' ? 'x2' : '▲ ' + fmtX(nc.value), cls);
+        SND.lock(); SND.coin();
+        updateGlideHud(E_shown(mod.after, targets.slice(0, t + 1)));
+        await wait(T(220), false);
+      }
+    }
+    if (changed.indexOf(mod.idx) >= 0) {
+      // Add & Double: every credit value sends its coins into the river.
+      var feeders = [];
+      for (var f = 0; f < 15; f++) { var fc = mod.after[f]; if (f !== mod.idx && fc && !fc.jp && fc.value) feeders.push(f); }
+      for (var q = 0; q < feeders.length; q++) {
+        board.children[feeders[q]].classList.add('target');
+        SND.coin();
+        flyCoins(centerOf(board.children[feeders[q]]), sp, 9, '', T(620));
+        await wait(T(240), false);
+      }
+      await wait(T(650), false);
+      feeders.forEach(function (f) { board.children[f].classList.remove('target'); });
+      setGCell(mod.idx, mod.after[mod.idx], 'bump');
+      popText(board.children[mod.idx], fmtX(mod.after[mod.idx].value), 'big');
+      SND.win(true); sparks(24);
+    }
+    board.classList.remove('dim-mod');
+    board.children[mod.idx].classList.add('hudson-src');
+  }
+  // HUD helper while a river sweeps: values already updated count as after.
+  var hudSt = null;
+  function E_shown(after, doneIdx) {
+    var cells = [];
+    for (var i = 0; i < 15; i++) cells.push(doneIdx.indexOf(i) >= 0 ? after[i] : (board.children[i]._cell || after[i]));
+    return { cells: cells };
+  }
+
   // End of the Glide: every position is collected one at a time, left to
   // right, into the WIN meter; jackpot planes stop for their jackpot.
   var glideCollected = 0;
   async function glideCollect(st, fin) {
     glideCollected = 0;
-    var hide = titleCard('COLLECTING', fin.locked + ' OF 15 POSITIONS', 'blue');
-    await wait(T(1200));
+    var hide = callout('COLLECT', fin.locked + ' OF 15 POSITIONS', 'blue');
+    await wait(T(1300), false);
     hide();
+    var ft = $('featureTotal'), amt = ft.querySelector('b'), lbl = ft.querySelector('small');
+    lbl.textContent = 'FEATURE WIN'; amt.textContent = fmt(0);
+    ft.className = 'feature-total'; ft.hidden = false; void ft.offsetWidth; ft.classList.add('show');
     var jpQueue = fin.jackpots.filter(function (j) { return j.source === 'plane'; });
     var run = 0, n = 0;
+    var bump = function () { ft.classList.remove('tick'); void ft.offsetWidth; ft.classList.add('tick'); };
     for (var i = 0; i < 15; i++) {
       var c = st.cells[i];
       if (!c) continue;
@@ -3258,14 +3461,34 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
         toast(C.jackpots[c.jp].name + ' JACKPOT · ' + fmt(cents(x)), '', 1800);
         SND.jackpot(); updateMeters(c.jp);
       } else { x = c.value || 0; SND.coin(); }
+      flyCoins(centerOf(el), centerOf(amt), c.jp ? 10 : 4, '', T(480));
+      var before = run;
       run += x; n++;
       glideCollected += x;
       addRoundWin(x);
       $('glideTotal').textContent = fmt(cents(run));
-      await wait(T(c.jp ? 1500 : Math.max(180, 420 - n * 14)), false);
+      await wait(T(400), false);
+      bump();
+      await countUp(amt, cents(run), T(c.jp ? 900 : 260), cents(before), 'meter');
+      await wait(T(c.jp ? 900 : Math.max(60, 220 - n * 12)), false);
     }
-    if (fin.winAllX) { toast('GOLDEN HUDSON · WIN ALL ' + fmt(cents(fin.winAllX)), '', 1600); SND.gold(); await wait(T(1200), false); }
-    await wait(T(600), false);
+    // Golden Hudson Win All and its jackpots join the total too.
+    var extras = [];
+    if (fin.winAllX) extras.push(['GOLDEN HUDSON · WIN ALL', fin.winAllX]);
+    fin.jackpots.forEach(function (j) { if (j.source === 'gold') extras.push([C.jackpots[j.tier].name + ' JACKPOT', j.x]); });
+    for (var e = 0; e < extras.length; e++) {
+      lbl.textContent = extras[e][0]; SND.gold(); sparks(20);
+      var b0 = run; run += extras[e][1]; glideCollected += extras[e][1]; addRoundWin(extras[e][1]);
+      bump(); await countUp(amt, cents(run), T(1200), cents(b0), 'meter');
+      await wait(T(700), false);
+    }
+    // The total, held big in the centre.
+    lbl.textContent = fin.full ? 'FULL BOARD · FEATURE WIN' : 'FEATURE WIN';
+    ft.classList.add('final'); SND.win(true); sparks(40);
+    await wait(T(2600), 'always');
+    ft.classList.remove('show', 'final');
+    await wait(300, false);
+    ft.hidden = true;
   }
 
   function breakdown(fin) {
@@ -3493,6 +3716,13 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
       await wait(T(C.timing.freeSpinGap));
     }
     clearWins();
+    var ft = $('featureTotal');
+    ft.querySelector('small').textContent = 'FREE SPINS WIN'; ft.querySelector('b').textContent = fmt(0);
+    ft.className = 'feature-total'; ft.hidden = false; void ft.offsetWidth; ft.classList.add('show');
+    await countUp(ft.querySelector('b'), cents(total), T(Math.min(3000, 900 + total * 40)));
+    ft.classList.add('final'); SND.win(true); sparks(30);
+    await wait(T(1500), 'always');
+    ft.classList.remove('show', 'final'); ft.hidden = true;
     await summary('FREE SPINS COMPLETE', played + ' SPINS FLOWN', total, null, total >= 15 ? 'bigWin' : null);
     stage.classList.remove('free');
     $('fsHud').hidden = true;
@@ -3513,6 +3743,9 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     meterFull = true; updateSilenceMeter();
     el.classList.add('award');
     SND.bell(); SND.jackpot();
+    var mp = centerOf(el.querySelector('.jet')), sc = centerOf(stage);
+    for (var k = 0; k < 24; k++) flyCoins(mp, [sc[0] + rand(-sc[0] * 0.8, sc[0] * 0.8), sc[1] + rand(-sc[1] * 0.7, sc[1] * 0.3)], 1, '', 900, k * 30, true);
+    await wait(700, false);
     var hide = titleCard('0:23 OF SILENCE', 'THE SILENCE METER PAYS ' + C.silenceMeter.freeSpins + ' FREE GAMES', 'blue');
     sparks(50);
     await wait(T(2600), 'always');
@@ -3541,10 +3774,11 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     session.wagered += bet(); session.spins++;
     E.contribute(S.meters, 1);
     // Coin-in fills this bet level's silence meter.
-    var ms = E.meterStep(ctx, meterVal());
+    var mBefore = meterVal(), ms = E.meterStep(ctx, mBefore);
     S.silence[meterKey()] = ms.value;
     updateHud();
-    if (ms.award) { meterFull = true; updateSilenceMeter(); }
+    if (ms.award) meterFull = true;
+    animateMeter(mBefore, ms.award ? C.silenceMeter.target : ms.value);
     // Base game: takeoff and climb-out.
     setAltitude(Math.min(2800, altitude + rand(140, 320)));
     setPhase(altitude < 600 ? 'takeoff' : 'climb');

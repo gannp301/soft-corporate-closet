@@ -163,13 +163,43 @@
   function meterKey() { return S.denomIndex + ':' + S.betIndex; }
   function meterVal() { return S.silence[meterKey()] || 0; }
   function fmtSec(v) { var s = Math.floor(v); return '0:' + (s < 10 ? '0' : '') + s + '.' + String(Math.floor((v - s) * 100)).padStart(2, '0'); }
-  var meterFull = false; // holds the meter at 0:23 while its free games play
+  var meterFull = false, meterAnim = false; // full: held at 0:23 while its free games play
   function updateSilenceMeter(v) {
+    if (v == null && meterAnim) return; // a spin's fill animation owns it
     v = v == null ? (meterFull ? C.silenceMeter.target : meterVal()) : v;
+    var el = $('silenceMeter'), tgt = C.silenceMeter.target, pct = Math.min(100, v / tgt * 100);
+    el.querySelector('.val').textContent = fmtSec(v);
+    el.querySelector('u').style.width = pct + '%';
+    el.querySelector('.jet').style.left = pct + '%';
+    el.classList.toggle('warm', v >= tgt - 6);
+    el.classList.toggle('hot', v >= tgt - 2.5);
+    el.querySelector('em').textContent = v >= tgt - 2.5 ? 'SO CLOSE · 0:23 FREE GAMES' : '/ 0:23 FREE GAMES';
+  }
+  // A paid spin fills the meter: the time counts up, "+0.02s" pops, and
+  // every whole second crossed lights a segment with a chime and coins.
+  async function animateMeter(from, to) {
     var el = $('silenceMeter'), tgt = C.silenceMeter.target;
-    el.querySelector('span').textContent = fmtSec(v);
-    el.querySelector('u').style.width = Math.min(100, v / tgt * 100) + '%';
-    el.classList.toggle('hot', v >= tgt - 3);
+    meterAnim = true;
+    var plus = el.querySelector('.plus');
+    plus.textContent = '+' + (to - from).toFixed(2) + 's';
+    plus.classList.remove('go'); void plus.offsetWidth; plus.classList.add('go');
+    el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+    var t0 = performance.now(), ms = 650;
+    while (true) {
+      var f = Math.min(1, (performance.now() - t0) / ms);
+      meterAnim = false; updateSilenceMeter(from + (to - from) * f); meterAnim = true;
+      if (f >= 1) break;
+      await nextFrame();
+    }
+    meterAnim = false;
+    if (Math.floor(to) > Math.floor(from)) {
+      el.classList.remove('second'); void el.offsetWidth; el.classList.add('second');
+      SND.clock(); setTimeout(function () { SND.coin(); }, 90);
+      if (to >= tgt - 6) SND.bell();
+      var jet = el.querySelector('.jet').getBoundingClientRect(), sr = stage.getBoundingClientRect();
+      var p = [jet.left - sr.left + jet.width / 2, jet.top - sr.top + jet.height / 2];
+      for (var k = 0; k < 6; k++) flyCoins(p, [p[0] + rand(-80, 80), p[1] - rand(40, 110)], 1, '', 600, k * 40, true);
+    } else if (to >= tgt - 2.5) SND.tick();
   }
 
   function setPhase(p) {
@@ -220,6 +250,43 @@
       host.appendChild(s);
       setTimeout(function (el) { el.remove(); }.bind(null, s), 3200);
     }
+  }
+
+  /* ============================================================ coins & pops */
+  function centerOf(el) { var r = el.getBoundingClientRect(), s = stage.getBoundingClientRect(); return [r.left - s.left + r.width / 2, r.top - s.top + r.height / 2]; }
+  // Coins arc from point a to point b (stage coordinates). fade: burst that
+  // fades out instead of landing.
+  function flyCoins(a, b, n, cls, dur, delay, fade) {
+    return new Promise(function (res) {
+      var done = 0;
+      for (var k = 0; k < n; k++) {
+        var c = document.createElement('div');
+        c.className = 'coin' + (cls ? ' ' + cls : '');
+        stage.appendChild(c);
+        var dx = b[0] - a[0], dy = b[1] - a[1], lift = -40 - Math.random() * 70, j = (Math.random() - 0.5) * 36;
+        var frames = [
+          { transform: 'translate(' + a[0] + 'px,' + a[1] + 'px) scale(.5) rotateY(0deg)', opacity: 0 },
+          { transform: 'translate(' + (a[0] + dx * 0.5 + j) + 'px,' + (a[1] + dy * 0.5 + lift) + 'px) scale(1.15) rotateY(360deg)', opacity: 1, offset: 0.5 },
+          { transform: 'translate(' + b[0] + 'px,' + b[1] + 'px) scale(' + (fade ? 0.6 : 0.85) + ') rotateY(720deg)', opacity: fade ? 0 : 1 }
+        ];
+        var fin = function (el) { el.remove(); if (++done === n) res(); }.bind(null, c);
+        if (c.animate) { var an = c.animate(frames, { duration: dur, delay: (delay || 0) + k * 38, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'both' }); an.onfinish = fin; }
+        else setTimeout(fin, dur);
+      }
+    });
+  }
+  function popText(el, text, cls) {
+    var p = document.createElement('div');
+    p.className = 'pop-x' + (cls ? ' ' + cls : ''); p.textContent = text;
+    el.appendChild(p);
+    setTimeout(function () { p.remove(); }, 1100);
+  }
+  function callout(main, sub, cls) {
+    var c = $('callout');
+    c.className = 'callout ' + (cls || '');
+    c.innerHTML = '<b>' + esc(main) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '');
+    void c.offsetWidth; c.classList.add('show');
+    return function () { c.classList.remove('show'); };
   }
 
   /* ================================================================ reels
@@ -645,13 +712,31 @@
     var el = board.children[i], key = gkey(c);
     el.classList.remove('landed', 'bump', 'rolling');
     if (el._key !== key) {
-      el._key = key;
-      if (!c) { el.className = 'gcell empty'; el.innerHTML = ''; return el; }
+      el._key = key; el._cell = c;
+      if (!c) { el.className = 'gcell empty'; el.innerHTML = ''; if (cls) { void el.offsetWidth; el.classList.add(cls); } return el; }
       el.className = 'gcell';
       el.innerHTML = ART.cell(c.type, c, fmtX);
     }
     if (cls) { void el.offsetWidth; el.classList.add(cls); }
     return el;
+  }
+  // An empty Glide position spins like a little reel of its own: planes,
+  // rivers and blanks scroll past until it stops.
+  var GSPIN_N = 5;
+  function spinItem() {
+    var r = Math.random();
+    if (r < 0.42) return '<div class="gitem"></div>';
+    if (r < 0.88) return '<div class="gitem">' + ART.cell('PLANE', { value: [1, 2, 3, 5, 10][Math.floor(Math.random() * 5)] }, fmtX) + '</div>';
+    if (r < 0.96) return '<div class="gitem">' + ART.cell('HUDSON', { effect: ['DOUBLE', 'UPGRADE', 'ADD'][Math.floor(Math.random() * 3)] }, fmtX) + '</div>';
+    return '<div class="gitem">' + ART.cell('PLANE', { jp: 'MINI' }, fmtX) + '</div>';
+  }
+  function startGSpin(i) {
+    var el = board.children[i], items = [];
+    for (var k = 0; k < GSPIN_N; k++) items.push(spinItem());
+    items.push(items[0]);
+    el._key = 'spin';
+    el.className = 'gcell spinning';
+    el.innerHTML = '<div class="gspin"><div class="gstrip" style="animation-duration:' + (S.settings.turbo ? 0.26 : 0.38).toFixed(2) + 's;animation-delay:-' + Math.random().toFixed(2) + 's">' + items.join('') + '</div></div>';
   }
   function renderGlide(cells, opts) {
     opts = opts || {};
@@ -666,6 +751,8 @@
   }
   function glideOnBoardX(st) { return E.creditSum(st) + st.winAllX + st.jackpots.reduce(function (s, j) { return s + j.x; }, 0); }
   function updateGlideHud(st, shown) {
+    if (st.respins == null) { shown = st.cells; st = hudSt; if (!st) return; } // from E_shown
+    hudSt = st;
     var dots = $('respinDots').children;
     for (var i = 0; i < dots.length; i++) dots[i].classList.toggle('on', i < st.respins);
     var cells = shown || st.cells;
@@ -692,7 +779,7 @@
     var alt = 2800;
     while (!st.done) {
       var empty = [];
-      for (var i = 0; i < 15; i++) if (!st.cells[i]) { empty.push(i); board.children[i].classList.add('rolling'); }
+      for (var i = 0; i < 15; i++) if (!st.cells[i]) { empty.push(i); startGSpin(i); }
       SND.respin();
       board.classList.toggle('last-respin', st.respins === 1);
       await wait(T(C.timing.glideRespin));
@@ -703,7 +790,7 @@
         var idx = empty[q], c = ev.before[idx];
         if (c) { setGCell(idx, c, 'landed'); SND.lock(); updateGlideHud(st, ev.before); await wait(T(C.timing.glideLandHold * 0.55), false); }
         else {
-          setGCell(idx, null);
+          setGCell(idx, null, 'thud'); SND.tick();
           if (ev.mayday.indexOf(idx) >= 0) {
             var el = board.children[idx];
             el.insertAdjacentHTML('beforeend', '<div class="mayday-ghost">' + ART.cell('MAYDAY') + '</div>');
@@ -711,7 +798,7 @@
             setTimeout(function (e) { e.classList.remove('mayday-flash'); var g = e.querySelector('.mayday-ghost'); if (g) g.remove(); }.bind(null, el), 1600);
             SND.mayday(); toast('MAYDAY · MAYDAY · MAYDAY · RESPINS RESET', 'green', 1800);
             await wait(T(C.timing.glideLandHold), false);
-          } else await wait(T(60), false);
+          } else await wait(T(110), false);
         }
       }
       board.classList.remove('last-respin');
@@ -720,19 +807,7 @@
       for (var m = 0; m < ev.mods.length; m++) {
         var mod = ev.mods[m], src = board.children[mod.idx];
         if (mod.kind === 'hudson') {
-          src.classList.add('hudson-src');
-          SND.hudson();
-          toast({ DOUBLE: 'HUDSON RIVER · ALL VALUES x2', UPGRADE: 'HUDSON RIVER · UPGRADE ALL', ADD: 'HUDSON RIVER · ADD & DOUBLE' }[mod.effect], 'blue', 1600);
-          await wait(T(1000));
-          // the river's effect sweeps the board one position at a time
-          for (var b = 0; b < 15; b++) {
-            var nc = mod.after[b];
-            if (gkey(nc) === board.children[b]._key) continue;
-            setGCell(b, nc, nc && !nc.jp && nc.type !== 'GOLD' ? 'bump' : null);
-            SND.coin();
-            await wait(T(170), false);
-          }
-          board.children[mod.idx].classList.add('hudson-src');
+          await hudsonEffect(mod, src);
         } else {
           src.classList.add('gold-src');
           SND.gold();
@@ -771,16 +846,81 @@
     return fin.totalX;
   }
 
+  /* HUDSON RIVER: a call-out, then coins shoot out of the river to each
+   * value on the board, one position at a time, and the value doubles (or
+   * climbs) as they land. Add & Double runs the other way: every value
+   * sends its coins into the river, which then holds the whole board. */
+  async function hudsonEffect(mod, src) {
+    var info = { DOUBLE: ['x2', 'EVERY VALUE DOUBLES'], UPGRADE: ['UPGRADE', 'EVERY VALUE CLIMBS A STEP'], ADD: ['ADD & DOUBLE', 'THE RIVER COLLECTS THE BOARD'] }[mod.effect];
+    // The river turns over to show its effect (Add & Double fills in later).
+    var ra = mod.after[mod.idx];
+    setGCell(mod.idx, { type: 'HUDSON', effect: mod.effect, value: mod.effect === 'ADD' ? 0 : ra.value }, 'bump');
+    src = board.children[mod.idx];
+    src.classList.add('hudson-src');
+    board.classList.add('dim-mod');
+    SND.hudson(); sparks(16);
+    var hide = callout(info[0], 'HUDSON RIVER · ' + info[1], 'blue');
+    await wait(T(1500), false);
+    hide();
+    var changed = [];
+    for (var b = 0; b < 15; b++) if (gkey(mod.after[b]) !== board.children[b]._key) changed.push(b);
+    var targets = changed.filter(function (b) { return b !== mod.idx; });
+    var sp = centerOf(src), cls = mod.effect === 'UPGRADE' ? 'blue' : '';
+    if (targets.length) {
+      for (var t = 0; t < targets.length; t++) {
+        var tel = board.children[targets[t]], nc = mod.after[targets[t]];
+        tel.classList.add('target');
+        SND.coin();
+        await flyCoins(sp, centerOf(tel), 12, cls, T(560));
+        setGCell(targets[t], nc, 'bump');
+        board.children[targets[t]].classList.remove('target');
+        popText(board.children[targets[t]], mod.effect === 'DOUBLE' ? 'x2' : '▲ ' + fmtX(nc.value), cls);
+        SND.lock(); SND.coin();
+        updateGlideHud(E_shown(mod.after, targets.slice(0, t + 1)));
+        await wait(T(220), false);
+      }
+    }
+    if (changed.indexOf(mod.idx) >= 0) {
+      // Add & Double: every credit value sends its coins into the river.
+      var feeders = [];
+      for (var f = 0; f < 15; f++) { var fc = mod.after[f]; if (f !== mod.idx && fc && !fc.jp && fc.value) feeders.push(f); }
+      for (var q = 0; q < feeders.length; q++) {
+        board.children[feeders[q]].classList.add('target');
+        SND.coin();
+        flyCoins(centerOf(board.children[feeders[q]]), sp, 9, '', T(620));
+        await wait(T(240), false);
+      }
+      await wait(T(650), false);
+      feeders.forEach(function (f) { board.children[f].classList.remove('target'); });
+      setGCell(mod.idx, mod.after[mod.idx], 'bump');
+      popText(board.children[mod.idx], fmtX(mod.after[mod.idx].value), 'big');
+      SND.win(true); sparks(24);
+    }
+    board.classList.remove('dim-mod');
+    board.children[mod.idx].classList.add('hudson-src');
+  }
+  // HUD helper while a river sweeps: values already updated count as after.
+  var hudSt = null;
+  function E_shown(after, doneIdx) {
+    var cells = [];
+    for (var i = 0; i < 15; i++) cells.push(doneIdx.indexOf(i) >= 0 ? after[i] : (board.children[i]._cell || after[i]));
+    return { cells: cells };
+  }
+
   // End of the Glide: every position is collected one at a time, left to
   // right, into the WIN meter; jackpot planes stop for their jackpot.
   var glideCollected = 0;
   async function glideCollect(st, fin) {
     glideCollected = 0;
-    var hide = titleCard('COLLECTING', fin.locked + ' OF 15 POSITIONS', 'blue');
-    await wait(T(1200));
+    var hide = callout('COLLECT', fin.locked + ' OF 15 POSITIONS', 'blue');
+    await wait(T(1300), false);
     hide();
+    var ft = $('featureTotal'), amt = ft.querySelector('b'), lbl = ft.querySelector('small');
+    lbl.textContent = 'FEATURE WIN'; amt.textContent = fmt(0);
+    ft.className = 'feature-total'; ft.hidden = false; void ft.offsetWidth; ft.classList.add('show');
     var jpQueue = fin.jackpots.filter(function (j) { return j.source === 'plane'; });
     var run = 0, n = 0;
+    var bump = function () { ft.classList.remove('tick'); void ft.offsetWidth; ft.classList.add('tick'); };
     for (var i = 0; i < 15; i++) {
       var c = st.cells[i];
       if (!c) continue;
@@ -793,14 +933,34 @@
         toast(C.jackpots[c.jp].name + ' JACKPOT · ' + fmt(cents(x)), '', 1800);
         SND.jackpot(); updateMeters(c.jp);
       } else { x = c.value || 0; SND.coin(); }
+      flyCoins(centerOf(el), centerOf(amt), c.jp ? 10 : 4, '', T(480));
+      var before = run;
       run += x; n++;
       glideCollected += x;
       addRoundWin(x);
       $('glideTotal').textContent = fmt(cents(run));
-      await wait(T(c.jp ? 1500 : Math.max(180, 420 - n * 14)), false);
+      await wait(T(400), false);
+      bump();
+      await countUp(amt, cents(run), T(c.jp ? 900 : 260), cents(before), 'meter');
+      await wait(T(c.jp ? 900 : Math.max(60, 220 - n * 12)), false);
     }
-    if (fin.winAllX) { toast('GOLDEN HUDSON · WIN ALL ' + fmt(cents(fin.winAllX)), '', 1600); SND.gold(); await wait(T(1200), false); }
-    await wait(T(600), false);
+    // Golden Hudson Win All and its jackpots join the total too.
+    var extras = [];
+    if (fin.winAllX) extras.push(['GOLDEN HUDSON · WIN ALL', fin.winAllX]);
+    fin.jackpots.forEach(function (j) { if (j.source === 'gold') extras.push([C.jackpots[j.tier].name + ' JACKPOT', j.x]); });
+    for (var e = 0; e < extras.length; e++) {
+      lbl.textContent = extras[e][0]; SND.gold(); sparks(20);
+      var b0 = run; run += extras[e][1]; glideCollected += extras[e][1]; addRoundWin(extras[e][1]);
+      bump(); await countUp(amt, cents(run), T(1200), cents(b0), 'meter');
+      await wait(T(700), false);
+    }
+    // The total, held big in the centre.
+    lbl.textContent = fin.full ? 'FULL BOARD · FEATURE WIN' : 'FEATURE WIN';
+    ft.classList.add('final'); SND.win(true); sparks(40);
+    await wait(T(2600), 'always');
+    ft.classList.remove('show', 'final');
+    await wait(300, false);
+    ft.hidden = true;
   }
 
   function breakdown(fin) {
@@ -1028,6 +1188,13 @@
       await wait(T(C.timing.freeSpinGap));
     }
     clearWins();
+    var ft = $('featureTotal');
+    ft.querySelector('small').textContent = 'FREE SPINS WIN'; ft.querySelector('b').textContent = fmt(0);
+    ft.className = 'feature-total'; ft.hidden = false; void ft.offsetWidth; ft.classList.add('show');
+    await countUp(ft.querySelector('b'), cents(total), T(Math.min(3000, 900 + total * 40)));
+    ft.classList.add('final'); SND.win(true); sparks(30);
+    await wait(T(1500), 'always');
+    ft.classList.remove('show', 'final'); ft.hidden = true;
     await summary('FREE SPINS COMPLETE', played + ' SPINS FLOWN', total, null, total >= 15 ? 'bigWin' : null);
     stage.classList.remove('free');
     $('fsHud').hidden = true;
@@ -1048,6 +1215,9 @@
     meterFull = true; updateSilenceMeter();
     el.classList.add('award');
     SND.bell(); SND.jackpot();
+    var mp = centerOf(el.querySelector('.jet')), sc = centerOf(stage);
+    for (var k = 0; k < 24; k++) flyCoins(mp, [sc[0] + rand(-sc[0] * 0.8, sc[0] * 0.8), sc[1] + rand(-sc[1] * 0.7, sc[1] * 0.3)], 1, '', 900, k * 30, true);
+    await wait(700, false);
     var hide = titleCard('0:23 OF SILENCE', 'THE SILENCE METER PAYS ' + C.silenceMeter.freeSpins + ' FREE GAMES', 'blue');
     sparks(50);
     await wait(T(2600), 'always');
@@ -1076,10 +1246,11 @@
     session.wagered += bet(); session.spins++;
     E.contribute(S.meters, 1);
     // Coin-in fills this bet level's silence meter.
-    var ms = E.meterStep(ctx, meterVal());
+    var mBefore = meterVal(), ms = E.meterStep(ctx, mBefore);
     S.silence[meterKey()] = ms.value;
     updateHud();
-    if (ms.award) { meterFull = true; updateSilenceMeter(); }
+    if (ms.award) meterFull = true;
+    animateMeter(mBefore, ms.award ? C.silenceMeter.target : ms.value);
     // Base game: takeoff and climb-out.
     setAltitude(Math.min(2800, altitude + rand(140, 320)));
     setPhase(altitude < 600 ? 'takeoff' : 'climb');
