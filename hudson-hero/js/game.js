@@ -533,6 +533,7 @@
     var hide = titleCard('GLIDE MODE', 'HOLD & SPIN · FILL THE BOARD FOR THE HERO JACKPOT', 'blue');
     await wait(T(C.timing.featureIntro));
     hide();
+    SND.ambience(true, 0.55); // engines out: wind over the airframe under the respins
     var alt = 2800;
     while (!st.done) {
       for (var i = 0; i < 15; i++) if (!st.cells[i]) board.children[i].classList.add('rolling');
@@ -579,6 +580,7 @@
       updateMeters();
     }
     var fin = E.glideFinish(st, ctx);
+    SND.ambience(false);
     updateMeters();
     if (fin.full) await flyaway(fin); else await landing(fin);
     // Back to the reels for the next flight (one more rehearsal).

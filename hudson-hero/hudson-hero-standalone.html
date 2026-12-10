@@ -1616,6 +1616,14 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
  *               browsers require.
  *     'auto' picks media on iPhone/iPad, web elsewhere, and falls back to
  *     media if Web Audio stays blocked after a tap.
+ *  3. The two background loops (engine hum, cockpit ambience) always play
+ *     through Web Audio when it is running, in either mode: buffer loops
+ *     there are sample-accurate, while <audio loop> leaves a small gap at
+ *     every restart. Each loop is rendered with its tail crossfaded into
+ *     its head, so the seam is inaudible. On iPhone/iPad a silent looping
+ *     <audio> element keeps the page in the "playback" audio session, so
+ *     Web Audio is not muted by the silent switch. If Web Audio is not
+ *     running, loops fall back to <audio loop>.
  * Nothing plays until the player taps (browser autoplay rules).
  * ========================================================================== */
 (function (root) {
@@ -1626,7 +1634,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
   var SR = 44100;
 
   var volume = 0.8, muted = false, musicOn = true, pref = 'auto', mode = null;
-  var engineLevel = 0, ambOn = false, unlockedOnce = false;
+  var engineLevel = 0, ambOn = false, ambLevel = 1, unlockedOnce = false;
 
   /* ------------------------------------------------ offline synthesis
    * These helpers only run while a cue is being rendered: `c` is the
@@ -1634,7 +1642,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
   var c = null, out = null, NOISE = null;
   function noise() {
     if (!NOISE) {
-      var len = c.sampleRate * 2, b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0);
+      var len = Math.max(c.sampleRate * 2, c.length || 0), b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0);
       for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       NOISE = b;
     }
@@ -1680,6 +1688,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
   }
   function arp(notes, step, type, peak, len) { notes.forEach(function (f, i) { tone(f, len || 0.35, type, peak, i * step); tone(f * 2, (len || 0.35) * 0.6, 'sine', peak * 0.25, i * step); }); }
 
+  var LOOP_XF = 0.5; // loops: extra tail rendered, then crossfaded into the head
   /* Cue table: [seconds, target peak 0..1, render fn, isMusic]. */
   var CUES = {
     click:     [0.15, 0.35, function () { tone(1200, 0.05, 'square', 0.5); }],
@@ -1712,17 +1721,17 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     spoolUp:   [3.30, 0.80, function () { noiseSweep(300, 1600, 3, 0.5); sweep(60, 180, 3, 'sawtooth', 0.25); sweep(400, 1300, 3, 'sine', 0.15); }],
     test:      [1.00, 0.85, function () { arp([523, 659, 784, 1047], 0.12, 'triangle', 0.5, 0.4); }],
     // seamless loops
-    engineLoop:[3.00, 0.22, function () { steady(function (g, d) {
+    engineLoop:[6.00, 0.22, function () { steady(function (g, d) {
       var n = noise(), f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1000; f.Q.value = 0.7;
       var ng = c.createGain(); ng.gain.value = 0.5; n.connect(f); f.connect(ng); ng.connect(g); n.start(0); n.stop(d);
       var o = c.createOscillator(), og = c.createGain(); o.type = 'sawtooth'; o.frequency.value = 110; og.gain.value = 0.15; o.connect(og); og.connect(g); o.start(0); o.stop(d);
       var w = c.createOscillator(), wg = c.createGain(); w.frequency.value = 1180; wg.gain.value = 0.04; w.connect(wg); wg.connect(g); w.start(0); w.stop(d);
-    }, 3); }],
-    ambLoop:   [4.00, 0.30, function () { steady(function (g, d) {
+    }, 6 + LOOP_XF); }],
+    ambLoop:   [8.00, 0.30, function () { steady(function (g, d) {
       var n = noise(), f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 600;
       n.connect(f); f.connect(g); n.start(0); n.stop(d);
       var h = c.createOscillator(), hg = c.createGain(); h.frequency.value = 400; hg.gain.value = 0.05; h.connect(hg); hg.connect(g); h.start(0); h.stop(d);
-    }, 4); }]
+    }, 8 + LOOP_XF); }]
   };
   var LOOP_NAMES = { engineLoop: 1, ambLoop: 1 };
   var buffers = {}, wavUrls = {}, renderedCount = 0, renderFailed = false;
@@ -1737,7 +1746,8 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     var def = CUES[name];
     return new Promise(function (res) {
       var oc;
-      try { oc = new OAC(1, Math.ceil(def[0] * SR), SR); } catch (e) { renderFailed = true; res(null); return; }
+      var isLoop = !!LOOP_NAMES[name], L = Math.ceil(def[0] * SR), X = isLoop ? Math.ceil(LOOP_XF * SR) : 0;
+      try { oc = new OAC(1, L + X, SR); } catch (e) { renderFailed = true; res(null); return; }
       c = oc; NOISE = null;
       out = oc.createGain(); out.gain.value = 1; out.connect(oc.destination);
       try { def[2](); } catch (e) { /* keep going: one bad cue should not silence the rest */ }
@@ -1745,14 +1755,11 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
       var done = false;
       function finish(buf) {
         if (done) return; done = true;
+        if (buf && isLoop) buf = seamless(buf, L, X);
         if (buf) { // normalise to the cue's target loudness
           var d = buf.getChannelData(0), peak = 0, i;
           for (i = 0; i < d.length; i++) { var v = Math.abs(d[i]); if (v > peak) peak = v; }
           if (peak > 0) { var k = def[1] / peak; for (i = 0; i < d.length; i++) d[i] *= k; }
-          if (LOOP_NAMES[name]) { // short fades at the seam
-            var fade = Math.floor(SR * 0.01);
-            for (i = 0; i < fade; i++) { d[i] *= i / fade; d[d.length - 1 - i] *= i / fade; }
-          }
           buffers[name] = buf; renderedCount++;
         }
         res(buf);
@@ -1760,6 +1767,18 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
       oc.oncomplete = function (e) { finish(e.renderedBuffer); };
       try { var p = oc.startRendering(); if (p && p.then) p.then(finish, function () { finish(null); }); } catch (e) { finish(null); }
     });
+  }
+  // Equal-power crossfade of the extra tail (samples L..L+X) into the head,
+  // then cut to L samples: the last sample now runs straight into the first.
+  function seamless(buf, L, X) {
+    var src = buf.getChannelData(0), out = new Float32Array(L), i;
+    out.set(src.subarray(0, L));
+    for (i = 0; i < X; i++) {
+      var t = i / X;
+      out[i] = src[i] * Math.sin(t * Math.PI / 2) + src[L + i] * Math.cos(t * Math.PI / 2);
+    }
+    // Plain object with the AudioBuffer bits the rest of this file uses.
+    return { sampleRate: buf.sampleRate, length: L, getChannelData: function () { return out; } };
   }
   function renderAll() {
     if (!OAC) { renderFailed = true; return; }
@@ -1799,6 +1818,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     wmaster = wctx.createGain(); wmaster.connect(wctx.destination);
     wsfx = wctx.createGain(); wsfx.connect(wmaster);
     wmusic = wctx.createGain(); wmusic.connect(wmaster);
+    wctx.onstatechange = function () { applyLoops(0.3); };
     applyWeb();
   }
   function applyWeb() {
@@ -1839,7 +1859,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     if (!wctx) return;
     var L = wloop('ambLoop'); if (!L) return;
     var t = wctx.currentTime;
-    L.g.gain.cancelScheduledValues(t); L.g.gain.setValueAtTime(L.g.gain.value, t); L.g.gain.linearRampToValueAtTime(on ? 1 : 0, t + (on ? 1.5 : 0.5));
+    L.g.gain.cancelScheduledValues(t); L.g.gain.setValueAtTime(L.g.gain.value, t); L.g.gain.linearRampToValueAtTime(on ? ambLevel : 0, t + (on ? 1.5 : 0.8));
   }
 
   /* ------------------------------------------------ 'media' playback */
@@ -1854,6 +1874,14 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     if (pool.length) return;
     for (var i = 0; i < POOL; i++) pool.push(makeEl());
     loopEl.engineLoop = makeEl(); loopEl.ambLoop = makeEl();
+    if (isIOS) { keepEl = makeEl(); keepEl.src = KEEP_URL; keepEl.loop = true; keepEl._cue = 'keepalive'; }
+  }
+  // iPhone/iPad: a silent looping <audio> keeps the page in the media
+  // ("playback") audio session, so Web Audio ignores the silent switch.
+  var keepEl = null, KEEP_URL = wavData(new Float32Array(4000), 8000);
+  function keepAlive() {
+    if (!keepEl || document.hidden || !keepEl.paused) return;
+    try { var p = keepEl.play(); if (p && p.catch) p.catch(function (e) { if (e && e.name !== 'AbortError') logErr('keepalive', e); }); } catch (e) {}
   }
   function unlockEl(a) {
     if (a._unlocked) return;
@@ -1866,12 +1894,14 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
       else { a._unlocked = true; if (!a._cue) a.pause(); }
     } catch (e) {}
   }
-  function allEls() { return pool.concat([loopEl.engineLoop, loopEl.ambLoop]).filter(Boolean); }
+  function allEls() { return pool.concat([loopEl.engineLoop, loopEl.ambLoop, keepEl]).filter(Boolean); }
   function mplay(name) {
     var url = wavUrl(name); if (!url) return;
     var a = null, i;
     for (i = 0; i < pool.length; i++) { var cand = pool[(rr + i) % pool.length]; if (cand._unlocked && (cand.paused || cand.ended)) { a = cand; break; } }
-    if (!a) { a = pool[rr % pool.length]; }
+    if (!a) { // all busy: cut off the shortest cue, never a long one if avoidable
+      a = pool.reduce(function (best, el) { return (CUES[el._cue] ? CUES[el._cue][0] : 0) < (CUES[best._cue] ? CUES[best._cue][0] : 0) ? el : best; }, pool[0]);
+    }
     rr = (rr + 1) % pool.length;
     a._cue = name; a.loop = false; a.src = url;
     a.volume = volume; a.muted = muted;
@@ -1901,9 +1931,17 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     if (pref === 'media' && OAC) return setMode('media');
     setMode((isIOS || !AC) && OAC ? 'media' : 'web');
   }
+  // Loops go through Web Audio whenever it is running (seamless), else <audio>.
+  function loopsViaWeb() { return !!(wctx && wctx.state === 'running' && buffers.engineLoop); }
   function applyLoops(sec) {
-    if (mode === 'web') { webEngine(engineLevel, sec); webAmb(ambOn); }
-    else if (mode === 'media') { mloop('engineLoop', engineLevel > 0.05); mloop('ambLoop', ambOn); }
+    if (!mode) return;
+    if (loopsViaWeb()) {
+      mloop('engineLoop', false); mloop('ambLoop', false);
+      webEngine(engineLevel, sec); webAmb(ambOn);
+    } else if (mode === 'media') {
+      webEngine(0, 0.05); webAmb(false);
+      mloop('engineLoop', engineLevel > 0.05); mloop('ambLoop', ambOn);
+    }
   }
   // Called on every tap / key press (see game.js).
   function unlock() {
@@ -1914,6 +1952,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
       try { var s = wctx.createBufferSource(); s.buffer = wctx.createBuffer(1, 1, 22050); s.connect(wctx.destination); s.start(0); } catch (e) {}
     }
     allEls().forEach(unlockEl);
+    keepAlive();
     if (!unlockedOnce) {
       unlockedOnce = true;
       decideMode();
@@ -1923,15 +1962,23 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
   }
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) { allEls().forEach(function (a) { if (!a.paused) a.pause(); }); }
-    else applyLoops(0.3);
+    else {
+      if (wctx && wctx.state !== 'running') { try { wctx.resume(); } catch (e) {} }
+      keepAlive(); applyLoops(0.3);
+    }
   });
 
   function play(name) {
     if (muted || !CUES[name]) return;
+    if (name === 'tick') { var now = Date.now(); if (now - lastTick < 70) return; lastTick = now; } // count-ups call this every frame
     if (CUES[name][3] && !musicOn) return;
     if (mode === 'media') mplay(name); else if (mode === 'web') wplay(name);
   }
-  function setEngine(level, sec) { engineLevel = level; if (mode === 'web') webEngine(level, sec); else if (mode === 'media') mloop('engineLoop', level > 0.05); }
+  function setEngine(level, sec) {
+    engineLevel = level;
+    if (loopsViaWeb()) webEngine(level, sec); else if (mode === 'media') mloop('engineLoop', level > 0.05);
+  }
+  var lastTick = 0;
   function cue(name) { return function () { play(name); }; }
 
   renderAll();
@@ -1979,11 +2026,20 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     engineSpool: function (to, sec) {
       if (to > 0.5) {
         play('spoolUp');
-        if (mode === 'web') setEngine(to, sec);
+        if (loopsViaWeb()) setEngine(to, sec);
         else setTimeout(function () { setEngine(to, 0); }, sec * 800);
       } else setEngine(to, sec);
     },
-    ambience: function (on) { ambOn = on; if (mode === 'web') webAmb(on); else if (mode === 'media') mloop('ambLoop', on); }
+    // ambience(on, level): level 0..1 (Web Audio only; <audio> volume is fixed on iPhone)
+    ambience: function (on, level) { ambOn = on; ambLevel = level == null ? 1 : level; if (loopsViaWeb()) webAmb(on); else if (mode === 'media') mloop('ambLoop', on); },
+    // Test hooks (read-only): a copy of a rendered cue, and loop routing.
+    debugBuffer: function (name) { var b = buffers[name]; return b ? { rate: b.sampleRate, data: Array.prototype.slice.call(b.getChannelData(0)) } : null; },
+    debugLoops: function () {
+      return { via: loopsViaWeb() ? 'web' : (mode === 'media' ? 'media' : 'web'), engineLevel: engineLevel, ambOn: ambOn,
+        webEngineGain: wloops.engineLoop ? +wloops.engineLoop.g.gain.value.toFixed(3) : null, webAmbGain: wloops.ambLoop ? +wloops.ambLoop.g.gain.value.toFixed(3) : null,
+        mediaEngine: loopEl.engineLoop ? !loopEl.engineLoop.paused : null, mediaAmb: loopEl.ambLoop ? !loopEl.ambLoop.paused : null,
+        keepalive: keepEl ? !keepEl.paused : null };
+    }
   };
   root.HH_AUDIO = A;
 })(window);
@@ -2525,6 +2581,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     var hide = titleCard('GLIDE MODE', 'HOLD & SPIN · FILL THE BOARD FOR THE HERO JACKPOT', 'blue');
     await wait(T(C.timing.featureIntro));
     hide();
+    SND.ambience(true, 0.55); // engines out: wind over the airframe under the respins
     var alt = 2800;
     while (!st.done) {
       for (var i = 0; i < 15; i++) if (!st.cells[i]) board.children[i].classList.add('rolling');
@@ -2571,6 +2628,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
       updateMeters();
     }
     var fin = E.glideFinish(st, ctx);
+    SND.ambience(false);
     updateMeters();
     if (fin.full) await flyaway(fin); else await landing(fin);
     // Back to the reels for the next flight (one more rehearsal).
