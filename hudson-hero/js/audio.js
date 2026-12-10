@@ -13,8 +13,11 @@
  *               engine pitch ramps work.
  *     - 'media' Plain <audio> elements playing WAV copies of the cues
  *               (iPhone/iPad). Media elements play with the silent switch on
- *               and work in more in-app browsers. A pool of elements is
- *               unlocked on the first tap, as mobile browsers require.
+ *               (in Safari) and work in more in-app browsers. The WAVs are
+ *               data: URIs, not blob: URLs, because sandboxed in-app viewers
+ *               (e.g. a chat app's file preview) often refuse blob media.
+ *               A pool of elements is unlocked on the first tap, as mobile
+ *               browsers require.
  *     'auto' picks media on iPhone/iPad, web elsewhere, and falls back to
  *     media if Web Audio stays blocked after a tap.
  * Nothing plays until the player taps (browser autoplay rules).
@@ -127,6 +130,12 @@
   };
   var LOOP_NAMES = { engineLoop: 1, ambLoop: 1 };
   var buffers = {}, wavUrls = {}, renderedCount = 0, renderFailed = false;
+  var errors = [];   // last few playback errors, shown in Sound Check
+  function logErr(where, e) {
+    var m = where + ': ' + (e && (e.name || e.message) ? (e.name || '') + (e.message ? ' ' + e.message : '') : String(e));
+    if (errors[errors.length - 1] !== m) errors.push(m);
+    if (errors.length > 4) errors.shift();
+  }
 
   function renderCue(name) {
     var def = CUES[name];
@@ -162,28 +171,29 @@
     (function next() { if (i < names.length) renderCue(names[i++]).then(next); })();
   }
 
+  // 16-bit mono WAV as a data: URI. Media copies run at 22.05 kHz to keep
+  // them small; built lazily the first time each cue plays.
+  function wavData(samples, rate) {
+    var n = samples.length, ab = new ArrayBuffer(44 + n * 2), v = new DataView(ab);
+    function w(o, str) { for (var i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); }
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    w(36, 'data'); v.setUint32(40, n * 2, true);
+    for (var i = 0; i < n; i++) { var x = Math.max(-1, Math.min(1, samples[i])); v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true); }
+    var bytes = new Uint8Array(ab), bin = '', CH = 0x8000;
+    for (var k = 0; k < bytes.length; k += CH) bin += String.fromCharCode.apply(null, bytes.subarray(k, k + CH));
+    return 'data:audio/wav;base64,' + btoa(bin);
+  }
   function wavUrl(name) {
     if (wavUrls[name]) return wavUrls[name];
     var buf = buffers[name]; if (!buf) return null;
-    var d = buf.getChannelData(0), n = d.length, ab = new ArrayBuffer(44 + n * 2), v = new DataView(ab);
-    function w(o, s) { for (var i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); }
-    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
-    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-    v.setUint32(24, buf.sampleRate, true); v.setUint32(28, buf.sampleRate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
-    w(36, 'data'); v.setUint32(40, n * 2, true);
-    for (var i = 0; i < n; i++) { var s = Math.max(-1, Math.min(1, d[i])); v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
-    wavUrls[name] = URL.createObjectURL(new Blob([ab], { type: 'audio/wav' }));
+    var d = buf.getChannelData(0), half = new Float32Array(Math.floor(d.length / 2));
+    for (var i = 0; i < half.length; i++) half[i] = (d[2 * i] + d[2 * i + 1]) * 0.5;
+    try { wavUrls[name] = wavData(half, buf.sampleRate / 2); } catch (e) { logErr('wav', e); return null; }
     return wavUrls[name];
   }
-  var SILENT_URL = (function () {
-    var n = 2205, ab = new ArrayBuffer(44 + n * 2), v = new DataView(ab);
-    function w(o, s) { for (var i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); }
-    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
-    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-    v.setUint32(24, 22050, true); v.setUint32(28, 44100, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
-    w(36, 'data'); v.setUint32(40, n * 2, true);
-    return URL.createObjectURL(new Blob([ab], { type: 'audio/wav' }));
-  })();
+  var SILENT_URL = wavData(new Float32Array(2205), 22050);
 
   /* ------------------------------------------------ 'web' playback */
   var wctx = null, wmaster = null, wsfx = null, wmusic = null, wbuf = {}, wloops = {};
@@ -209,6 +219,7 @@
   }
   function wplay(name) {
     if (!wctx) return;
+    if (wctx.state !== 'running') logErr('web audio', { name: 'context ' + wctx.state });
     var b = webBuffer(name); if (!b) return;
     var s = wctx.createBufferSource(); s.buffer = b;
     s.connect(CUES[name][3] ? wmusic : wsfx); s.start(0);
@@ -252,7 +263,10 @@
     if (a._unlocked) return;
     try {
       var p = a.play();
-      if (p && p.then) p.then(function () { a._unlocked = true; if (!a._cue) a.pause(); }, function () {});
+      if (p && p.then) p.then(function () { a._unlocked = true; if (!a._cue) a.pause(); }, function (e) {
+        // AbortError = a later pause()/src change cut it short; the tap still unlocked it.
+        if (e && e.name === 'AbortError') a._unlocked = true; else logErr('unlock', e);
+      });
       else { a._unlocked = true; if (!a._cue) a.pause(); }
     } catch (e) {}
   }
@@ -265,7 +279,7 @@
     rr = (rr + 1) % pool.length;
     a._cue = name; a.loop = false; a.src = url;
     a.volume = volume; a.muted = muted;
-    try { var p = a.play(); if (p && p.then) p.then(function () { a._unlocked = true; }, function () {}); } catch (e) {}
+    try { var p = a.play(); if (p && p.then) p.then(function () { a._unlocked = true; }, function (e) { logErr('audio element', e); }); } catch (e) { logErr('audio element', e); }
   }
   function mloop(name, on) {
     var a = loopEl[name]; if (!a) return;
@@ -300,7 +314,7 @@
     ensureWeb(); ensureMedia();
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
     if (wctx) {
-      if (wctx.state !== 'running') { try { wctx.resume(); } catch (e) {} }
+      if (wctx.state !== 'running') { try { var rp = wctx.resume(); if (rp && rp.catch) rp.catch(function (e) { logErr('resume', e); }); } catch (e) { logErr('resume', e); } }
       try { var s = wctx.createBufferSource(); s.buffer = wctx.createBuffer(1, 1, 22050); s.connect(wctx.destination); s.start(0); } catch (e) {}
     }
     allEls().forEach(unlockEl);
@@ -340,10 +354,22 @@
         webAudio: wctx ? wctx.state : (AC ? 'not created' : 'unsupported'),
         sounds: renderedCount + '/' + Object.keys(CUES).length + (renderFailed ? ' (render failed)' : ''),
         players: pool.filter(function (a) { return a._unlocked; }).length + '/' + pool.length + ' unlocked',
-        session: navigator.audioSession ? navigator.audioSession.type : 'n/a'
+        session: navigator.audioSession ? navigator.audioSession.type : 'n/a',
+        embedded: (function () { try { return window.top !== window.self; } catch (e) { return true; } })(),
+        errors: errors.slice(),
+        sounding: allEls().filter(function (a) { return !a.paused && a._cue; }).map(function (a) { return a._cue + '@' + a.currentTime.toFixed(2) + 's'; }).join(', ') || 'none'
       };
     },
     test: function () { unlock(); play('test'); },
+    // Sound Setup: play the test jingle through one specific method,
+    // straight from the tap (no mode switch), so the player can say which
+    // one they heard. useMode() then keeps that method.
+    tryMode: function (m) {
+      unlock();
+      if (m === 'web') { if (wctx) { try { wctx.resume(); } catch (e) {} } wplay('test'); }
+      else mplay('test');
+    },
+    useMode: function (m) { pref = m; setMode(m); },
 
     click: cue('click'), spinStart: cue('spinStart'), tension: cue('tension'), goose: cue('goose'),
     reelStop: cue('reelStop'), tick: cue('tick'), chime: cue('chime'), masterCaution: cue('masterCaution'),

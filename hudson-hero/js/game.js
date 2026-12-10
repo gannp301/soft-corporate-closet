@@ -950,7 +950,7 @@
         '<tr><td>Full board (HERO), average</td><td>1 in ~' + rtp.fullBoardEvery.toLocaleString() + ' spins</td></tr>' +
         '<tr><td>Ways</td><td>243</td></tr></table>' +
         '<p>RTP is a long-run average over millions of spins; any session can be far above or below it. Every result comes from a random number generator; nothing in the game depends on your previous results, and there is no near-miss weighting. Reel tension only appears when the real result already shows 4+ geese. Bets: ' + C.bets.map(fmt).join(', ') + '. <b>Play credits only:</b> they have no cash value and cannot be bought or cashed out.</p>' +
-        '<h3>NO SOUND?</h3><p>Tap anywhere in the game once (browsers only allow sound after a tap). Check the ♪ button is not showing ✕ and your device volume is up. Open the file in Safari or Chrome itself: some in-app file previews block sound. Settings has a TEST SOUND button.</p>',
+        '<h3>NO SOUND?</h3><p>Tap anywhere in the game once (browsers only allow sound after a tap). Check the ♪ button is not showing ✕ and your device volume is up. On iPhone, turn off Silent mode and open the game in Safari rather than inside another app (the Claude app’s file viewer can block game audio). Settings → SOUND SETUP walks you through a quick test and keeps whichever sound method works.</p>',
       responsible: responsibleHTML()
     };
   }
@@ -975,7 +975,7 @@
     var opt = function (v, cur, label) { return '<option value="' + v + '"' + (String(v) === String(cur) ? ' selected' : '') + '>' + label + '</option>'; };
     var m = openModal('<h2>SETTINGS</h2>' +
       '<div class="row"><label>Volume</label><input type="range" id="sVol" min="0" max="1" step="0.05" value="' + st.volume + '"></div>' +
-      '<div class="row"><label>Sound</label><select id="sMute">' + opt(false, st.muted, 'On') + opt(true, st.muted, 'Muted') + '</select><button class="btn" id="sTest">TEST SOUND</button></div>' +
+      '<div class="row"><label>Sound</label><select id="sMute">' + opt(false, st.muted, 'On') + opt(true, st.muted, 'Muted') + '</select><button class="btn gold" id="sTest">SOUND SETUP</button></div>' +
       '<div class="row"><label>Sound mode</label><select id="sMode">' + opt('auto', st.soundMode, 'Auto (recommended)') + opt('media', st.soundMode, 'Phone-compatible') + opt('web', st.soundMode, 'Standard (desktop)') + '</select></div>' +
       '<div class="row"><label>Music & silence tease</label><select id="sMusic">' + opt(true, st.music, 'On') + opt(false, st.music, 'Off') + '</select></div>' +
       '<div class="row"><label>Speak Sully’s lines (browser voice)</label><select id="sVoice">' + opt(false, st.voice, 'Off (subtitles only)') + opt(true, st.voice, 'On') + '</select></div>' +
@@ -995,12 +995,7 @@
     var bool = function (v) { return v === 'true'; };
     q('sVol').oninput = function () { st.volume = +this.value; SND.setVolume(st.volume); };
     q('sMute').onchange = function () { st.muted = bool(this.value); SND.setMuted(st.muted); updateHud(); };
-    q('sTest').onclick = function () {
-      if (st.muted) { st.muted = false; SND.setMuted(false); q('sMute').value = 'false'; updateHud(); }
-      if (st.volume < 0.2) { st.volume = 0.7; SND.setVolume(0.7); q('sVol').value = 0.7; }
-      SND.test();
-      setTimeout(soundReport, 700);
-    };
+    q('sTest').onclick = function () { q('sMute').value = 'false'; soundSetup(); };
     q('sMode').onchange = function () { st.soundMode = this.value; SND.setPref(st.soundMode); SND.test(); };
     q('sMusic').onchange = function () { st.music = bool(this.value); SND.setMusic(st.music); };
     q('sVoice').onchange = function () { st.voice = bool(this.value); };
@@ -1135,17 +1130,51 @@
     toast(failed ? 'TEST STOPPED · ' + failed.message : 'TEST COMPLETE · ' + fmt(cents(shown)) + ' SHOWN · NOT PAID', 'green', 2800);
   }
 
-  // Shown after TEST SOUND: what the browser reports, in plain words.
-  function soundReport() {
-    var i = SND.info();
-    var m = openModal('<h2>SOUND CHECK</h2><p>You should have just heard a short four-note jingle.</p>' +
-      '<table class="kv"><tr><td>Sound mode</td><td>' + esc(i.mode) + ' (' + esc(i.pref) + ')</td></tr>' +
-      '<tr><td>Web Audio</td><td>' + esc(i.webAudio) + '</td></tr><tr><td>Sounds ready</td><td>' + esc(i.sounds) + '</td></tr>' +
-      '<tr><td>Audio players</td><td>' + esc(i.players) + '</td></tr><tr><td>iPhone/iPad</td><td>' + (i.ios ? 'yes' : 'no') + '</td></tr></table>' +
-      '<p class="note">No jingle? Turn the volume up, flip off silent mode, and open the file in Safari or Chrome itself rather than a preview inside another app. ' +
-      'Then try the other Sound mode. If it is still silent, send these lines to whoever is helping you.</p>' +
-      '<div class="actions"><button class="btn" id="rAgain">PLAY AGAIN</button><button class="btn gold" data-close>OK</button></div>', { cls: 'sm' });
-    m.el.querySelector('#rAgain').onclick = function () { SND.test(); };
+  /* SOUND SETUP: plays the jingle through each playback method in turn and
+   * keeps whichever one the player actually hears. Each PLAY is a direct tap,
+   * which is what iPhone in-app viewers need before they allow audio. */
+  function soundSetup() {
+    var st = S.settings;
+    if (st.muted) { st.muted = false; SND.setMuted(false); updateHud(); }
+    if (st.volume < 0.3) { st.volume = 0.8; SND.setVolume(0.8); }
+    var ios = SND.info().ios;
+    var steps = ios ? [['media', 'Phone-compatible'], ['web', 'Standard']] : [['web', 'Standard'], ['media', 'Phone-compatible']];
+    var k = 0;
+    var m = openModal('<h2>SOUND SETUP</h2><div id="ssBody"></div>', { cls: 'sm', onClose: save });
+    var body = m.el.querySelector('#ssBody');
+    function show() {
+      if (k < steps.length) {
+        body.innerHTML = '<p><b>Test ' + (k + 1) + ' of ' + steps.length + '</b> (' + steps[k][1] + ' sound). Turn the volume up, then tap PLAY. You should hear a short four-note jingle.</p>' +
+          '<div class="actions" style="justify-content:center"><button class="btn gold" id="ssPlay" style="min-width:160px">▶ PLAY</button></div>' +
+          '<p style="text-align:center;margin-top:14px">Did you hear it?</p>' +
+          '<div class="actions"><button class="btn" id="ssNo">NO, NOTHING</button><button class="btn gold" id="ssYes">YES, I HEARD IT</button></div>';
+        body.querySelector('#ssPlay').onclick = function () { SND.tryMode(steps[k][0]); };
+        body.querySelector('#ssYes').onclick = function () {
+          st.soundMode = steps[k][0]; st.soundSetupDone = true;
+          SND.useMode(steps[k][0]); save();
+          SND.win(true);
+          body.innerHTML = '<p><b>Sound is working.</b> The game will keep using ' + steps[k][1].toLowerCase() + ' sound (you can change it in Settings → Sound mode).</p>' +
+            '<div class="actions"><button class="btn gold" data-close>DONE</button></div>';
+        };
+        body.querySelector('#ssNo').onclick = function () { k++; show(); if (k < steps.length) SND.tryMode(steps[k][0]); };
+      } else {
+        var i = SND.info();
+        body.innerHTML = '<p><b>Your device is blocking sound in this window.</b> The game is making sound, but it is not reaching the speaker. On iPhone, try these in order:</p>' +
+          '<ol style="padding-left:20px;margin:6px 0">' +
+          '<li><b>Turn off Silent mode.</b> Flip the switch on the side of the phone so no orange shows (iPhone 15 and later: Control Center → tap the bell). Inside other apps, iPhone mutes web sound in Silent mode.</li>' +
+          '<li><b>Open the game in Safari, not inside the Claude app.</b> The Claude app’s file viewer can block game audio. Use the Safari link you were given, or copy it and paste it into Safari’s address bar.</li>' +
+          '<li>Check Bluetooth: sound may be going to headphones or a speaker.</li></ol>' +
+          '<div class="actions"><button class="btn" id="ssAgain">TRY AGAIN</button><button class="btn gold" data-close>OK</button></div>' +
+          '<h3>DETAILS</h3><table class="kv"><tr><td>Mode</td><td>' + esc(i.mode) + ' (' + esc(i.pref) + ')</td></tr>' +
+          '<tr><td>Web Audio</td><td>' + esc(i.webAudio) + '</td></tr><tr><td>Sounds ready</td><td>' + esc(i.sounds) + '</td></tr>' +
+          '<tr><td>Audio players</td><td>' + esc(i.players) + '</td></tr><tr><td>iPhone/iPad</td><td>' + (i.ios ? 'yes' : 'no') + '</td></tr>' +
+          '<tr><td>Inside another app/page</td><td>' + (i.embedded ? 'yes' : 'no') + '</td></tr><tr><td>Audio session</td><td>' + esc(i.session) + '</td></tr>' +
+          '<tr><td>Errors</td><td>' + (i.errors.length ? esc(i.errors.join('; ')) : 'none') + '</td></tr></table>';
+        body.querySelector('#ssAgain').onclick = function () { k = 0; show(); SND.tryMode(steps[0][0]); };
+      }
+    }
+    show();
+    SND.tryMode(steps[0][0]); // the tap that opened this dialog plays test 1
   }
 
   function openAutoplay() {
@@ -1336,6 +1365,8 @@
       layout();
       session.start = Date.now(); session.lastReality = Date.now();
       setInterval(tickSession, 1000);
+      // iPhone/iPad: point first-time players at the sound test.
+      if (SND.info().ios && !S.settings.soundSetupDone) setTimeout(function () { if (!busy) toast('NO SOUND? ⚙ SETTINGS → SOUND SETUP', 'blue', 5000); }, 900);
     };
     window.HH = { state: S, session: session, testRun: testRun, TESTS: TESTS, setTestIntro: function (v) { testIntro = v; } };
   }

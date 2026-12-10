@@ -2,9 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Hudson Hero: a casino-style HTML5 slot inspired by the Miracle on the Hudson. Play credits only.">
 <title>Hudson Hero</title>
+<meta name="claude:search" content="Hudson Hero is a play-money video slot game themed on the 2009 Hudson River airliner ditching. Players spin a 5x3 reel set of illustrated aviation symbols, trigger a hold-and-spin glide feature, free spins and progressive jackpots, with a built-in test lab and sound setup. It looks like a dark navy casino cabinet with gold-framed symbols.">
 <style>
 /* =============================================================================
  * HUDSON HERO — styles
@@ -1608,8 +1609,11 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
  *               engine pitch ramps work.
  *     - 'media' Plain <audio> elements playing WAV copies of the cues
  *               (iPhone/iPad). Media elements play with the silent switch on
- *               and work in more in-app browsers. A pool of elements is
- *               unlocked on the first tap, as mobile browsers require.
+ *               (in Safari) and work in more in-app browsers. The WAVs are
+ *               data: URIs, not blob: URLs, because sandboxed in-app viewers
+ *               (e.g. a chat app's file preview) often refuse blob media.
+ *               A pool of elements is unlocked on the first tap, as mobile
+ *               browsers require.
  *     'auto' picks media on iPhone/iPad, web elsewhere, and falls back to
  *     media if Web Audio stays blocked after a tap.
  * Nothing plays until the player taps (browser autoplay rules).
@@ -1722,6 +1726,12 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
   };
   var LOOP_NAMES = { engineLoop: 1, ambLoop: 1 };
   var buffers = {}, wavUrls = {}, renderedCount = 0, renderFailed = false;
+  var errors = [];   // last few playback errors, shown in Sound Check
+  function logErr(where, e) {
+    var m = where + ': ' + (e && (e.name || e.message) ? (e.name || '') + (e.message ? ' ' + e.message : '') : String(e));
+    if (errors[errors.length - 1] !== m) errors.push(m);
+    if (errors.length > 4) errors.shift();
+  }
 
   function renderCue(name) {
     var def = CUES[name];
@@ -1757,28 +1767,29 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     (function next() { if (i < names.length) renderCue(names[i++]).then(next); })();
   }
 
+  // 16-bit mono WAV as a data: URI. Media copies run at 22.05 kHz to keep
+  // them small; built lazily the first time each cue plays.
+  function wavData(samples, rate) {
+    var n = samples.length, ab = new ArrayBuffer(44 + n * 2), v = new DataView(ab);
+    function w(o, str) { for (var i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); }
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    w(36, 'data'); v.setUint32(40, n * 2, true);
+    for (var i = 0; i < n; i++) { var x = Math.max(-1, Math.min(1, samples[i])); v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true); }
+    var bytes = new Uint8Array(ab), bin = '', CH = 0x8000;
+    for (var k = 0; k < bytes.length; k += CH) bin += String.fromCharCode.apply(null, bytes.subarray(k, k + CH));
+    return 'data:audio/wav;base64,' + btoa(bin);
+  }
   function wavUrl(name) {
     if (wavUrls[name]) return wavUrls[name];
     var buf = buffers[name]; if (!buf) return null;
-    var d = buf.getChannelData(0), n = d.length, ab = new ArrayBuffer(44 + n * 2), v = new DataView(ab);
-    function w(o, s) { for (var i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); }
-    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
-    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-    v.setUint32(24, buf.sampleRate, true); v.setUint32(28, buf.sampleRate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
-    w(36, 'data'); v.setUint32(40, n * 2, true);
-    for (var i = 0; i < n; i++) { var s = Math.max(-1, Math.min(1, d[i])); v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
-    wavUrls[name] = URL.createObjectURL(new Blob([ab], { type: 'audio/wav' }));
+    var d = buf.getChannelData(0), half = new Float32Array(Math.floor(d.length / 2));
+    for (var i = 0; i < half.length; i++) half[i] = (d[2 * i] + d[2 * i + 1]) * 0.5;
+    try { wavUrls[name] = wavData(half, buf.sampleRate / 2); } catch (e) { logErr('wav', e); return null; }
     return wavUrls[name];
   }
-  var SILENT_URL = (function () {
-    var n = 2205, ab = new ArrayBuffer(44 + n * 2), v = new DataView(ab);
-    function w(o, s) { for (var i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); }
-    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
-    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-    v.setUint32(24, 22050, true); v.setUint32(28, 44100, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
-    w(36, 'data'); v.setUint32(40, n * 2, true);
-    return URL.createObjectURL(new Blob([ab], { type: 'audio/wav' }));
-  })();
+  var SILENT_URL = wavData(new Float32Array(2205), 22050);
 
   /* ------------------------------------------------ 'web' playback */
   var wctx = null, wmaster = null, wsfx = null, wmusic = null, wbuf = {}, wloops = {};
@@ -1804,6 +1815,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
   }
   function wplay(name) {
     if (!wctx) return;
+    if (wctx.state !== 'running') logErr('web audio', { name: 'context ' + wctx.state });
     var b = webBuffer(name); if (!b) return;
     var s = wctx.createBufferSource(); s.buffer = b;
     s.connect(CUES[name][3] ? wmusic : wsfx); s.start(0);
@@ -1847,7 +1859,10 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     if (a._unlocked) return;
     try {
       var p = a.play();
-      if (p && p.then) p.then(function () { a._unlocked = true; if (!a._cue) a.pause(); }, function () {});
+      if (p && p.then) p.then(function () { a._unlocked = true; if (!a._cue) a.pause(); }, function (e) {
+        // AbortError = a later pause()/src change cut it short; the tap still unlocked it.
+        if (e && e.name === 'AbortError') a._unlocked = true; else logErr('unlock', e);
+      });
       else { a._unlocked = true; if (!a._cue) a.pause(); }
     } catch (e) {}
   }
@@ -1860,7 +1875,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     rr = (rr + 1) % pool.length;
     a._cue = name; a.loop = false; a.src = url;
     a.volume = volume; a.muted = muted;
-    try { var p = a.play(); if (p && p.then) p.then(function () { a._unlocked = true; }, function () {}); } catch (e) {}
+    try { var p = a.play(); if (p && p.then) p.then(function () { a._unlocked = true; }, function (e) { logErr('audio element', e); }); } catch (e) { logErr('audio element', e); }
   }
   function mloop(name, on) {
     var a = loopEl[name]; if (!a) return;
@@ -1895,7 +1910,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     ensureWeb(); ensureMedia();
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
     if (wctx) {
-      if (wctx.state !== 'running') { try { wctx.resume(); } catch (e) {} }
+      if (wctx.state !== 'running') { try { var rp = wctx.resume(); if (rp && rp.catch) rp.catch(function (e) { logErr('resume', e); }); } catch (e) { logErr('resume', e); } }
       try { var s = wctx.createBufferSource(); s.buffer = wctx.createBuffer(1, 1, 22050); s.connect(wctx.destination); s.start(0); } catch (e) {}
     }
     allEls().forEach(unlockEl);
@@ -1935,10 +1950,22 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
         webAudio: wctx ? wctx.state : (AC ? 'not created' : 'unsupported'),
         sounds: renderedCount + '/' + Object.keys(CUES).length + (renderFailed ? ' (render failed)' : ''),
         players: pool.filter(function (a) { return a._unlocked; }).length + '/' + pool.length + ' unlocked',
-        session: navigator.audioSession ? navigator.audioSession.type : 'n/a'
+        session: navigator.audioSession ? navigator.audioSession.type : 'n/a',
+        embedded: (function () { try { return window.top !== window.self; } catch (e) { return true; } })(),
+        errors: errors.slice(),
+        sounding: allEls().filter(function (a) { return !a.paused && a._cue; }).map(function (a) { return a._cue + '@' + a.currentTime.toFixed(2) + 's'; }).join(', ') || 'none'
       };
     },
     test: function () { unlock(); play('test'); },
+    // Sound Setup: play the test jingle through one specific method,
+    // straight from the tap (no mode switch), so the player can say which
+    // one they heard. useMode() then keeps that method.
+    tryMode: function (m) {
+      unlock();
+      if (m === 'web') { if (wctx) { try { wctx.resume(); } catch (e) {} } wplay('test'); }
+      else mplay('test');
+    },
+    useMode: function (m) { pref = m; setMode(m); },
 
     click: cue('click'), spinStart: cue('spinStart'), tension: cue('tension'), goose: cue('goose'),
     reelStop: cue('reelStop'), tick: cue('tick'), chime: cue('chime'), masterCaution: cue('masterCaution'),
@@ -2915,7 +2942,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
         '<tr><td>Full board (HERO), average</td><td>1 in ~' + rtp.fullBoardEvery.toLocaleString() + ' spins</td></tr>' +
         '<tr><td>Ways</td><td>243</td></tr></table>' +
         '<p>RTP is a long-run average over millions of spins; any session can be far above or below it. Every result comes from a random number generator; nothing in the game depends on your previous results, and there is no near-miss weighting. Reel tension only appears when the real result already shows 4+ geese. Bets: ' + C.bets.map(fmt).join(', ') + '. <b>Play credits only:</b> they have no cash value and cannot be bought or cashed out.</p>' +
-        '<h3>NO SOUND?</h3><p>Tap anywhere in the game once (browsers only allow sound after a tap). Check the ♪ button is not showing ✕ and your device volume is up. Open the file in Safari or Chrome itself: some in-app file previews block sound. Settings has a TEST SOUND button.</p>',
+        '<h3>NO SOUND?</h3><p>Tap anywhere in the game once (browsers only allow sound after a tap). Check the ♪ button is not showing ✕ and your device volume is up. On iPhone, turn off Silent mode and open the game in Safari rather than inside another app (the Claude app’s file viewer can block game audio). Settings → SOUND SETUP walks you through a quick test and keeps whichever sound method works.</p>',
       responsible: responsibleHTML()
     };
   }
@@ -2940,7 +2967,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     var opt = function (v, cur, label) { return '<option value="' + v + '"' + (String(v) === String(cur) ? ' selected' : '') + '>' + label + '</option>'; };
     var m = openModal('<h2>SETTINGS</h2>' +
       '<div class="row"><label>Volume</label><input type="range" id="sVol" min="0" max="1" step="0.05" value="' + st.volume + '"></div>' +
-      '<div class="row"><label>Sound</label><select id="sMute">' + opt(false, st.muted, 'On') + opt(true, st.muted, 'Muted') + '</select><button class="btn" id="sTest">TEST SOUND</button></div>' +
+      '<div class="row"><label>Sound</label><select id="sMute">' + opt(false, st.muted, 'On') + opt(true, st.muted, 'Muted') + '</select><button class="btn gold" id="sTest">SOUND SETUP</button></div>' +
       '<div class="row"><label>Sound mode</label><select id="sMode">' + opt('auto', st.soundMode, 'Auto (recommended)') + opt('media', st.soundMode, 'Phone-compatible') + opt('web', st.soundMode, 'Standard (desktop)') + '</select></div>' +
       '<div class="row"><label>Music & silence tease</label><select id="sMusic">' + opt(true, st.music, 'On') + opt(false, st.music, 'Off') + '</select></div>' +
       '<div class="row"><label>Speak Sully’s lines (browser voice)</label><select id="sVoice">' + opt(false, st.voice, 'Off (subtitles only)') + opt(true, st.voice, 'On') + '</select></div>' +
@@ -2960,12 +2987,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     var bool = function (v) { return v === 'true'; };
     q('sVol').oninput = function () { st.volume = +this.value; SND.setVolume(st.volume); };
     q('sMute').onchange = function () { st.muted = bool(this.value); SND.setMuted(st.muted); updateHud(); };
-    q('sTest').onclick = function () {
-      if (st.muted) { st.muted = false; SND.setMuted(false); q('sMute').value = 'false'; updateHud(); }
-      if (st.volume < 0.2) { st.volume = 0.7; SND.setVolume(0.7); q('sVol').value = 0.7; }
-      SND.test();
-      setTimeout(soundReport, 700);
-    };
+    q('sTest').onclick = function () { q('sMute').value = 'false'; soundSetup(); };
     q('sMode').onchange = function () { st.soundMode = this.value; SND.setPref(st.soundMode); SND.test(); };
     q('sMusic').onchange = function () { st.music = bool(this.value); SND.setMusic(st.music); };
     q('sVoice').onchange = function () { st.voice = bool(this.value); };
@@ -3100,17 +3122,51 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     toast(failed ? 'TEST STOPPED · ' + failed.message : 'TEST COMPLETE · ' + fmt(cents(shown)) + ' SHOWN · NOT PAID', 'green', 2800);
   }
 
-  // Shown after TEST SOUND: what the browser reports, in plain words.
-  function soundReport() {
-    var i = SND.info();
-    var m = openModal('<h2>SOUND CHECK</h2><p>You should have just heard a short four-note jingle.</p>' +
-      '<table class="kv"><tr><td>Sound mode</td><td>' + esc(i.mode) + ' (' + esc(i.pref) + ')</td></tr>' +
-      '<tr><td>Web Audio</td><td>' + esc(i.webAudio) + '</td></tr><tr><td>Sounds ready</td><td>' + esc(i.sounds) + '</td></tr>' +
-      '<tr><td>Audio players</td><td>' + esc(i.players) + '</td></tr><tr><td>iPhone/iPad</td><td>' + (i.ios ? 'yes' : 'no') + '</td></tr></table>' +
-      '<p class="note">No jingle? Turn the volume up, flip off silent mode, and open the file in Safari or Chrome itself rather than a preview inside another app. ' +
-      'Then try the other Sound mode. If it is still silent, send these lines to whoever is helping you.</p>' +
-      '<div class="actions"><button class="btn" id="rAgain">PLAY AGAIN</button><button class="btn gold" data-close>OK</button></div>', { cls: 'sm' });
-    m.el.querySelector('#rAgain').onclick = function () { SND.test(); };
+  /* SOUND SETUP: plays the jingle through each playback method in turn and
+   * keeps whichever one the player actually hears. Each PLAY is a direct tap,
+   * which is what iPhone in-app viewers need before they allow audio. */
+  function soundSetup() {
+    var st = S.settings;
+    if (st.muted) { st.muted = false; SND.setMuted(false); updateHud(); }
+    if (st.volume < 0.3) { st.volume = 0.8; SND.setVolume(0.8); }
+    var ios = SND.info().ios;
+    var steps = ios ? [['media', 'Phone-compatible'], ['web', 'Standard']] : [['web', 'Standard'], ['media', 'Phone-compatible']];
+    var k = 0;
+    var m = openModal('<h2>SOUND SETUP</h2><div id="ssBody"></div>', { cls: 'sm', onClose: save });
+    var body = m.el.querySelector('#ssBody');
+    function show() {
+      if (k < steps.length) {
+        body.innerHTML = '<p><b>Test ' + (k + 1) + ' of ' + steps.length + '</b> (' + steps[k][1] + ' sound). Turn the volume up, then tap PLAY. You should hear a short four-note jingle.</p>' +
+          '<div class="actions" style="justify-content:center"><button class="btn gold" id="ssPlay" style="min-width:160px">▶ PLAY</button></div>' +
+          '<p style="text-align:center;margin-top:14px">Did you hear it?</p>' +
+          '<div class="actions"><button class="btn" id="ssNo">NO, NOTHING</button><button class="btn gold" id="ssYes">YES, I HEARD IT</button></div>';
+        body.querySelector('#ssPlay').onclick = function () { SND.tryMode(steps[k][0]); };
+        body.querySelector('#ssYes').onclick = function () {
+          st.soundMode = steps[k][0]; st.soundSetupDone = true;
+          SND.useMode(steps[k][0]); save();
+          SND.win(true);
+          body.innerHTML = '<p><b>Sound is working.</b> The game will keep using ' + steps[k][1].toLowerCase() + ' sound (you can change it in Settings → Sound mode).</p>' +
+            '<div class="actions"><button class="btn gold" data-close>DONE</button></div>';
+        };
+        body.querySelector('#ssNo').onclick = function () { k++; show(); if (k < steps.length) SND.tryMode(steps[k][0]); };
+      } else {
+        var i = SND.info();
+        body.innerHTML = '<p><b>Your device is blocking sound in this window.</b> The game is making sound, but it is not reaching the speaker. On iPhone, try these in order:</p>' +
+          '<ol style="padding-left:20px;margin:6px 0">' +
+          '<li><b>Turn off Silent mode.</b> Flip the switch on the side of the phone so no orange shows (iPhone 15 and later: Control Center → tap the bell). Inside other apps, iPhone mutes web sound in Silent mode.</li>' +
+          '<li><b>Open the game in Safari, not inside the Claude app.</b> The Claude app’s file viewer can block game audio. Use the Safari link you were given, or copy it and paste it into Safari’s address bar.</li>' +
+          '<li>Check Bluetooth: sound may be going to headphones or a speaker.</li></ol>' +
+          '<div class="actions"><button class="btn" id="ssAgain">TRY AGAIN</button><button class="btn gold" data-close>OK</button></div>' +
+          '<h3>DETAILS</h3><table class="kv"><tr><td>Mode</td><td>' + esc(i.mode) + ' (' + esc(i.pref) + ')</td></tr>' +
+          '<tr><td>Web Audio</td><td>' + esc(i.webAudio) + '</td></tr><tr><td>Sounds ready</td><td>' + esc(i.sounds) + '</td></tr>' +
+          '<tr><td>Audio players</td><td>' + esc(i.players) + '</td></tr><tr><td>iPhone/iPad</td><td>' + (i.ios ? 'yes' : 'no') + '</td></tr>' +
+          '<tr><td>Inside another app/page</td><td>' + (i.embedded ? 'yes' : 'no') + '</td></tr><tr><td>Audio session</td><td>' + esc(i.session) + '</td></tr>' +
+          '<tr><td>Errors</td><td>' + (i.errors.length ? esc(i.errors.join('; ')) : 'none') + '</td></tr></table>';
+        body.querySelector('#ssAgain').onclick = function () { k = 0; show(); SND.tryMode(steps[0][0]); };
+      }
+    }
+    show();
+    SND.tryMode(steps[0][0]); // the tap that opened this dialog plays test 1
   }
 
   function openAutoplay() {
@@ -3301,6 +3357,8 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
       layout();
       session.start = Date.now(); session.lastReality = Date.now();
       setInterval(tickSession, 1000);
+      // iPhone/iPad: point first-time players at the sound test.
+      if (SND.info().ios && !S.settings.soundSetupDone) setTimeout(function () { if (!busy) toast('NO SOUND? ⚙ SETTINGS → SOUND SETUP', 'blue', 5000); }, 900);
     };
     window.HH = { state: S, session: session, testRun: testRun, TESTS: TESTS, setTestIntro: function (v) { testIntro = v; } };
   }
