@@ -154,7 +154,9 @@
   function spin(ctx, opts) {
     opts = opts || {};
     var rng = ctx.rng, set = opts.free ? 'free' : 'base';
-    var grid = drawGrid(set, rng);
+    // opts.grid: TEST LAB ONLY. A fixed screen of {sym, value?, jp?} cells,
+    // evaluated with exactly the same rules. Never used in normal play.
+    var grid = opts.grid ? opts.grid.map(function (col) { return col.map(function (c) { return { sym: c.sym, value: c.value, jp: c.jp }; }); }) : drawGrid(set, rng);
 
     // Free spins: every wild on reels 2-5 expands to cover its reel.
     var expanded = [], multiplier = 1;
@@ -175,7 +177,11 @@
     var geese = 0, medals = 0, sullys = 0, planes = [];
     for (r = 0; r < REELS; r++) for (var y = 0; y < ROWS; y++) {
       var c = grid[r][y];
-      if (c.sym === 'PLANE') { var p = newPlane(planeTb, rng); c.value = p.value; c.jp = p.jp; planes.push([r, y]); }
+      if (c.sym === 'PLANE') {
+        if (c.value == null && !c.jp) { var p = newPlane(planeTb, rng); c.value = p.value; c.jp = p.jp; }
+        if (c.jp) c.value = 0;
+        planes.push([r, y]);
+      }
       else if (c.sym === 'GOOSE') geese++;
       else if (c.sym === 'MEDAL') medals++;
       else if (c.sym === 'SULLY') sullys++;
@@ -245,7 +251,8 @@
       cells: cells,
       respins: CONFIG.glide.respins,
       hudsonBoost: opts.hudsonBoost || 1,
-      landBoost: 1,        // debug/test only (?debug=1 fly-away test); always 1 in play
+      landBoost: 1,        // debug/test only; always 1 in play
+      script: null,        // TEST LAB ONLY: forced landings per respin (see glideStep)
       winAllX: 0,
       jackpots: [],        // jackpots awarded during the feature [{tier, x}]
       respinCount: 0,
@@ -273,7 +280,20 @@
     var apus = 0;
 
     st.respinCount++;
-    for (var i = 0; i < CELLS; i++) {
+    // TEST LAB ONLY: st.script[n] lists what lands on respin n+1, as
+    // {idx, type: 'PLANE'|'HUDSON'|'GOLD'|'APU', value, jp, effect, tier}.
+    // Past the end of the script nothing lands, so the feature winds down.
+    if (st.script) {
+      (st.script[st.respinCount - 1] || []).forEach(function (f) {
+        if (st.cells[f.idx]) return;
+        if (f.type === 'APU') { ev.apu.push(f.idx); return; }
+        if (f.type === 'PLANE') {
+          st.cells[f.idx] = { type: 'PLANE', value: f.jp ? 0 : f.value, jp: f.jp || null };
+          ev.landed.push(f.idx);
+        } else st.cells[f.idx] = { type: f.type, value: 0, jp: null, pending: true, forceEffect: f.effect, forceValue: f.value, forceTier: f.tier };
+      });
+    }
+    for (var i = 0; i < CELLS && !st.script; i++) {
       if (st.cells[i]) continue;
       var r = rng();
       if (r < pg) st.cells[i] = { type: 'GOLD', value: 0, jp: null, pending: true };
@@ -299,8 +319,8 @@
       delete c.pending;
       ev.landed.push(i);
       if (c.type === 'HUDSON') {
-        c.value = newPlane(PLANE_TABLES.glideNoJp, rng).value; // a rescue boat carries a value
-        var eff = pick(HUDSON_TABLE, rng);
+        c.value = c.forceValue != null ? c.forceValue : newPlane(PLANE_TABLES.glideNoJp, rng).value; // a rescue boat carries a value
+        var eff = c.forceEffect || pick(HUDSON_TABLE, rng);
         c.effect = eff;
         if (eff === 'DOUBLE') {
           st.cells.forEach(function (o, j) { if (o && !o.jp && j !== i) o.value = capX(o.value * 2); });
@@ -314,7 +334,7 @@
       } else if (c.type === 'GOLD') {
         // WIN ALL: pays every visible credit value now, plus a jackpot.
         var all = creditSum(st);
-        var tier = pick(GOLD_TABLE, rng);
+        var tier = c.forceTier || pick(GOLD_TABLE, rng);
         var jx = ctx.meters ? awardJackpot(ctx.meters, tier) : CONFIG.jackpots[tier].seed;
         st.winAllX += all;
         st.jackpots.push({ tier: tier, x: jx, source: 'gold' });

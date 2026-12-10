@@ -1,376 +1,491 @@
 /* =============================================================================
- * HUDSON HERO — art.js  (cartoon style)
+ * HUDSON HERO — art.js  (illustrated style)
  * -----------------------------------------------------------------------------
- * Bold cartoon symbols: thick dark outlines, candy-bright tiles, glossy
- * highlights, chunky shapes and outlined bubbly lettering. Everything is
- * inline SVG / Canvas, so the game stays a single file.
+ * Semi-realistic illustrated symbols, the middle ground between flat
+ * placeholder art and bold cartoon stickers: soft shaded volumes, metallic
+ * gold and silver frames on jewel-tone panels, thin ink lines, engraved gold
+ * lettering and natural proportions. Everything is inline SVG / Canvas, so
+ * the game stays a single file.
  *
  * Every piece is marked [ART PLACEHOLDER] and can be swapped for a rendered
  * asset by returning an <img> (or <video>/<canvas>) at the same square size:
  *
  *   ART.symbol('CAP')  ->  '<img src="assets/symbols/cap.webp" alt="">'
  *
- * Sully is drawn as a friendly, dignified cartoon: calm, kind, competent.
+ * Sully is drawn as a dignified illustration: calm, kind, competent.
  * Never a caricature or the butt of the joke.
  * ========================================================================== */
 (function (root) {
   'use strict';
-  var O = '#1d1538';   // outline ink
-  var SW = 3.2;        // outline width
+  var O = '#141a30';   // ink
+  var INK = ' stroke="' + O + '" stroke-opacity=".8" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"';
 
   function lg(id, stops, x2, y2) {
     return '<linearGradient id="' + id + '" x1="0" y1="0" x2="' + (x2 || 0) + '" y2="' + (y2 == null ? 1 : y2) + '">' +
-      stops.map(function (s) { return '<stop offset="' + s[0] + '" stop-color="' + s[1] + '"/>'; }).join('') + '</linearGradient>';
+      stops.map(function (s) { return '<stop offset="' + s[0] + '" stop-color="' + s[1] + '"' + (s[2] != null ? ' stop-opacity="' + s[2] + '"' : '') + '/>'; }).join('') + '</linearGradient>';
+  }
+  function rg(id, stops, cx, cy, r) {
+    return '<radialGradient id="' + id + '" cx="' + (cx == null ? 0.5 : cx) + '" cy="' + (cy == null ? 0.36 : cy) + '" r="' + (r || 0.78) + '">' +
+      stops.map(function (s) { return '<stop offset="' + s[0] + '" stop-color="' + s[1] + '"' + (s[2] != null ? ' stop-opacity="' + s[2] + '"' : '') + '/>'; }).join('') + '</radialGradient>';
   }
   var DEFS = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>' +
-    lg('c-blue', [[0, '#8fe0ff'], [1, '#2f86e6']]) +
-    lg('c-orange', [[0, '#ffe58a'], [1, '#ff9420']]) +
-    lg('c-purple', [[0, '#c7a2ff'], [1, '#6b3fe0']]) +
-    lg('c-sky', [[0, '#d6f2ff'], [1, '#86cdf7']]) +
-    lg('c-navy', [[0, '#4f6fd0'], [1, '#22337f']]) +
-    lg('c-pink', [[0, '#ffb3dc'], [1, '#e04c99']]) +
-    lg('c-teal', [[0, '#7ff5e4'], [1, '#14a0b8']]) +
-    lg('c-gold', [[0, '#fff6b8'], [0.45, '#ffcf3a'], [1, '#e08a00']]) +
-    lg('c-green', [[0, '#a4f7b8'], [1, '#22a85a']]) +
-    lg('c-red', [[0, '#ff9b8a'], [1, '#e0383a']]) +
-    lg('c-white', [[0, '#ffffff'], [1, '#d9e4f2']]) +
-    lg('c-yellow', [[0, '#fff58a'], [1, '#ffbf14']]) +
-    lg('c-brown', [[0, '#c99a6a'], [1, '#7f5634']]) +
-    lg('c-water', [[0, '#6fd6ff'], [1, '#1f78c8']]) +
-    lg('c-grey', [[0, '#dfe6f0'], [1, '#8a97ad']]) +
-    lg('c-skin', [[0, '#ffe0c7'], [1, '#f2b48c']]) +
-    lg('c-night', [[0, '#3b4a8f'], [1, '#141d45']]) +
-    '<clipPath id="c-tile"><rect x="7" y="7" width="86" height="86" rx="18"/></clipPath>' +
-    '<radialGradient id="c-glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>' +
+    // Metals (frames, trim, lettering)
+    lg('m-gold', [[0, '#fff4c2'], [0.22, '#f6d264'], [0.5, '#b97a16'], [0.74, '#f0c04c'], [1, '#7c4e0c']]) +
+    lg('m-silver', [[0, '#ffffff'], [0.25, '#d5dde8'], [0.5, '#7f8ba0'], [0.76, '#cdd6e2'], [1, '#535e72']]) +
+    lg('t-gold', [[0, '#fffbe2'], [0.45, '#ffd75c'], [0.56, '#e09d1e'], [1, '#a8650a']]) +
+    lg('t-white', [[0, '#ffffff'], [1, '#c9dcf2']]) +
+    // Materials (shaded volumes with a little bounce light at the bottom)
+    lg('c-white', [[0, '#ffffff'], [0.55, '#e2e8f0'], [0.86, '#a3afc0'], [1, '#c6d0dc']]) +
+    lg('c-grey', [[0, '#eef2f7'], [0.55, '#b1bccb'], [1, '#67748a']]) +
+    lg('c-navy', [[0, '#4d67b1'], [0.6, '#1d2b60'], [1, '#2a3b78']]) +
+    lg('c-gold', [[0, '#fff4c2'], [0.25, '#f6d264'], [0.55, '#bd7d18'], [0.8, '#eebd48'], [1, '#7c4e0c']]) +
+    lg('c-red', [[0, '#ff8f7d'], [0.55, '#c8282f'], [1, '#76111a']]) +
+    lg('c-yellow', [[0, '#fff27e'], [0.5, '#ffc21a'], [1, '#c87600']]) +
+    lg('c-brown', [[0, '#a98f73'], [0.6, '#6f5743'], [1, '#43342a']]) +
+    lg('c-wood', [[0, '#b0794a'], [1, '#6b4224']]) +
+    lg('c-water', [[0, '#68c6ee'], [0.45, '#2577b6'], [1, '#0c3567']]) +
+    lg('c-dusk', [[0, '#ffd29a'], [0.5, '#f08a5d'], [1, '#6a3f7a']]) +
+    lg('c-skin', [[0, '#ffe2cb'], [0.6, '#efb48f'], [1, '#c98866']]) +
+    lg('c-hair', [[0, '#ffffff'], [0.6, '#dfe3ea'], [1, '#a9b0bd']]) +
+    lg('c-teal', [[0, '#9cf1ff'], [0.5, '#2a9fb5'], [1, '#0b4f63']]) +
+    lg('c-green', [[0, '#9af5b6'], [0.55, '#1f9e55'], [1, '#0d5a2f']]) +
+    lg('c-sky-glass', [[0, '#7cc6ff'], [1, '#2d6fc0']]) +
+    lg('c-ground', [[0, '#b0703a'], [1, '#6a3c19']]) +
+    lg('c-dark', [[0, '#3a4256'], [1, '#0e1220']]) +
+    // Panels (jewel tones, lit from above)
+    rg('p-sapphire', [[0, '#2f63b4'], [0.6, '#132d66'], [1, '#071431']]) +
+    rg('p-crimson', [[0, '#b8442f'], [0.6, '#5c1820'], [1, '#26080e']]) +
+    rg('p-violet', [[0, '#9255e0'], [0.6, '#3b1a78'], [1, '#150832']]) +
+    rg('p-sky', [[0, '#cdebff'], [0.6, '#68acdd'], [1, '#2a5c92']]) +
+    rg('p-navy', [[0, '#2c4f92'], [0.6, '#10224e'], [1, '#050d22']]) +
+    rg('p-rose', [[0, '#e05a8e'], [0.6, '#781a49'], [1, '#30061b']]) +
+    rg('p-teal', [[0, '#35b9bd'], [0.6, '#0f5a6f'], [1, '#042733']]) +
+    rg('p-gold', [[0, '#ffe68f'], [0.6, '#c27f12'], [1, '#583203']]) +
+    rg('p-red', [[0, '#dc4f3d'], [0.6, '#6e1515'], [1, '#2b0505']]) +
+    rg('p-green', [[0, '#48cb7c'], [0.6, '#14603a'], [1, '#05291a']]) +
+    rg('vignette', [[0.55, '#000', 0], [1, '#000', 0.5]], 0.5, 0.5, 0.72) +
+    rg('glint', [[0, '#fff', 0.95], [1, '#fff', 0]], 0.5, 0.5, 0.5) +
+    rg('shadow', [[0, '#000', 0.5], [1, '#000', 0]], 0.5, 0.5, 0.5) +
+    rg('glow-gold', [[0, '#ffe9a0', 0.85], [1, '#ffb52e', 0]], 0.5, 0.5, 0.5) +
+    rg('glow-green', [[0, '#b6ffcf', 0.9], [1, '#2bdc72', 0]], 0.5, 0.5, 0.5) +
+    '<clipPath id="c-tile"><rect x="8" y="8" width="84" height="84" rx="10.5"/></clipPath>' +
+    '<clipPath id="c-att"><circle cx="50" cy="48" r="27"/></clipPath>' +
     '</defs></svg>';
 
-  function svg(body, cls) { return '<svg class="sym-svg cartoon ' + (cls || '') + '" viewBox="0 0 100 100" aria-hidden="true">' + body + '</svg>'; }
-  // Rounded "sticker" tile with an outline and a gloss band.
-  function tile(fill) {
-    return '<rect x="5" y="5" width="90" height="90" rx="20" fill="url(#' + fill + ')" stroke="' + O + '" stroke-width="4"/>' +
-      '<path d="M15 14 Q50 6 85 14 Q88 26 84 30 Q50 22 16 30 Q12 24 15 14Z" fill="#fff" opacity=".28"/>';
-  }
-  // Outlined bubbly text.
-  function txt(s, y, size, fill, x) {
-    return '<text x="' + (x || 50) + '" y="' + y + '" text-anchor="middle" font-size="' + size + '" font-weight="900" fill="' + (fill || '#fff') +
-      '" stroke="' + O + '" stroke-width="' + Math.max(2.4, size / 5) + '" stroke-linejoin="round" paint-order="stroke">' + s + '</text>';
-  }
-  function spark(x, y, r, fill) {
-    return '<path d="M' + x + ' ' + (y - r) + ' Q' + (x + r * 0.18) + ' ' + (y - r * 0.18) + ' ' + (x + r) + ' ' + y + ' Q' + (x + r * 0.18) + ' ' + (y + r * 0.18) + ' ' + x + ' ' + (y + r) +
-      ' Q' + (x - r * 0.18) + ' ' + (y + r * 0.18) + ' ' + (x - r) + ' ' + y + ' Q' + (x - r * 0.18) + ' ' + (y - r * 0.18) + ' ' + x + ' ' + (y - r) + 'Z" fill="' + (fill || '#fff') + '"/>';
-  }
-  var S = ' stroke="' + O + '" stroke-width="' + SW + '" stroke-linejoin="round" stroke-linecap="round"';
+  function svg(body, cls) { return '<svg class="sym-svg illus ' + (cls || '') + '" viewBox="0 0 100 100" aria-hidden="true">' + body + '</svg>'; }
 
-  /* Chubby cartoon airliner, nose right, centred at 0,0, ~84 wide.
+  // Framed tile: jewel panel, vignette, bevelled metal frame.
+  var TILES = {
+    low: ['p-sapphire', 'm-silver'], high: ['p-crimson', 'm-gold'], wild: ['p-violet', 'm-gold'], sky: ['p-sky', 'm-silver'],
+    navy: ['p-navy', 'm-silver'], rose: ['p-rose', 'm-gold'], teal: ['p-teal', 'm-silver'], gold: ['p-gold', 'm-gold'],
+    red: ['p-red', 'm-gold'], green: ['p-green', 'm-silver']
+  };
+  function tile(kind) {
+    var t = TILES[kind];
+    return '<rect x="4" y="4" width="92" height="92" rx="14" fill="url(#' + t[0] + ')"/>' +
+      '<rect x="4" y="4" width="92" height="92" rx="14" fill="url(#vignette)"/>' +
+      '<rect x="5.6" y="5.6" width="88.8" height="88.8" rx="12.6" fill="none" stroke="url(#' + t[1] + ')" stroke-width="3.2"/>' +
+      '<rect x="8" y="8" width="84" height="84" rx="10.5" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="1"/>' +
+      '<rect x="4" y="4" width="92" height="92" rx="14" fill="none" stroke="#000" stroke-opacity=".6" stroke-width=".8"/>' +
+      '<path d="M16 7 H84" stroke="#fff" stroke-opacity=".55" stroke-width=".8" stroke-linecap="round"/>';
+  }
+  // Engraved lettering: soft drop shadow, metal fill, thin dark edge.
+  function txt(s, y, size, fill, x, edge) {
+    x = x || 50;
+    var common = ' x="' + x + '" text-anchor="middle" font-size="' + size + '" font-weight="800" letter-spacing=".02em"';
+    return '<text' + common + ' y="' + (y + size * 0.09) + '" fill="#000" fill-opacity=".6">' + s + '</text>' +
+      '<text' + common + ' y="' + y + '" fill="' + (fill || 'url(#t-gold)') + '" stroke="' + (edge || '#3a2205') + '" stroke-width="' + Math.max(0.8, size / 12) + '" stroke-linejoin="round" paint-order="stroke">' + s + '</text>';
+  }
+  // Dark plaque behind a value, so it reads over any art.
+  function plaque(y, w, h) {
+    return '<rect x="' + (50 - w / 2) + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + h / 2 + '" fill="#06091a" fill-opacity=".62" stroke="url(#m-gold)" stroke-width=".9"/>';
+  }
+  function glint(x, y, r) {
+    return '<circle cx="' + x + '" cy="' + y + '" r="' + r * 0.9 + '" fill="url(#glint)"/>' +
+      '<path d="M' + (x - r) + ' ' + y + ' H' + (x + r) + ' M' + x + ' ' + (y - r) + ' V' + (y + r) + '" stroke="#fff" stroke-width=".7" stroke-linecap="round"/>';
+  }
+  function floorShadow(cx, cy, rx, ry) { return '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + rx + '" ry="' + ry + '" fill="url(#shadow)"/>'; }
+  // Enlarges the art a little where a symbol has no caption.
+  function fit(body, s, dy) { return '<g transform="translate(50 ' + (50 + (dy || 0)) + ') scale(' + (s || 1.12) + ') translate(-50 -50)">' + body + '</g>'; }
+
+  /* Airliner, nose right, centred at 0,0, ~92 wide. A320-family proportions.
    * [ART PLACEHOLDER] Fictional livery; no airline branding. */
   function airliner(tail) {
-    return '<path d="M-6 2 L-24 22 L-12 22 L12 4Z" fill="url(#c-grey)"' + S + '/>' +                       // far wing
-      '<path d="M-42 -2 Q-44 -12 -34 -12 L26 -12 Q44 -12 46 0 Q44 12 26 12 L-34 12 Q-44 12 -42 -2Z" fill="url(#c-white)"' + S + '/>' +
-      '<path d="M-34 -10 L-44 -32 L-30 -32 L-18 -10Z" fill="' + (tail || '#ff5d5d') + '"' + S + '/>' +   // tail fin
-      '<path d="M32 -9 Q40 -8 43 -2 L34 -2 Z" fill="#2d3a6b" stroke="' + O + '" stroke-width="2" stroke-linejoin="round"/>' + // cockpit glass
-      '<g fill="#5bb8ff" stroke="' + O + '" stroke-width="1.4">' + [-26, -17, -8, 1, 10, 19].map(function (x) { return '<circle cx="' + x + '" cy="-3" r="2.6"/>'; }).join('') + '</g>' +
-      '<path d="M-38 4 L40 4" stroke="' + (tail || '#ff5d5d') + '" stroke-width="2.4"/>' +
-      '<path d="M-4 4 L-22 26 L-8 26 L14 6Z" fill="url(#c-grey)"' + S + '/>' +                         // near wing
-      '<rect x="-12" y="12" width="18" height="9" rx="4.5" fill="url(#c-grey)"' + S + '/>' +             // engine
-      '<path d="M-28 -9 Q-10 -12 20 -10" stroke="#fff" stroke-width="2.4" fill="none" opacity=".9"/>';   // shine
+    tail = tail || '#c8282f';
+    var win = '';
+    for (var x = -28; x <= 26; x += 4.2) win += '<rect x="' + x.toFixed(1) + '" y="-3.6" width="1.9" height="2.4" rx=".7"/>';
+    return '<path d="M2 -3 L-12 -17 L-6 -17 L14 -4Z" fill="url(#c-grey)"' + INK + '/>' +                                     // far wing
+      '<path d="M-38 -2 L-47 -9 L-42 -9 L-32 -3Z" fill="url(#c-grey)"' + INK + '/>' +                                          // far stabiliser
+      '<path d="M-45 0 Q-47 -6 -38 -7 L28 -7 Q41 -7 46 -1 Q43 6 30 6.5 L-36 6.5 Q-44 6 -45 0Z" fill="url(#c-white)"' + INK + '/>' +
+      '<path d="M-34 -6.5 L-45 -27 L-37.5 -27 L-23 -6.5Z" fill="' + tail + '"' + INK + '/>' +                              // fin
+      '<path d="M-37 -24 L-31 -12" stroke="#fff" stroke-opacity=".35" stroke-width="1.6" stroke-linecap="round"/>' +
+      '<path d="M-42 2.2 L40 2.2" stroke="' + tail + '" stroke-width="1.3"/>' +                                                // cheatline
+      '<g fill="#22304f">' + win + '</g>' +
+      '<path d="M35 -5.6 Q40.5 -4.8 43.2 -2.2 L36.5 -2.2 Z" fill="#1b2440"/>' +                                               // flight deck glass
+      '<path d="M-26 -5.6 Q0 -7.4 26 -5.6" stroke="#fff" stroke-width="1.1" fill="none" stroke-opacity=".9"/>' +             // top light
+      '<path d="M-1 3 L-24 23 L-16 23 L15 5Z" fill="url(#c-grey)"' + INK + '/>' +                                             // near wing
+      '<path d="M-16 23 L-24 23" stroke="#fff" stroke-opacity=".6" stroke-width=".8"/>' +
+      '<path d="M-38 1 L-48 8 L-43 8 L-32 2Z" fill="url(#c-grey)"' + INK + '/>' +                                              // near stabiliser
+      '<rect x="-9" y="8.5" width="16" height="7" rx="3.5" fill="url(#c-grey)"' + INK + '/>' +                                // engine
+      '<ellipse cx="6.6" cy="12" rx="1.6" ry="3" fill="#1b2440"/>';
   }
 
-  /* Cartoon Canada goose (the antagonist, but cute): big eye, cross brow. */
-  function gooseShape() {
+  /* Canada goose in flight (the antagonist): long black neck, white
+   * chinstrap, grey-brown body, a faintly determined brow. */
+  function gooseShape(wingClass) {
     return '<g>' +
-      '<path d="M-30 6 L-40 0 L-38 12Z" fill="#2a2530"' + S + '/>' +                                     // tail
-      '<ellipse cx="-6" cy="8" rx="26" ry="15" fill="url(#c-brown)"' + S + '/>' +                       // body
-      '<ellipse cx="-4" cy="14" rx="16" ry="7" fill="#f3e6cf"/>' +                                       // belly
-      '<path d="M-14 2 Q-34 -30 -6 -30 Q2 -14 4 0Z" fill="#8a5f3a"' + S + '/>' +                         // wing up
-      '<path d="M-18 -12 Q-10 -14 -6 -20 M-16 -4 Q-6 -6 -2 -12" stroke="' + O + '" stroke-width="2" fill="none" stroke-linecap="round"/>' +
-      '<path d="M14 4 Q24 -6 22 -22" stroke="' + O + '" stroke-width="12" fill="none" stroke-linecap="round"/>' +
-      '<path d="M14 4 Q24 -6 22 -22" stroke="#2a2530" stroke-width="6.5" fill="none" stroke-linecap="round"/>' + // neck
-      '<ellipse cx="25" cy="-26" rx="10" ry="8" fill="#2a2530"' + S + '/>' +                             // head
-      '<path d="M19 -22 Q23 -16 29 -20 Q25 -21 21 -26Z" fill="#fff"/>' +                                 // chinstrap
-      '<path d="M33 -28 L44 -25 L33 -21Z" fill="#2a2530"' + S + '/>' +                                   // bill
-      '<circle cx="27" cy="-29" r="4.2" fill="#fff" stroke="' + O + '" stroke-width="1.6"/><circle cx="28.4" cy="-28.6" r="2" fill="' + O + '"/>' +
-      '<path d="M22 -35 L32 -32" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>' +            // brow
-      '<path d="M-8 22 L-10 30 M2 22 L2 30" stroke="#ff9a3c" stroke-width="3" stroke-linecap="round"/>' +
+      '<path d="M-6 4 Q-26 22 -36 16 Q-22 12 -10 0Z" fill="#4b3b2f"' + INK + '/>' +                                          // far wing (down)
+      '<path d="M-28 6 L-40 2 L-39 10 L-28 11Z" fill="#20191a"' + INK + '/><path d="M-30 10 L-38 12 L-29 13Z" fill="#f3efe6"/>' + // tail
+      '<path d="M-30 8 Q-28 -2 -6 -2 Q14 -2 20 4 Q16 14 -2 15 Q-24 16 -30 8Z" fill="url(#c-brown)"' + INK + '/>' +             // body
+      '<path d="M4 2 Q18 1 20 5 Q16 13 2 14 Q8 8 4 2Z" fill="#e4d8c3" fill-opacity=".9"/>' +                                   // breast
+      '<path d="M-22 6 q3 -2 6 0 M-15 9 q3 -2 6 0 M-8 6 q3 -2 6 0 M-18 12 q3 -2 6 0" stroke="#fff" stroke-opacity=".28" stroke-width=".9" fill="none"/>' +
+      '<g' + (wingClass ? ' class="' + wingClass + '"' : '') + '><path d="M-14 1 Q-28 -26 -8 -36 Q-2 -22 8 -1Z" fill="url(#c-brown)"' + INK + '/>' + // near wing (up)
+      '<path d="M-8 -36 Q-14 -30 -18 -22 M-6 -30 Q-12 -22 -14 -12 M-2 -22 Q-6 -14 -6 -4" stroke="#2b2119" stroke-opacity=".55" stroke-width="1" fill="none"/>' +
+      '<path d="M-11 -34 Q-24 -26 -24 -12" stroke="#2b2119" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-opacity=".7"/></g>' +
+      '<path d="M15 3 Q24 -4 27 -15" stroke="' + O + '" stroke-opacity=".8" stroke-width="7.4" fill="none" stroke-linecap="round"/>' +
+      '<path d="M15 3 Q24 -4 27 -15" stroke="#1d1a1c" stroke-width="5.4" fill="none" stroke-linecap="round"/>' +            // neck
+      '<ellipse cx="30" cy="-18" rx="6.6" ry="4.6" fill="#1d1a1c"' + INK + '/>' +                                             // head
+      '<path d="M26 -15.5 Q29 -12 33 -14.5 Q30 -15 28 -18Z" fill="#f6f2ea"/>' +                                               // chinstrap
+      '<path d="M36 -19.6 L43 -17.6 L36 -15.6Z" fill="#141214"' + INK + '/>' +                                                // bill
+      '<circle cx="32.2" cy="-19.4" r="1.15" fill="#e9d9a8"/><circle cx="32.4" cy="-19.6" r=".55" fill="#000"/>' +
+      '<path d="M30.2 -21.6 L34.2 -20.6" stroke="#5a5a62" stroke-width=".9" stroke-linecap="round"/>' +                        // brow
+      '<path d="M28 -21.4 Q31 -23 34 -21.6" stroke="#fff" stroke-opacity=".35" stroke-width=".7" fill="none"/>' +
       '</g>';
   }
 
-  /* Friendly cartoon Captain bust (COLLECT symbol, loading screen).
-   * [ART PLACEHOLDER] Respectful likeness: white hair, white moustache,
-   * calm eyes, 2009 captain's uniform. */
-  function bust() {
-    return '<g>' +
-      '<path d="M-36 60 Q-36 30 -12 26 L12 26 Q36 30 36 60Z" fill="url(#c-navy)"' + S + '/>' +
-      '<path d="M-10 26 L0 46 L10 26Z" fill="#fff"' + S + '/>' +
-      '<path d="M-3 30 L0 50 L3 30Z" fill="#2b3566"/>' +
-      '<path d="M-30 34 L-16 34 M30 34 L16 34" stroke="url(#c-gold)" stroke-width="4"/>' +
-      '<path d="M8 40 C12 38 16 38 20 39 C16 41 12 42 9 43Z" fill="url(#c-gold)" stroke="' + O + '" stroke-width="1"/>' +
-      '<rect x="-7" y="14" width="14" height="13" fill="url(#c-skin)"' + S + '/>' +
-      '<ellipse cx="-19" cy="2" rx="4" ry="6" fill="url(#c-skin)"' + S + '/><ellipse cx="19" cy="2" rx="4" ry="6" fill="url(#c-skin)"' + S + '/>' +
-      '<ellipse cx="0" cy="0" rx="19" ry="21" fill="url(#c-skin)"' + S + '/>' +
-      '<path d="M-19 -2 Q-22 -24 0 -24 Q22 -24 19 -2 Q16 -14 4 -15 Q-6 -10 -14 -14 Q-17 -10 -19 -2Z" fill="url(#c-white)"' + S + '/>' +
-      '<path d="M-9 -5 Q-6 -7 -3 -5 M3 -5 Q6 -7 9 -5" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>' +
-      '<g fill="' + O + '"><ellipse cx="-6" cy="0" rx="2.2" ry="2.6"/><ellipse cx="6" cy="0" rx="2.2" ry="2.6"/></g>' +
-      '<g fill="#fff"><circle cx="-5.2" cy="-1" r=".8"/><circle cx="6.8" cy="-1" r=".8"/></g>' +
-      '<path d="M0 2 Q-2 7 1 8" stroke="#c98a6a" stroke-width="2" fill="none" stroke-linecap="round"/>' +
-      '<path d="M-12 12 Q-6 7 0 9.5 Q6 7 12 12 Q7 16.5 0 14 Q-7 16.5 -12 12Z" fill="#fff" stroke="' + O + '" stroke-width="1.6" stroke-linejoin="round"/>' + // moustache
-      '<path d="M-4 16 Q0 18 4 16" stroke="#a5624a" stroke-width="1.8" fill="none" stroke-linecap="round"/>' +
-      '</g>';
+  /* Captain bust (COLLECT symbol, loading screen).
+   * [ART PLACEHOLDER] Respectful likeness: short white hair, white
+   * moustache, calm eyes, 2009 captain's uniform with four stripes. */
+  function bust() { return '<g>' + bustBody() + head() + '</g>'; }
+  function bustBody() {
+    return '' +
+      '<path d="M-38 62 Q-38 32 -13 27 L13 27 Q38 32 38 62Z" fill="url(#c-navy)"' + INK + '/>' +
+      '<path d="M-34 36 L-20 33 M-35 40 L-21 37 M-36 44 L-22 41 M34 36 L20 33 M35 40 L21 37 M36 44 L22 41" stroke="url(#m-gold)" stroke-width="1.8" stroke-linecap="round"/>' +
+      '<path d="M-10 27 L0 47 L10 27Z" fill="url(#c-white)"' + INK + '/>' +
+      '<path d="M-2.6 31 L0 52 L2.6 31 L0 29Z" fill="#1b2347"/>' +
+      '<path d="M-10 27 L-15 50 L0 47Z M10 27 L15 50 L0 47Z" fill="#26377a"' + INK + '/>' +
+      '<path d="M7 40 C11 38 15 38 19 39 C15 41 11 42 8 43Z" fill="url(#m-gold)" stroke="#5a3a08" stroke-width=".6"/>';
+  }
+  function head() {
+    return '' +
+      '<path d="M-6 12 L6 12 L7 28 L-7 28Z" fill="url(#c-skin)"' + INK + '/>' +
+      '<path d="M-6 22 Q0 26 6 22" stroke="#b97a5a" stroke-opacity=".5" stroke-width="1.2" fill="none"/>' +
+      '<ellipse cx="-16.6" cy="1" rx="3.2" ry="5.4" fill="url(#c-skin)"' + INK + '/><ellipse cx="16.6" cy="1" rx="3.2" ry="5.4" fill="url(#c-skin)"' + INK + '/>' +
+      '<path d="M-16 -4 Q-17 11 -9 18 Q0 24 9 18 Q17 11 16 -4 Q15 -20 0 -21 Q-15 -20 -16 -4Z" fill="url(#c-skin)"' + INK + '/>' +
+      '<path d="M-15 2 Q-13 12 -7 17 M15 2 Q13 12 7 17" stroke="#c48262" stroke-opacity=".45" stroke-width="2.2" fill="none" stroke-linecap="round"/>' + // jaw shading
+      '<path d="M-16.4 -3 Q-18 -16 -8 -21 Q2 -25 12 -20 Q18 -15 16.4 -3 Q15 -11 10 -14 Q2 -12 -4 -15 Q-12 -12 -16.4 -3Z" fill="url(#c-hair)"' + INK + '/>' +
+      '<path d="M-10 -18 Q-4 -20 2 -18 M-6 -21 Q2 -22 8 -19" stroke="#9aa2b0" stroke-width=".7" fill="none"/>' +
+      '<path d="M-11 -6.4 Q-7 -8.6 -3 -6.8 M3 -6.8 Q7 -8.6 11 -6.4" stroke="#e8ebf0" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
+      '<path d="M-11 -6.4 Q-7 -8.6 -3 -6.8 M3 -6.8 Q7 -8.6 11 -6.4" stroke="#8d95a3" stroke-width=".6" fill="none"/>' +
+      '<path d="M-10 -2 Q-6.6 -4.4 -3.2 -2 Q-6.6 -0.6 -10 -2Z M3.2 -2 Q6.6 -4.4 10 -2 Q6.6 -0.6 3.2 -2Z" fill="#fff"/>' +
+      '<circle cx="-6.4" cy="-2.1" r="1.35" fill="#4f6b84"/><circle cx="6.6" cy="-2.1" r="1.35" fill="#4f6b84"/>' +
+      '<circle cx="-6.4" cy="-2.1" r=".6" fill="#111"/><circle cx="6.6" cy="-2.1" r=".6" fill="#111"/>' +
+      '<path d="M-10.4 -2.2 Q-6.6 -4.8 -3 -2.2 M3 -2.2 Q6.6 -4.8 10.4 -2.2" stroke="#3a2a24" stroke-width=".8" fill="none"/>' +
+      '<path d="M0 -1 Q-1.2 5 -2.4 7 Q0 8.4 2.4 7" stroke="#b9775a" stroke-width="1.1" fill="none" stroke-linecap="round"/>' +
+      '<path d="M-10.5 12 Q-5 8 0 9.6 Q5 8 10.5 12 Q6 14.6 0 13 Q-6 14.6 -10.5 12Z" fill="url(#c-hair)" stroke="#8d95a3" stroke-width=".7"/>' + // moustache
+      '<path d="M-6 11 l1 1.6 M-3 10.4 l.6 1.8 M3 10.4 l-.6 1.8 M6 11 l-1 1.6" stroke="#9aa2b0" stroke-width=".5"/>' +
+      '<path d="M-4 15.6 Q0 17 4 15.6" stroke="#9c5a45" stroke-width="1.1" fill="none" stroke-linecap="round"/>' +
+      '<path d="M-12 8 Q-11 12 -9 14 M12 8 Q11 12 9 14" stroke="#c48262" stroke-opacity=".5" stroke-width=".8" fill="none"/>';
   }
 
   function skyline(color, base) {
-    var xs = [8, 16, 23, 32, 40, 47, 56, 63, 71, 79, 86], hs = [12, 20, 14, 28, 18, 34, 22, 15, 26, 13, 18], s = '<g fill="' + color + '" stroke="' + O + '" stroke-width="2" stroke-linejoin="round">';
-    xs.forEach(function (x, i) { s += '<rect x="' + x + '" y="' + (base - hs[i]) + '" width="' + (i % 3 === 1 ? 7 : 8) + '" height="' + hs[i] + '" rx="1"/>'; });
+    var xs = [8, 16, 23, 32, 40, 47, 56, 63, 71, 79, 86], hs = [12, 20, 14, 28, 18, 34, 22, 15, 26, 13, 18], s = '<g fill="' + color + '">';
+    xs.forEach(function (x, i) { s += '<rect x="' + x + '" y="' + (base - hs[i]) + '" width="' + (i % 3 === 1 ? 7 : 8) + '" height="' + hs[i] + '"/>'; });
+    s += '</g><g fill="#ffe7a0" fill-opacity=".55">';
+    xs.forEach(function (x, i) { if (i % 2) for (var wy = base - hs[i] + 3; wy < base - 2; wy += 4) s += '<rect x="' + (x + 2) + '" y="' + wy + '" width="1.4" height="1.4"/><rect x="' + (x + 4.4) + '" y="' + wy + '" width="1.4" height="1.4"/>'; });
     return s + '</g>';
   }
-  function waves(y, fill) {
-    return '<g clip-path="url(#c-tile)"><path d="M5 ' + y + ' q7.5 -6 15 0 t15 0 t15 0 t15 0 t15 0 t15 0 L95 95 L5 95Z" fill="' + fill + '" stroke="' + O + '" stroke-width="2.6" stroke-linejoin="round"/>' +
-      '<path d="M12 ' + (y + 9) + ' q4 -3 8 0 M42 ' + (y + 12) + ' q4 -3 8 0 M70 ' + (y + 8) + ' q4 -3 8 0" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" opacity=".8"/></g>';
+  function water(y, fill) {
+    return '<g clip-path="url(#c-tile)"><rect x="5" y="' + y + '" width="90" height="' + (95 - y) + '" fill="' + fill + '"/>' +
+      '<path d="M10 ' + (y + 5) + ' h12 M30 ' + (y + 9) + ' h16 M58 ' + (y + 6) + ' h10 M74 ' + (y + 12) + ' h12 M18 ' + (y + 15) + ' h14 M48 ' + (y + 18) + ' h18" stroke="#fff" stroke-opacity=".35" stroke-width="1" stroke-linecap="round"/></g>';
   }
 
   var SYMBOL_ART = {
-    // [ART PLACEHOLDER] Quick Reference Handbook clipboard with big green checks.
+    // [ART PLACEHOLDER] Quick Reference Handbook on a clipboard, items ticked.
     QRH: function () {
-      var check = function (y) { return '<path d="M33 ' + y + ' l5 5 l10 -11" stroke="' + O + '" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M33 ' + y + ' l5 5 l10 -11" stroke="#3fd46e" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'; };
-      return svg(tile('c-blue') +
-        '<rect x="25" y="18" width="50" height="62" rx="8" fill="url(#c-white)"' + S + '/>' +
-        '<rect x="37" y="12" width="26" height="12" rx="5" fill="url(#c-grey)"' + S + '/>' +
-        check(36) + check(52) + check(68) +
-        '<g fill="#b9c4d6"><rect x="52" y="33" width="16" height="5" rx="2.5"/><rect x="52" y="49" width="16" height="5" rx="2.5"/><rect x="52" y="65" width="12" height="5" rx="2.5"/></g>' +
-        txt('QRH', 92, 13));
+      var row = function (y) {
+        return '<path d="M31 ' + y + ' l3.6 3.6 l7 -8" stroke="#1d8a4a" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>' +
+          '<path d="M46 ' + (y + 0.6) + ' H70 M46 ' + (y + 4.6) + ' H64" stroke="#7d8798" stroke-width="1.4" stroke-linecap="round"/>';
+      };
+      return svg(tile('low') + fit(
+        floorShadow(52, 86, 30, 5) +
+        '<rect x="22" y="16" width="56" height="70" rx="5" fill="url(#c-wood)"' + INK + '/>' +
+        '<rect x="27" y="22" width="46" height="60" rx="1.5" fill="url(#c-white)"' + INK + '/>' +
+        '<text x="50" y="33" text-anchor="middle" font-size="7" font-weight="800" fill="#b3261e" letter-spacing=".08em">QRH</text>' +
+        '<path d="M33 36 H67" stroke="#b3261e" stroke-width=".8"/>' +
+        row(44) + row(56) + row(68) +
+        '<path d="M38 12 H62 Q64 12 64 14 V22 H36 V14 Q36 12 38 12Z" fill="url(#m-silver)"' + INK + '/>' +
+        '<circle cx="50" cy="16" r="2.2" fill="#3a4256"/>', 1.04, 0));
     },
-    // [ART PLACEHOLDER] Chunky gold pilot wings with a red star badge.
+    // [ART PLACEHOLDER] Gold pilot wings with an enamel shield.
     WNG: function () {
-      var wing = '<path d="M44 48 C34 36 18 32 8 36 C12 40 14 42 18 44 C13 46 11 48 11 52 C17 54 22 55 26 55 C22 57 20 59 20 62 C30 62 38 58 44 54Z" fill="url(#c-gold)"' + S + '/>' +
-        '<path d="M16 41 L34 44 M18 50 L36 51 M24 58 L38 56" stroke="#c07a00" stroke-width="2" stroke-linecap="round"/>';
-      return svg(tile('c-blue') + wing + '<g transform="translate(100 0) scale(-1 1)">' + wing + '</g>' +
-        '<circle cx="50" cy="50" r="13" fill="url(#c-red)"' + S + '/>' + spark(50, 50, 8, '#fff') +
-        txt('WINGS', 88, 13));
+      var wing = '<path d="M44 48 C34 36 18 31 6 35 C10 39 13 41 17 43 C12 45 9 48 10 52 C16 54 21 55 25 55 C21 57 19 59 20 62 C30 62 38 58 44 54Z" fill="url(#c-gold)"' + INK + '/>' +
+        '<path d="M14 39 L34 43 M13 45 L34 47 M14 51 L36 51 M22 57 L38 55" stroke="#8a5a10" stroke-width="1" stroke-linecap="round"/>' +
+        '<path d="M10 36 C20 33 32 36 42 46" stroke="#fff6cf" stroke-width=".9" fill="none" stroke-opacity=".8"/>';
+      return svg(tile('low') + fit(
+        floorShadow(50, 72, 34, 5) +
+        wing + '<g transform="translate(100 0) scale(-1 1)">' + wing + '</g>' +
+        '<path d="M50 36 L61 40 Q61 56 50 62 Q39 56 39 40Z" fill="url(#m-silver)"' + INK + '/>' +
+        '<path d="M50 39.5 L58 42.4 Q58 54 50 58.6 Q42 54 42 42.4Z" fill="#23408f"/>' +
+        '<path d="M50 43 l1.6 3.4 3.7 .4 -2.8 2.5 .8 3.6 -3.3 -1.9 -3.3 1.9 .8 -3.6 -2.8 -2.5 3.7 -.4Z" fill="url(#t-gold)"/>' +
+        glint(30, 38, 4), 0.94, 0));
     },
-    // [ART PLACEHOLDER] Attitude indicator ball with a yellow aircraft chevron.
+    // [ART PLACEHOLDER] Attitude indicator: sky over ground, aircraft symbol.
     ATT: function () {
-      return svg(tile('c-blue') +
-        '<clipPath id="c-attclip"><circle cx="50" cy="45" r="27"/></clipPath>' +
-        '<g clip-path="url(#c-attclip)" transform="rotate(-14 50 45)"><rect x="10" y="0" width="80" height="45" fill="#4cb8ff"/><rect x="10" y="45" width="80" height="50" fill="#c27a3a"/>' +
-        '<line x1="10" y1="45" x2="90" y2="45" stroke="#fff" stroke-width="3"/><path d="M41 36 H59 M44 28 H56" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></g>' +
-        '<circle cx="50" cy="45" r="27" fill="none" stroke="' + O + '" stroke-width="5"/><circle cx="50" cy="45" r="29.5" fill="none" stroke="url(#c-grey)" stroke-width="2"/>' +
-        '<path d="M30 46 h13 l7 6 l7 -6 h13" fill="none" stroke="' + O + '" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>' +
-        '<path d="M30 46 h13 l7 6 l7 -6 h13" fill="none" stroke="#ffd83a" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>' +
-        txt('ATTITUDE', 91, 11));
+      return svg(tile('low') + fit(
+        '<circle cx="50" cy="48" r="33" fill="url(#c-dark)"' + INK + '/>' +
+        '<circle cx="50" cy="48" r="31" fill="none" stroke="url(#m-silver)" stroke-width="2.4"/>' +
+        '<g clip-path="url(#c-att)"><g transform="rotate(-14 50 48)"><rect x="10" y="0" width="80" height="48" fill="url(#c-sky-glass)"/><rect x="10" y="48" width="80" height="52" fill="url(#c-ground)"/>' +
+        '<line x1="10" y1="48" x2="90" y2="48" stroke="#fff" stroke-width="1.6"/>' +
+        '<path d="M43 40 H57 M45.5 32 H54.5 M43 56 H57 M45.5 64 H54.5" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/></g></g>' +
+        '<path d="M28 48.5 h13 l9 6 l9 -6 h13" fill="none" stroke="#141a30" stroke-width="4.6" stroke-linejoin="round" stroke-linecap="round"/>' +
+        '<path d="M28 48.5 h13 l9 6 l9 -6 h13" fill="none" stroke="#ffcd2e" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>' +
+        '<circle cx="50" cy="48" r="1.8" fill="#ffcd2e" stroke="#141a30" stroke-width=".8"/>' +
+        '<path d="M28 32 Q38 21 54 20" stroke="#fff" stroke-opacity=".45" stroke-width="2.2" fill="none" stroke-linecap="round"/>', 1.1, 0));
     },
-    // [ART PLACEHOLDER] Big-faced altimeter reading ~2,800 ft.
+    // [ART PLACEHOLDER] Barometric altimeter, black face, reading ~2,800 ft.
     ALT: function () {
-      var t = '';
-      for (var i = 0; i < 10; i++) { var a = i * 36 * Math.PI / 180; t += '<line x1="' + (50 + 21 * Math.sin(a)).toFixed(1) + '" y1="' + (45 - 21 * Math.cos(a)).toFixed(1) + '" x2="' + (50 + 25 * Math.sin(a)).toFixed(1) + '" y2="' + (45 - 25 * Math.cos(a)).toFixed(1) + '" stroke="' + O + '" stroke-width="3" stroke-linecap="round"/>'; }
-      var hand = function (deg, len, w, col) { var a = deg * Math.PI / 180; return '<line x1="50" y1="45" x2="' + (50 + len * Math.sin(a)).toFixed(1) + '" y2="' + (45 - len * Math.cos(a)).toFixed(1) + '" stroke="' + O + '" stroke-width="' + (w + 3) + '" stroke-linecap="round"/><line x1="50" y1="45" x2="' + (50 + len * Math.sin(a)).toFixed(1) + '" y2="' + (45 - len * Math.cos(a)).toFixed(1) + '" stroke="' + col + '" stroke-width="' + w + '" stroke-linecap="round"/>'; };
-      return svg(tile('c-blue') +
-        '<circle cx="50" cy="45" r="30" fill="url(#c-white)" stroke="' + O + '" stroke-width="4"/>' + t +
-        hand(288, 20, 3.5, '#3a4a8f') + hand(101, 12, 4.5, '#ff5d5d') +
-        '<circle cx="50" cy="45" r="4" fill="url(#c-gold)" stroke="' + O + '" stroke-width="2"/>' +
-        txt('ALT', 91, 13));
+      var t = '', n = '';
+      for (var i = 0; i < 50; i++) {
+        var a = i * 7.2 * Math.PI / 180, r1 = i % 5 ? 25.5 : 23;
+        t += '<line x1="' + (50 + r1 * Math.sin(a)).toFixed(1) + '" y1="' + (48 - r1 * Math.cos(a)).toFixed(1) + '" x2="' + (50 + 27.5 * Math.sin(a)).toFixed(1) + '" y2="' + (48 - 27.5 * Math.cos(a)).toFixed(1) + '" stroke="#e9edf3" stroke-width="' + (i % 5 ? 0.6 : 1.3) + '"/>';
+      }
+      for (i = 0; i < 10; i++) { var b = i * 36 * Math.PI / 180; n += '<text x="' + (50 + 18.6 * Math.sin(b)).toFixed(1) + '" y="' + (48 - 18.6 * Math.cos(b) + 2.6).toFixed(1) + '" text-anchor="middle" font-size="7" font-weight="700" fill="#e9edf3">' + i + '</text>'; }
+      var hand = function (deg, len, w, col) { var a = deg * Math.PI / 180; return '<line x1="50" y1="48" x2="' + (50 + len * Math.sin(a)).toFixed(1) + '" y2="' + (48 - len * Math.cos(a)).toFixed(1) + '" stroke="' + col + '" stroke-width="' + w + '" stroke-linecap="round"/>'; };
+      return svg(tile('low') + fit(
+        '<circle cx="50" cy="48" r="34" fill="url(#m-silver)"' + INK + '/>' +
+        '<circle cx="50" cy="48" r="30.5" fill="url(#c-dark)" stroke="#000" stroke-width="1"/>' + t + n +
+        '<rect x="44" y="53" width="12" height="6" rx="1" fill="#0b0e18" stroke="#5f6a80" stroke-width=".5"/><text x="50" y="57.6" text-anchor="middle" font-size="4.4" font-weight="700" fill="#e9edf3">2800</text>' +
+        hand(288, 23, 1.8, '#f3f5f8') + hand(101, 14, 3, '#f3f5f8') +
+        '<circle cx="50" cy="48" r="2.6" fill="url(#m-silver)" stroke="#000" stroke-width=".6"/>' +
+        '<path d="M26 34 Q36 20 54 18" stroke="#fff" stroke-opacity=".4" stroke-width="2.4" fill="none" stroke-linecap="round"/>', 1.08, 0));
     },
-    // [ART PLACEHOLDER] Chubby commuter ferry on cartoon waves (unbranded).
+    // [ART PLACEHOLDER] Commuter ferry on the river (unbranded).
     FER: function () {
-      return svg(tile('c-orange') +
-        '<path d="M14 58 L86 58 L78 72 L22 72Z" fill="url(#c-white)"' + S + '/>' +
-        '<path d="M18 64 L82 64" stroke="#ff5d5d" stroke-width="3.5"/>' +
-        '<rect x="26" y="42" width="46" height="16" rx="5" fill="url(#c-white)"' + S + '/>' +
-        '<rect x="36" y="30" width="26" height="12" rx="4" fill="url(#c-white)"' + S + '/>' +
-        '<g fill="#5bb8ff" stroke="' + O + '" stroke-width="1.6">' + [32, 41, 50, 59, 66].map(function (x) { return '<circle cx="' + x + '" cy="50" r="3"/>'; }).join('') + '<rect x="41" y="33" width="16" height="5" rx="2"/></g>' +
-        waves(72, 'url(#c-water)') +
-        txt('FERRY', 24, 13, '#fff'));
+      return svg(tile('high') +
+        '<g clip-path="url(#c-tile)"><rect x="5" y="5" width="90" height="56" fill="url(#c-dusk)" fill-opacity=".55"/></g>' +
+        skyline('#3a2236', 60) + water(60, 'url(#c-water)') +
+        floorShadow(50, 72, 38, 4) +
+        '<path d="M12 56 L88 56 L80 71 L20 71Z" fill="url(#c-white)"' + INK + '/>' +
+        '<path d="M16 63 L84 63" stroke="#c8282f" stroke-width="2.2"/><path d="M18 66.5 L82 66.5" stroke="#23408f" stroke-width="1.2"/>' +
+        '<rect x="22" y="40" width="54" height="16" rx="2.5" fill="url(#c-white)"' + INK + '/>' +
+        '<rect x="34" y="29" width="30" height="11" rx="2" fill="url(#c-white)"' + INK + '/>' +
+        '<g fill="#1b2a4a">' + [26, 33, 40, 47, 54, 61, 68].map(function (x) { return '<rect x="' + x + '" y="45" width="5" height="5" rx="1"/>'; }).join('') + '<rect x="37" y="32" width="24" height="4" rx="1"/></g>' +
+        '<path d="M24 44 H74" stroke="#fff" stroke-opacity=".6" stroke-width=".7"/>' +
+        '<rect x="62" y="22" width="5" height="7" fill="url(#c-red)"' + INK + '/>' +
+        '<path d="M14 73 q8 -3 16 0 t16 0 t16 0 t16 0" stroke="#fff" stroke-opacity=".7" stroke-width="1.2" fill="none"/>');
     },
-    // [ART PLACEHOLDER] Puffy yellow life vest with whistle and straps.
+    // [ART PLACEHOLDER] Inflated life vest with whistle, light and straps.
     VST: function () {
-      return svg(tile('c-orange') +
-        '<path d="M28 18 Q38 22 44 30 L44 78 Q36 86 26 80 Q18 74 20 56 Q22 34 28 18Z" fill="url(#c-yellow)"' + S + '/>' +
-        '<path d="M72 18 Q62 22 56 30 L56 78 Q64 86 74 80 Q82 74 80 56 Q78 34 72 18Z" fill="url(#c-yellow)"' + S + '/>' +
-        '<path d="M28 18 Q50 28 72 18" fill="none"' + S + '/>' +
-        '<rect x="22" y="58" width="56" height="6" rx="3" fill="url(#c-grey)"' + S + '/>' +
-        '<circle cx="66" cy="38" r="4" fill="#ff5d5d"' + S + '/>' +
-        '<path d="M26 32 Q28 26 32 24" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".8"/>' +
-        txt('LIFE VEST', 94, 11));
+      return svg(tile('high') + fit(
+        floorShadow(50, 86, 30, 4.5) +
+        '<path d="M28 16 Q38 20 44 28 L44 78 Q36 86 26 80 Q17 73 19 55 Q21 32 28 16Z" fill="url(#c-yellow)"' + INK + '/>' +
+        '<path d="M72 16 Q62 20 56 28 L56 78 Q64 86 74 80 Q83 73 81 55 Q79 32 72 16Z" fill="url(#c-yellow)"' + INK + '/>' +
+        '<path d="M28 16 Q50 26 72 16" fill="none"' + INK + '/>' +
+        '<path d="M31 30 Q27 50 30 74 M69 30 Q73 50 70 74" stroke="#b86c00" stroke-opacity=".5" stroke-width="1" fill="none"/>' +
+        '<path d="M26 26 Q24 40 25 52" stroke="#fff" stroke-opacity=".65" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
+        '<rect x="20" y="58" width="60" height="5" rx="1.5" fill="url(#c-dark)"' + INK + '/>' +
+        '<rect x="45" y="56.5" width="10" height="8" rx="1.5" fill="url(#m-silver)"' + INK + '/>' +
+        '<rect x="62" y="34" width="6" height="8" rx="1.5" fill="url(#c-red)"' + INK + '/><circle cx="65" cy="33" r="2" fill="#fff" fill-opacity=".8"/>' +
+        '<path d="M36 40 L40 46" stroke="#555" stroke-width="1"/><rect x="34" y="45" width="7" height="3.4" rx="1.4" fill="url(#c-red)"' + INK + '/>', 1.04, 0));
     },
-    // [ART PLACEHOLDER] Cartoon control tower with a blinking beacon.
+    // [ART PLACEHOLDER] LaGuardia-style control tower at dusk (generic).
     TWR: function () {
-      return svg(tile('c-orange') +
-        '<path d="M14 28 q4 -6 10 -3 q4 -6 10 0 q5 1 3 6 h-22z" fill="#fff" opacity=".85"/>' +
-        '<rect x="42" y="42" width="16" height="40" rx="3" fill="url(#c-white)"' + S + '/>' +
-        '<path d="M30 30 L70 30 L64 46 L36 46Z" fill="url(#c-teal)"' + S + '/>' +
-        '<path d="M38 34 L62 34" stroke="#fff" stroke-width="2.5" opacity=".8"/>' +
-        '<rect x="34" y="22" width="32" height="8" rx="3" fill="url(#c-red)"' + S + '/>' +
-        '<line x1="50" y1="10" x2="50" y2="22" stroke="' + O + '" stroke-width="3"/>' +
-        '<circle cx="50" cy="10" r="4.5" fill="#ff4545"' + S + '/>' +
-        '<rect x="16" y="80" width="68" height="6" rx="3" fill="url(#c-grey)"' + S + '/>' +
-        txt('TOWER', 96, 11));
+      return svg(tile('high') +
+        '<g clip-path="url(#c-tile)"><rect x="5" y="5" width="90" height="90" fill="url(#c-dusk)" fill-opacity=".45"/></g>' +
+        floorShadow(50, 88, 26, 3) +
+        '<path d="M43 46 L57 46 L60 88 L40 88Z" fill="url(#c-white)"' + INK + '/>' +
+        '<path d="M50 46 L50 88" stroke="#8a96a8" stroke-width=".7"/>' +
+        '<path d="M30 28 L70 28 L64 46 L36 46Z" fill="url(#c-teal)"' + INK + '/>' +
+        '<path d="M38 30 L44 44 M50 30 L50 44 M62 30 L56 44" stroke="#063646" stroke-opacity=".6" stroke-width="1"/>' +
+        '<path d="M33 31 L46 31" stroke="#fff" stroke-opacity=".75" stroke-width="1.4" stroke-linecap="round"/>' +
+        '<rect x="32" y="22" width="36" height="6" rx="1.5" fill="url(#c-grey)"' + INK + '/>' +
+        '<rect x="34" y="46" width="32" height="4" rx="1" fill="url(#c-grey)"' + INK + '/>' +
+        '<path d="M50 9 L50 22 M46 13 L54 13" stroke="#3a4256" stroke-width="1.4"/>' +
+        '<circle cx="50" cy="8" r="5" fill="url(#glow-gold)"/><circle cx="50" cy="8.6" r="1.8" fill="#ff5240"/>' +
+        '<rect x="14" y="88" width="72" height="3" fill="#3a2a36"/>');
     },
-    // [ART PLACEHOLDER] Captain's cap: navy crown, gold braid, shiny visor.
+    // [ART PLACEHOLDER] Captain's cap: white cover, gold braid, gloss visor.
     CAP: function () {
-      return svg(tile('c-orange') +
-        '<path d="M14 40 Q50 12 86 40 Q84 50 76 56 L24 56 Q16 50 14 40Z" fill="url(#c-white)"' + S + '/>' +
-        '<path d="M22 54 L78 54 L76 66 L24 66Z" fill="url(#c-navy)"' + S + '/>' +
-        '<path d="M24 60 L76 60" stroke="url(#c-gold)" stroke-width="4"/>' +
-        '<path d="M20 66 Q50 82 80 66 Q72 76 50 78 Q28 76 20 66Z" fill="#141a33"' + S + '/>' +
-        '<path d="M30 70 Q50 76 66 70" stroke="#fff" stroke-width="2" fill="none" opacity=".6" stroke-linecap="round"/>' +
-        '<path d="M50 38 C42 33 34 33 28 35 C34 38 40 41 48 43Z M50 38 C58 33 66 33 72 35 C66 38 60 41 52 43Z" fill="url(#c-gold)" stroke="' + O + '" stroke-width="1.8"/>' +
-        '<circle cx="50" cy="41" r="6" fill="url(#c-gold)"' + S + '/>' +
-        txt('CAPTAIN', 93, 11));
+      return svg(tile('high') + fit(
+        floorShadow(50, 80, 34, 5) +
+        '<path d="M13 40 Q50 10 87 40 Q85 50 77 56 L23 56 Q15 50 13 40Z" fill="url(#c-white)"' + INK + '/>' +
+        '<path d="M22 32 Q50 18 78 32" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+        '<path d="M22 54 L78 54 L76 66 L24 66Z" fill="url(#c-navy)"' + INK + '/>' +
+        '<path d="M24 60 L76 60" stroke="url(#m-gold)" stroke-width="2.4"/>' +
+        '<path d="M20 66 Q50 81 80 66 Q72 76 50 78 Q28 76 20 66Z" fill="#0b0f20"' + INK + '/>' +
+        '<path d="M28 69.5 Q50 76 70 69.5" stroke="#fff" stroke-opacity=".45" stroke-width="1.2" fill="none" stroke-linecap="round"/>' +
+        '<path d="M26 66 Q38 70 50 70 M74 66 Q62 70 50 70" stroke="url(#m-gold)" stroke-width="1.4" fill="none"/>' +
+        '<path d="M50 39 C42 34 33 34 27 36 C33 39 40 42 48 44Z M50 39 C58 34 67 34 73 36 C67 39 60 42 52 44Z" fill="url(#c-gold)" stroke="#5a3a08" stroke-width=".7"/>' +
+        '<path d="M50 34 L56 37 Q56 45 50 48 Q44 45 44 37Z" fill="url(#c-gold)" stroke="#5a3a08" stroke-width=".7"/>' +
+        glint(58, 22, 4), 1.06, 0));
     },
-    // [ART PLACEHOLDER] "MY AIRCRAFT" yoke with sparkles. ("My aircraft." 15:27:23)
+    // [ART PLACEHOLDER] A320 side-stick with the takeover pushbutton.
+    // ("My aircraft." 15:27:23 — the Captain takes control.)
     WILD: function () {
-      return svg(tile('c-purple') +
-        '<circle cx="50" cy="38" r="26" fill="url(#c-glow)" opacity=".6"/>' +
-        '<path d="M20 26 Q20 14 32 14 L38 14 L41 24 L59 24 L62 14 L68 14 Q80 14 80 26 L80 40 Q80 50 70 50 L60 50 L56 44 L44 44 L40 50 L30 50 Q20 50 20 40Z" fill="url(#c-grey)"' + S + '/>' +
-        '<rect x="44" y="44" width="12" height="14" fill="url(#c-grey)"' + S + '/>' +
-        '<rect x="24" y="26" width="52" height="14" rx="5" fill="url(#c-gold)"' + S + '/>' +
-        '<text x="50" y="36.2" text-anchor="middle" font-size="7.6" font-weight="900" fill="' + O + '">MY AIRCRAFT</text>' +
-        txt('WILD', 84, 26, 'url(#c-gold)') +
-        spark(18, 60, 6) + spark(84, 58, 5) + spark(80, 12, 4));
+      return svg(tile('wild') +
+        '<circle cx="50" cy="40" r="32" fill="url(#glow-gold)" opacity=".45"/>' +
+        '<path d="M26 60 L74 60 L70 66 L30 66Z" fill="url(#c-dark)"' + INK + '/>' +
+        '<path d="M34 60 Q50 54 66 60" fill="#1a1f30"' + INK + '/>' +
+        '<path d="M44 58 Q42 44 40 30 Q39 16 50 12 Q61 14 60 26 Q59 36 56 44 Q55 52 56 58Z" fill="url(#c-dark)"' + INK + '/>' +
+        '<path d="M43 30 Q42 20 48 15" stroke="#fff" stroke-opacity=".35" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
+        '<ellipse cx="56" cy="19" rx="3.6" ry="2.6" fill="url(#c-red)"' + INK + '/>' +
+        '<path d="M58 34 L62 33 L62 40 L57 41Z" fill="#2a3042"' + INK + '/>' +
+        plaque(64, 54, 9) +
+        '<text x="50" y="70.6" text-anchor="middle" font-size="5.6" font-weight="800" letter-spacing=".12em" fill="#ffe39a">MY AIRCRAFT</text>' +
+        txt('WILD', 90, 20) +
+        glint(20, 20, 5) + glint(82, 30, 4));
     },
-    // [ART PLACEHOLDER] Cartoon Canada goose in flight, feathers flying.
+    // [ART PLACEHOLDER] Canada goose in flight. SCATTER.
     GOOSE: function () {
-      return svg(tile('c-sky') +
-        '<path d="M14 26 q4 -6 10 -3 q4 -6 10 0 q5 1 3 6 h-22z" fill="#fff"/>' +
-        '<g transform="translate(48 52) scale(.95)">' + gooseShape() + '</g>' +
-        '<path d="M78 70 q4 -6 8 -2 q-3 5 -8 2z M16 74 q4 -5 8 -1 q-3 4 -8 1z" fill="#fff" stroke="' + O + '" stroke-width="1.4"/>' +
-        txt('GOOSE', 92, 12), 'sym-goose');
+      return svg(tile('sky') +
+        '<path d="M12 26 q4 -5 10 -3 q4 -5 10 0 q5 1 3 5 h-22z M64 74 q3 -4 8 -2 q3 -4 8 0 q4 1 2 4 h-17z" fill="#fff" fill-opacity=".7"/>' +
+        '<g transform="translate(53 56) scale(.86)">' + gooseShape() + '</g>' +
+        txt('SCATTER', 91, 10, 'url(#t-white)', 50, '#123056'), 'sym-goose');
     },
-    // [ART PLACEHOLDER] Descending cartoon airliner + value. Main "dollar" symbol.
+    // [ART PLACEHOLDER] Descending airliner + value. Main "money" symbol.
     PLANE: function (cell, fmt) {
       var isJp = cell && cell.jp;
       var t = isJp ? root.HH_CONFIG.jackpots[cell.jp].name : (cell && cell.value != null ? fmt(cell.value) : '');
-      var size = isJp ? (t.length > 10 ? 9 : 12) : (t.length > 7 ? 15 : 19);
-      return svg(tile(isJp ? 'c-pink' : 'c-navy') +
-        '<path d="M10 20 L26 28 M8 30 L22 36 M14 12 L28 20" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".55"/>' +
-        '<g transform="translate(54 38) rotate(16) scale(.78)">' + airliner(isJp ? '#ffd23a' : '#ff5d5d') + '</g>' +
-        txt(t, 84, size, isJp ? '#fff' : 'url(#c-gold)'), 'sym-plane');
+      var size = isJp ? (t.length > 10 ? 8.4 : 11) : (t.length > 7 ? 14 : 17);
+      return svg(tile(isJp ? 'rose' : 'navy') +
+        '<path d="M8 24 L28 31 M10 34 L24 38 M16 14 L32 22" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-opacity=".4"/>' +
+        '<g transform="translate(53 40) rotate(14) scale(.74)">' + airliner(isJp ? '#e0a020' : '#c8282f') + '</g>' +
+        plaque(70, Math.min(84, t.length * size * 0.6 + 14), 20) +
+        txt(t, 85, size, isJp ? 'url(#t-white)' : 'url(#t-gold)', 50, isJp ? '#4a0d2a' : '#3a2205'), 'sym-plane');
     },
-    // [ART PLACEHOLDER] Gold "Miracle" medal on a ribbon: 155.
+    // [ART PLACEHOLDER] Gold medal on a ribbon, "155". FREE SPINS.
     MEDAL: function () {
-      return svg(tile('c-pink') +
-        '<path d="M34 8 L46 34 L38 36 Z" fill="#3b7bff"' + S + '/><path d="M66 8 L54 34 L62 36Z" fill="#ff4d6d"' + S + '/>' +
-        '<circle cx="50" cy="52" r="26" fill="url(#c-gold)"' + S + '/>' +
-        '<circle cx="50" cy="52" r="19" fill="none" stroke="#c07a00" stroke-width="2.4"/>' +
-        txt('155', 59, 17, '#fff') +
-        '<path d="M40 40 Q44 34 50 33" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".8"/>' +
-        spark(80, 26, 5) + spark(20, 72, 4) +
-        txt('FREE SPINS', 92, 11), 'sym-medal');
+      return svg(tile('rose') +
+        '<path d="M32 6 L46 34 L38 37 L26 10Z" fill="#23408f"' + INK + '/><path d="M36 7 L43 22" stroke="#fff" stroke-width="2.2" stroke-opacity=".8"/>' +
+        '<path d="M68 6 L54 34 L62 37 L74 10Z" fill="#b3261e"' + INK + '/><path d="M64 7 L57 22" stroke="#fff" stroke-width="2.2" stroke-opacity=".8"/>' +
+        '<circle cx="50" cy="50" r="24" fill="url(#c-gold)"' + INK + '/>' +
+        '<circle cx="50" cy="50" r="18.6" fill="none" stroke="#8a5a10" stroke-width="1.2"/>' +
+        '<path d="M35 56 Q33 46 38 38 M65 56 Q67 46 62 38" stroke="#8a5a10" stroke-width="1" fill="none" stroke-dasharray="2 1.6"/>' +
+        txt('155', 56, 15, 'url(#t-gold)') +
+        '<path d="M37 40 Q42 33 50 32" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-opacity=".75"/>' +
+        glint(76, 26, 4.5) +
+        plaque(78, 64, 13) + txt('FREE SPINS', 88, 9), 'sym-medal');
     },
-    // [ART PLACEHOLDER] Friendly cartoon Captain bust. COLLECT, reel 5 only.
+    // [ART PLACEHOLDER] Captain bust. COLLECT, reel 5 only.
     SULLY: function () {
-      return svg(tile('c-red') +
-        '<circle cx="50" cy="40" r="30" fill="url(#c-glow)" opacity=".5"/>' +
-        '<g transform="translate(50 40) scale(.82)">' + bust() + '</g>' +
-        '<path d="M10 70 L90 70 L86 80 L90 90 L10 90 L14 80Z" fill="url(#c-gold)"' + S + '/>' +
-        txt('COLLECT', 85, 12.5, '#fff'), 'sym-sully');
+      return svg(tile('red') +
+        '<circle cx="50" cy="40" r="32" fill="url(#glow-gold)" opacity=".35"/>' +
+        '<g clip-path="url(#c-tile)"><g transform="translate(50 42) scale(.86)">' + bust() + '</g></g>' +
+        plaque(74, 66, 15) + txt('COLLECT', 85.5, 11), 'sym-sully');
     },
-    // [ART PLACEHOLDER] Cartoon Hudson: skyline, waves, rescue boat. Glide modifier.
+    // [ART PLACEHOLDER] The Hudson at dusk: skyline, river, rescue boat.
     HUDSON: function (cell, fmt) {
       var eff = cell && cell.effect ? { DOUBLE: 'x2', UPGRADE: 'UPGRADE', ADD: 'ADD' }[cell.effect] : 'HUDSON';
       var val = cell && cell.value ? fmt(cell.value) : '';
-      return svg(tile('c-teal') +
-        skyline('#6f7fd6', 50) + waves(50, 'url(#c-water)') +
-        '<path d="M58 58 L80 58 L76 64 L62 64Z" fill="url(#c-white)"' + S + '/><rect x="64" y="52" width="9" height="6" rx="2" fill="url(#c-white)"' + S + '/>' +
-        '<rect x="' + (50 - eff.length * 4 - 6) + '" y="9" width="' + (eff.length * 8 + 12) + '" height="15" rx="7.5" fill="' + O + '"/>' +
-        '<text x="50" y="20.5" text-anchor="middle" font-size="11" font-weight="900" fill="#ffe27a">' + eff + '</text>' +
-        (val ? txt(val, 86, val.length > 7 ? 14 : 17, '#fff') : txt('RIVER', 86, 13, '#fff')), 'sym-hudson');
+      return svg(tile('teal') +
+        '<g clip-path="url(#c-tile)"><rect x="5" y="5" width="90" height="50" fill="url(#c-dusk)" fill-opacity=".6"/></g>' +
+        skyline('#1d2a4a', 52) + water(52, 'url(#c-water)') +
+        '<path d="M58 60 L80 60 L76 66 L62 66Z" fill="url(#c-white)"' + INK + '/><rect x="64" y="54" width="9" height="6" rx="1" fill="url(#c-white)"' + INK + '/>' +
+        '<path d="M60 63 H78" stroke="#c8282f" stroke-width="1.4"/>' +
+        '<rect x="' + (50 - eff.length * 3.6 - 6) + '" y="10" width="' + (eff.length * 7.2 + 12) + '" height="13" rx="6.5" fill="#06091a" fill-opacity=".7" stroke="url(#m-silver)" stroke-width=".9"/>' +
+        '<text x="50" y="19.8" text-anchor="middle" font-size="9.6" font-weight="800" letter-spacing=".04em" fill="#e9f7ff">' + eff + '</text>' +
+        (val ? txt(val, 88, val.length > 7 ? 13 : 16, 'url(#t-gold)') : txt('RIVER', 88, 12, 'url(#t-white)', 50, '#06313d')), 'sym-hudson');
     },
-    // [ART PLACEHOLDER] Golden river at sunset, sparkles. WIN ALL.
+    // [ART PLACEHOLDER] The river turned gold at sunset. WIN ALL.
     GOLD: function () {
-      return svg(tile('c-gold') +
-        skyline('#c0711a', 48) + waves(48, '#ffb52e') +
-        spark(18, 20, 6) + spark(82, 22, 7) + spark(66, 14, 4) +
-        txt('WIN ALL', 78, 17, '#fff') +
-        txt('GOLDEN', 22, 10, '#fff'), 'sym-gold');
+      return svg(tile('gold') +
+        '<circle cx="50" cy="44" r="16" fill="url(#glow-gold)"/>' +
+        skyline('#6a3a08', 50) + water(50, 'url(#c-gold)') +
+        glint(18, 22, 5) + glint(82, 24, 6) + glint(66, 14, 3.5) +
+        plaque(62, 72, 20) + txt('WIN ALL', 77, 15) +
+        txt('GOLDEN', 24, 9.5, 'url(#t-white)', 50, '#5a3304'), 'sym-gold');
     },
-    // [ART PLACEHOLDER] Big glowing APU power button.
+    // [ART PLACEHOLDER] Overhead-panel APU START pushbutton, AVAIL lit.
     APU: function () {
-      return svg(tile('c-green') +
-        '<circle cx="50" cy="42" r="24" fill="url(#c-white)"' + S + '/>' +
-        '<path d="M42 32 A13 13 0 1 0 58 32" stroke="' + O + '" stroke-width="8" fill="none" stroke-linecap="round"/>' +
-        '<path d="M42 32 A13 13 0 1 0 58 32" stroke="#22c25a" stroke-width="4.5" fill="none" stroke-linecap="round"/>' +
-        '<path d="M50 26 L50 42" stroke="' + O + '" stroke-width="8" stroke-linecap="round"/><path d="M50 26 L50 42" stroke="#22c25a" stroke-width="4.5" stroke-linecap="round"/>' +
-        txt('APU', 82, 15) + txt('RESPINS!', 95, 9), 'sym-apu');
+      return svg(tile('green') +
+        '<rect x="22" y="14" width="56" height="58" rx="4" fill="url(#c-dark)"' + INK + '/>' +
+        '<text x="50" y="23.5" text-anchor="middle" font-size="7" font-weight="800" letter-spacing=".1em" fill="#e9edf3">APU START</text>' +
+        '<rect x="31" y="28" width="38" height="38" rx="3" fill="url(#m-silver)"' + INK + '/>' +
+        '<rect x="34" y="31" width="32" height="32" rx="2" fill="#0b0f1a"/>' +
+        '<text x="50" y="43" text-anchor="middle" font-size="7.4" font-weight="800" fill="#5fb7ff">ON</text>' +
+        '<circle cx="50" cy="54" r="12" fill="url(#glow-green)"/>' +
+        '<text x="50" y="57" text-anchor="middle" font-size="7.4" font-weight="800" fill="#7dffae">AVAIL</text>' +
+        plaque(74, 60, 15) + txt('RESPINS', 85.5, 10, 'url(#t-white)', 50, '#0d3a20'), 'sym-apu');
     }
   };
 
-  /* Full-body walk-on figure (viewBox 0 0 200 480), cartoon proportions.
-   * [ART PLACEHOLDER] Friendly cartoon Capt. Sullenberger in the 2009
-   * captain's uniform; measured, upright walk. Not a caricature.
+  /* Full-body walk-on figure (viewBox 0 0 200 480), natural proportions.
+   * [ART PLACEHOLDER] Capt. Sullenberger in the 2009 captain's uniform;
+   * measured, upright walk. Not a caricature.
    * Group classes (.leg-*, .arm-*, .sully-head) are animated by CSS. */
   function sullyFigure() {
-    var s = ' stroke="' + O + '" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"';
+    var s = ' stroke="' + O + '" stroke-opacity=".85" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"';
+    var stripes = function (x) { return '<rect x="' + x + '" y="226" width="20" height="2.6" fill="url(#m-gold)"/><rect x="' + x + '" y="231" width="20" height="2.6" fill="url(#m-gold)"/><rect x="' + x + '" y="236" width="20" height="2.6" fill="url(#m-gold)"/>'; };
     return '<svg class="sully-svg" viewBox="0 0 200 480" aria-hidden="true">' +
-      '<ellipse cx="100" cy="470" rx="58" ry="9" fill="#000" opacity=".3"/>' +
-      '<g class="leg leg-back"><path d="M90 272 L84 436 L106 436 L108 272Z" fill="#26346f"' + s + '/><path d="M78 434 L110 434 Q116 452 104 454 L76 454 Q70 444 78 434Z" fill="#141a33"' + s + '/></g>' +
-      '<g class="arm arm-back"><path d="M70 132 Q58 190 64 248 L80 248 Q78 190 86 138Z" fill="#26346f"' + s + '/><rect x="62" y="232" width="20" height="7" fill="url(#c-gold)" stroke="' + O + '" stroke-width="2"/><circle cx="72" cy="258" r="11" fill="url(#c-skin)"' + s + '/></g>' +
-      '<path d="M64 124 Q100 106 136 124 L142 282 L58 282Z" fill="url(#c-navy)"' + s + '/>' +
-      '<path d="M86 116 L100 168 L114 116Z" fill="#fff"' + s + '/><path d="M96 122 L100 176 L104 122Z" fill="#2b3566"/>' +
-      '<path d="M86 116 L78 200 L100 168Z M114 116 L122 200 L100 168Z" fill="#2c3d86"' + s + '/>' +
-      '<path d="M110 146 C116 142 124 142 130 144 C124 147 118 149 112 150Z" fill="url(#c-gold)" stroke="' + O + '" stroke-width="2"/>' +
-      '<g fill="url(#c-gold)" stroke="' + O + '" stroke-width="2"><circle cx="100" cy="200" r="4"/><circle cx="100" cy="228" r="4"/><circle cx="100" cy="256" r="4"/></g>' +
-      '<g class="leg leg-front"><path d="M100 272 L104 436 L126 436 L118 272Z" fill="#2c3d86"' + s + '/><path d="M98 434 L130 434 Q136 452 124 454 L96 454 Q90 444 98 434Z" fill="#141a33"' + s + '/></g>' +
-      '<g class="sully-head"><g transform="translate(100 64) scale(1.55)">' +
-      '<rect x="-7" y="14" width="14" height="13" fill="url(#c-skin)" stroke="' + O + '" stroke-width="3"/>' +
-      '<ellipse cx="-19" cy="2" rx="4" ry="6" fill="url(#c-skin)" stroke="' + O + '" stroke-width="3"/><ellipse cx="19" cy="2" rx="4" ry="6" fill="url(#c-skin)" stroke="' + O + '" stroke-width="3"/>' +
-      '<ellipse cx="0" cy="0" rx="19" ry="21" fill="url(#c-skin)" stroke="' + O + '" stroke-width="3"/>' +
-      '<path d="M-19 -2 Q-22 -24 0 -24 Q22 -24 19 -2 Q16 -14 4 -15 Q-6 -10 -14 -14 Q-17 -10 -19 -2Z" fill="url(#c-white)" stroke="' + O + '" stroke-width="3" stroke-linejoin="round"/>' +
-      '<path d="M-9 -5 Q-6 -7 -3 -5 M3 -5 Q6 -7 9 -5" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>' +
-      '<g fill="' + O + '"><ellipse cx="-6" cy="0" rx="2.2" ry="2.6"/><ellipse cx="6" cy="0" rx="2.2" ry="2.6"/></g>' +
-      '<g fill="#fff"><circle cx="-5.2" cy="-1" r=".8"/><circle cx="6.8" cy="-1" r=".8"/></g>' +
-      '<path d="M0 2 Q-2 7 1 8" stroke="#c98a6a" stroke-width="2" fill="none" stroke-linecap="round"/>' +
-      '<path d="M-10 12 Q-5 8 0 10 Q5 8 10 12 Q6 15 0 13 Q-6 15 -10 12Z" fill="#fff" stroke="' + O + '" stroke-width="2.4" stroke-linejoin="round"/>' +
-      '<path d="M-4 16 Q0 18 4 16" stroke="#a5624a" stroke-width="1.8" fill="none" stroke-linecap="round"/>' +
-      '</g></g>' +
-      '<g class="arm arm-front"><path d="M130 132 Q144 190 136 248 L120 248 Q124 190 114 138Z" fill="#2c3d86"' + s + '/><rect x="118" y="232" width="20" height="7" fill="url(#c-gold)" stroke="' + O + '" stroke-width="2"/><circle cx="128" cy="258" r="11" fill="url(#c-skin)"' + s + '/></g>' +
+      '<ellipse cx="100" cy="470" rx="58" ry="9" fill="url(#shadow)"/>' +
+      '<g class="leg leg-back"><path d="M88 270 L84 438 L104 438 L108 270Z" fill="#1e2a5c"' + s + '/><path d="M78 436 L108 436 Q114 452 102 454 L76 454 Q70 446 78 436Z" fill="#0b0f20"' + s + '/></g>' +
+      '<g class="arm arm-back"><path d="M70 130 Q58 190 64 248 L80 248 Q78 190 86 136Z" fill="#1e2a5c"' + s + '/>' + stripes(62) + '<ellipse cx="72" cy="258" rx="9" ry="11" fill="url(#c-skin)"' + s + '/></g>' +
+      '<path d="M64 122 Q100 104 136 122 L142 282 L58 282Z" fill="url(#c-navy)"' + s + '/>' +
+      '<path d="M66 128 L84 124 M66 134 L84 130 M66 140 L84 136 M66 146 L84 142 M134 128 L116 124 M134 134 L116 130 M134 140 L116 136 M134 146 L116 142" stroke="url(#m-gold)" stroke-width="2.6" stroke-linecap="round"/>' +
+      '<path d="M86 114 L100 166 L114 114Z" fill="url(#c-white)"' + s + '/><path d="M96.5 120 L100 176 L103.5 120 L100 116Z" fill="#1b2347"/>' +
+      '<path d="M86 114 L78 200 L100 166Z M114 114 L122 200 L100 166Z" fill="#26377a"' + s + '/>' +
+      '<path d="M110 146 C116 142 124 142 130 144 C124 147 118 149 112 150Z" fill="url(#m-gold)" stroke="#5a3a08" stroke-width="1"/>' +
+      '<g fill="url(#m-gold)" stroke="#5a3a08" stroke-width="1"><circle cx="100" cy="200" r="3.6"/><circle cx="100" cy="228" r="3.6"/><circle cx="100" cy="256" r="3.6"/></g>' +
+      '<path d="M70 130 Q66 200 66 278" stroke="#fff" stroke-opacity=".12" stroke-width="4" fill="none"/>' +
+      '<g class="leg leg-front"><path d="M100 270 L104 438 L124 438 L118 270Z" fill="#26377a"' + s + '/><path d="M98 436 L128 436 Q134 452 122 454 L96 454 Q90 446 98 436Z" fill="#0b0f20"' + s + '/>' +
+      '<path d="M100 438 L126 438" stroke="#fff" stroke-opacity=".25" stroke-width="1.4"/></g>' +
+      '<g class="sully-head"><g transform="translate(100 76) scale(1.34)">' + head() + '</g></g>' +
+      '<g class="arm arm-front"><path d="M130 130 Q144 190 136 248 L120 248 Q124 190 114 136Z" fill="#26377a"' + s + '/>' + stripes(118) + '<ellipse cx="128" cy="258" rx="9" ry="11" fill="url(#c-skin)"' + s + '/></g>' +
       '</svg>';
   }
 
-  /* Canvas airliner for the cinematics, cartoon style: thick outline, red
-   * tail, round windows. Nose right. [ART PLACEHOLDER] */
+  /* Canvas airliner for the cinematics: A320-family shape, white with a red
+   * fin, soft shading, thin ink edge. Nose right. [ART PLACEHOLDER] */
   function drawAirliner(ctx, x, y, scale, angle, opts) {
     opts = opts || {};
     ctx.save();
     ctx.translate(x, y); ctx.rotate(angle); ctx.scale(scale, scale);
-    ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = O; ctx.lineWidth = 1.6;
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(20,26,48,.75)'; ctx.lineWidth = 0.7;
     function shape(pts, fill) { ctx.beginPath(); pts(); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); ctx.stroke(); }
-    shape(function () { ctx.moveTo(-6, 1); ctx.lineTo(-18, 13); ctx.lineTo(-11, 13); ctx.lineTo(8, 2); }, '#a9b6c8');
-    var g = ctx.createLinearGradient(0, -6, 0, 6); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#cfdbea');
-    shape(function () { ctx.moveTo(-40, 1); ctx.quadraticCurveTo(-42, -6, -34, -6); ctx.lineTo(24, -6); ctx.quadraticCurveTo(40, -6, 43, 0); ctx.quadraticCurveTo(40, 6, 24, 6); ctx.lineTo(-34, 6); ctx.quadraticCurveTo(-42, 6, -40, 1); }, g);
-    shape(function () { ctx.moveTo(-34, -5); ctx.lineTo(-42, -20); ctx.lineTo(-33, -20); ctx.lineTo(-22, -5); }, '#ff5d5d');
-    ctx.fillStyle = '#2d3a6b'; ctx.beginPath(); ctx.moveTo(32, -4.5); ctx.quadraticCurveTo(38, -4, 40.5, -1); ctx.lineTo(33, -1); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#5bb8ff'; ctx.lineWidth = 0.8;
-    for (var wx = -26; wx <= 22; wx += 6) { ctx.beginPath(); ctx.arc(wx, -1.5, 1.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
-    ctx.lineWidth = 1.6;
-    shape(function () { ctx.moveTo(-4, 2); ctx.lineTo(-16, 16); ctx.lineTo(-8, 16); ctx.lineTo(10, 3); }, '#c3cede');
+    var metal = ctx.createLinearGradient(0, -4, 0, 14); metal.addColorStop(0, '#e9eef5'); metal.addColorStop(1, '#8592a6');
+    shape(function () { ctx.moveTo(2, -2); ctx.lineTo(-10, -12); ctx.lineTo(-6, -12); ctx.lineTo(11, -2.5); }, metal);
+    var g = ctx.createLinearGradient(0, -6, 0, 6); g.addColorStop(0, '#ffffff'); g.addColorStop(0.6, '#dde4ee'); g.addColorStop(1, '#9aa7b9');
+    shape(function () { ctx.moveTo(-42, 0); ctx.quadraticCurveTo(-44, -5, -36, -5); ctx.lineTo(25, -5); ctx.quadraticCurveTo(37, -5, 42, -0.5); ctx.quadraticCurveTo(38, 4.8, 26, 5); ctx.lineTo(-34, 5); ctx.quadraticCurveTo(-41, 4.6, -42, 0); }, g);
+    var fin = ctx.createLinearGradient(-44, -20, -24, -4); fin.addColorStop(0, '#e2453f'); fin.addColorStop(1, '#8e161c');
+    shape(function () { ctx.moveTo(-33, -4.8); ctx.lineTo(-42, -20); ctx.lineTo(-36.5, -20); ctx.lineTo(-23, -4.8); }, fin);
+    ctx.fillStyle = '#c8282f'; ctx.fillRect(-39, 1.4, 77, 0.9);
+    ctx.fillStyle = '#1b2440'; ctx.beginPath(); ctx.moveTo(33, -4); ctx.quadraticCurveTo(37.6, -3.4, 39.6, -1.4); ctx.lineTo(34, -1.4); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#22304f';
+    for (var wx = -27; wx <= 25; wx += 3.6) ctx.fillRect(wx, -2.6, 1.5, 1.9);
+    shape(function () { ctx.moveTo(-1, 2); ctx.lineTo(-18, 17); ctx.lineTo(-12, 17); ctx.lineTo(12, 3.5); }, metal);
+    shape(function () { ctx.moveTo(-36, 0.6); ctx.lineTo(-45, 6); ctx.lineTo(-41, 6); ctx.lineTo(-31, 1.4); }, metal);
     if (opts.engines) {
-      var eg = ctx.createRadialGradient(-16, 8.5, 0, -16, 8.5, 12);
+      var eg = ctx.createRadialGradient(-12, 8.5, 0, -12, 8.5, 12);
       eg.addColorStop(0, 'rgba(255,230,150,.95)'); eg.addColorStop(1, 'rgba(255,140,40,0)');
-      ctx.fillStyle = eg; ctx.beginPath(); ctx.arc(-18, 8.5, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = eg; ctx.beginPath(); ctx.arc(-14, 8.5, 12, 0, Math.PI * 2); ctx.fill();
     }
-    shape(function () { ctx.moveTo(-12, 5); ctx.lineTo(0, 5); ctx.quadraticCurveTo(3, 8.5, 0, 12); ctx.lineTo(-12, 12); ctx.quadraticCurveTo(-14, 8.5, -12, 5); }, '#aab7ca');
+    shape(function () { ctx.moveTo(-8, 6); ctx.lineTo(4, 6); ctx.quadraticCurveTo(6.5, 8.6, 4, 11.2); ctx.lineTo(-8, 11.2); ctx.quadraticCurveTo(-10, 8.6, -8, 6); }, metal);
+    ctx.fillStyle = '#1b2440'; ctx.beginPath(); ctx.ellipse(4.6, 8.6, 1.1, 2.2, 0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 
   function goose(size) {
-    return '<svg viewBox="-50 -45 100 90" width="' + size + '" height="' + size + '" class="flock-goose">' + gooseShape().replace('<path d="M-14 2 Q-34 -30', '<path class="wing" d="M-14 2 Q-34 -30') + '</svg>';
+    return '<svg viewBox="-50 -45 100 90" width="' + size + '" height="' + size + '" class="flock-goose">' + gooseShape('wing') + '</svg>';
   }
 
   var ART = {
     DEFS: DEFS,
     symbol: function (sym, cell, fmt) { return (SYMBOL_ART[sym] || SYMBOL_ART.QRH)(cell, fmt || String); },
     sullyFigure: sullyFigure,
-    portrait: function () { return '<svg viewBox="0 0 100 100" class="portrait-svg sym-svg cartoon"><g transform="translate(50 42) scale(1.05)">' + bust() + '</g></svg>'; },
+    portrait: function () { return '<svg viewBox="0 0 100 100" class="portrait-svg sym-svg illus"><g transform="translate(50 42) scale(1.05)">' + bust() + '</g></svg>'; },
     drawAirliner: drawAirliner,
     goose: goose,
     skylineSvg: function () {
-      // Background skyline across the stage (generic, unbranded), cartoon outlined.
+      // Background skyline across the stage (generic, unbranded), lit windows.
       var s = '<svg viewBox="0 0 1000 200" preserveAspectRatio="none" class="bg-skyline-svg">', x = 0, i = 0;
-      var cols = ['#3d4f8f', '#4a5ea3', '#36477f'];
+      var cols = ['#1c2748', '#222f57', '#18213e'];
       while (x < 1000) {
         var w = 18 + ((i * 37) % 30), h = 30 + ((i * 53) % 110) + (x > 380 && x < 520 ? 40 : 0);
-        s += '<rect x="' + x + '" y="' + (200 - h) + '" width="' + w + '" height="' + h + '" rx="3" fill="' + cols[i % 3] + '" stroke="' + O + '" stroke-width="3"/>';
-        if (i % 2) for (var wy = 200 - h + 8; wy < 192; wy += 12) s += '<rect x="' + (x + 5) + '" y="' + wy + '" width="' + (w - 10) + '" height="4" rx="2" fill="#ffe27a" opacity="' + (0.35 + ((i + wy) % 5) / 10) + '"/>';
-        x += w + 3; i++;
+        s += '<rect x="' + x + '" y="' + (200 - h) + '" width="' + w + '" height="' + h + '" fill="' + cols[i % 3] + '"/>';
+        s += '<rect x="' + x + '" y="' + (200 - h) + '" width="2" height="' + h + '" fill="#fff" fill-opacity=".06"/>';
+        if (i % 2) for (var wy = 200 - h + 8; wy < 192; wy += 9) for (var wx2 = x + 4; wx2 < x + w - 4; wx2 += 6) if ((wx2 + wy + i) % 7 > 2) s += '<rect x="' + wx2 + '" y="' + wy + '" width="3" height="3" fill="#ffd98a" opacity="' + (0.25 + ((i + wy) % 5) / 10) + '"/>';
+        x += w + 2; i++;
       }
       return s + '</svg>';
     }

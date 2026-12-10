@@ -184,7 +184,12 @@
       birdStrike: 2600,
       silence: { mode: 'rehearsal', minMs: 23000, maxMs: 28000, compressedMs: 5000 },
       sullyWalk: 3600, sullyLineHold: 2600,
-      glideRespin: 750,
+      // Feature pacing (a tap does not rush these; Turbo shortens them).
+      featureIntro: 2200,           // GLIDE MODE / CLEARED FOR TAKEOFF title cards
+      glideRespin: 1300,            // empty cells roll before each respin lands
+      glideLandHold: 1000,          // pause after planes / APU land
+      glideEmptyHold: 600,          // pause after a blank respin
+      freeSpinGap: 1100,            // pause between free spins
       landingCinema: 8000, flyawayCinema: 9000,
       realityCheckMin: 30
     },
@@ -192,7 +197,7 @@
     /* --------------------------------------------------- Sully's lines
      * Delivered calmly. Rotated, never repeated twice in a row. */
     sullyLines: {
-      birdStrike: ['Got any ideas?', 'You got any plans?', 'Do you have any thoughts?'],
+      birdStrike: ['Got any ideas?'],   // always this line (the Rehearsal beat)
       bigWin: ['Nice and steady.', 'That’s what training is for.', 'Good work, everyone.', 'Let’s keep it professional.'],
       collect: ['I’ll take those.', 'Collecting.', 'My aircraft.'],
       landing: ['Everyone’s off. Everyone.', 'Checked the cabin twice.', 'Teamwork.'],

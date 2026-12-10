@@ -15,12 +15,13 @@ Or open `hudson-hero/index.html`, or serve the folder:
 ```
 cd hudson-hero && python3 -m http.server 8000
 # http://localhost:8000/            normal play
-# http://localhost:8000/?debug=1    adds free "TEST" buttons in Settings (Bird Strike, Free Spins, Fly-away)
 ```
+
+**Test Lab (test only):** Settings → OPEN TEST LAB. One button per outcome, each played on its own: Big / Mega / Miracle win, Captain Collect, Bird Strike from a spin, free spins (trigger, full screen of x8 wilds, retrigger, Bird Strike inside), the Glide (real odds, water landing, each Hudson River effect, APU), jackpot planes, each Golden Hudson jackpot, the full-board fly-away, and "Everything at once". Base-game tests use fixed screens and Glide tests use a scripted board, all played through the normal presentation code. Nothing is charged or paid: credits, jackpot meters and session stats are restored afterwards. The Bird Strike intro can be short, the full Rehearsal silence, or skipped.
 
 There is no build step and nothing is downloaded: art is inline SVG/Canvas and audio is synthesised with Web Audio.
 
-**Keys:** Space or Enter spins. While anything is animating, Space (or a tap) skips or slam-stops. Esc closes a dialog, M mutes, I opens the paytable.
+**Keys:** Space or Enter spins. In the base game Space (or a tap) slam-stops the reels and skips win animations. Inside a feature a tap only skips cinematics, count-ups and the silence (when allowed), so respins and free spins always play at their proper pace. Esc closes a dialog, M mutes, I opens the paytable.
 
 ## Files
 
@@ -124,7 +125,7 @@ There is no near-miss weighting. Reel "tension" only shows when the real result 
 
 Everything in `js/art.js` is marked `[ART PLACEHOLDER]`. Swap a placeholder by returning an `<img>`, `<video>` or `<canvas>` for the rendered asset at the same square size.
 
-**Current look: bold cartoon.** Symbols are sticker-style tiles with thick dark outlines, candy-bright gradients, glossy highlights and outlined bubbly lettering. Sully, the goose and the airliner are friendly cartoons. Final art can keep this direction (polished 2D or stylised 3D cartoon) or go to the photoreal-but-heightened 3D look in the original brief; the reference notes below apply either way. Whatever the style, Sully stays dignified and kind: no caricature, no mugging.
+**Current look: illustrated.** A middle ground between flat placeholders and bold cartoon: semi-realistic objects with soft shading and thin ink lines, set on jewel-tone panels (sapphire for low symbols, crimson for high, violet wild) inside bevelled gold or silver frames, with engraved gold lettering on dark plaques. Instruments are drawn like the real ones (black-faced altimeter, attitude ball, an A320 side-stick for the wild, the overhead APU START pushbutton). Sully, the goose and the airliner use natural proportions. Final art can push this further toward stylised 3D or the photoreal-but-heightened look in the original brief; the reference notes below apply either way. Whatever the style, Sully stays dignified and kind: no caricature, no mugging.
 
 **Captain Sullenberger (walk-on, Collect symbol, dialogue bust)**
 - Reference: 2009 news and press photography and video (the post-landing press appearances, the 2009 inauguration and Super Bowl appearances), plus modern interviews for the dignified older look.

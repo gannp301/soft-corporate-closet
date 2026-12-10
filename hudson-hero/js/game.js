@@ -25,7 +25,6 @@
   var C = window.HH_CONFIG, E = window.HHEngine, ART = window.HH_ART, SND = window.HH_AUDIO;
   var $ = function (id) { return document.getElementById(id); };
   var STORE_KEY = 'hudsonHero.v1';
-  var DEBUG = /[?&]debug=1/.test(location.search);
 
   /* ================================================================ state */
   var DEFAULT_SETTINGS = {
@@ -54,7 +53,7 @@
   var session = { start: Date.now(), spins: 0, wagered: 0, won: 0, lastReality: Date.now(), realityDue: false, locked: false };
   var ctx = { rng: E.cryptoRng(), meters: S.meters };
   var busy = false, auto = null, roundX = 0, lastGrid = null, altitude = 0, pendingGamble = 0;
-  var skipWaiters = [], modalStack = [], sullyToken = 0, lastLine = {};
+  var skipWaiters = [], modalStack = [], sullyToken = 0, lastLine = {}, inFeature = 0, testing = false;
 
   /* ============================================================== helpers */
   function bet() { return C.bets[S.betIndex]; }
@@ -72,15 +71,20 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]; }); }
 
   // wait() resolves early when the player presses Space / taps (skip()).
+  // skippable: false = never; 'always' = even inside a feature; default =
+  // base game only. Inside a feature (inFeature > 0) a tap no longer rushes
+  // the respins and free spins: it only skips cinematics, count-ups and the
+  // silence (when allowed), so the bonus always plays at its proper pace.
   function wait(ms, skippable) {
     return new Promise(function (res) {
       var done = false, t;
       function fin() { if (done) return; done = true; clearTimeout(t); skipWaiters = skipWaiters.filter(function (f) { return f !== fin; }); res(); }
+      fin.always = skippable === 'always';
       t = setTimeout(fin, ms);
       if (skippable !== false) skipWaiters.push(fin);
     });
   }
-  function skip() { skipWaiters.slice().forEach(function (f) { f(); }); }
+  function skip() { skipWaiters.slice().forEach(function (f) { if (!inFeature || f.always) f(); }); }
   function rand(a, b) { return a + Math.random() * (b - a); }
   function pickLine(cat) {
     var list = C.sullyLines[cat], i;
@@ -414,6 +418,7 @@
 
   /* ============================================================ BIRD STRIKE */
   async function birdStrike(res) {
+    inFeature++; // released at the end of runGlide()
     clearWins();
     setPhase('strike');
     if (res) res.grid.forEach(function (col, r) { col.forEach(function (c, y) { if (c.sym === 'GOOSE') cellEl(r, y).classList.add('goose-hit'); }); });
@@ -469,7 +474,7 @@
       var want = Math.floor((performance.now() - t0) / (realtime ? 3800 : 1400)) % SILENCE_CAPTIONS.length;
       if (want !== ci) { ci = want; cap.textContent = SILENCE_CAPTIONS[ci]; }
     }, 100);
-    await wait(total, S.settings.allowSkip);
+    await wait(total, S.settings.allowSkip ? 'always' : false);
     clearInterval(iv);
     SND.ambience(false);
     box.hidden = true;
@@ -513,7 +518,7 @@
     for (var i = 0; i < dots.length; i++) dots[i].classList.toggle('on', i < st.respins);
     $('glideLocked').textContent = E.lockedCount(st);
     var jpLabels = st.cells.filter(function (c) { return c && c.jp; }).length;
-    $('glideTotal').textContent = fmt(cents(glideOnBoardX(st))) + (jpLabels ? ' + ' + jpLabels + ' JP' : '');
+    $('glideTotal').textContent = fmt(cents(glideOnBoardX(st))) + (jpLabels ? ' +' + jpLabels + ' JP' : '');
   }
 
   async function runGlide(st) {
@@ -526,7 +531,7 @@
     updateGlideHud(st);
     SND.lock();
     var hide = titleCard('GLIDE MODE', 'HOLD & SPIN · FILL THE BOARD FOR THE HERO JACKPOT', 'blue');
-    await wait(T(1800));
+    await wait(T(C.timing.featureIntro));
     hide();
     var alt = 2800;
     while (!st.done) {
@@ -544,14 +549,14 @@
       });
       if (ev.apu.length) { SND.apu(); toast('APU ON · RESPINS RESET', 'green', 1400); }
       updateGlideHud(st);
-      await wait(T(ev.landed.length || ev.apu.length ? 650 : 250));
+      await wait(T(ev.landed.length || ev.apu.length ? C.timing.glideLandHold : C.timing.glideEmptyHold));
       for (var m = 0; m < ev.mods.length; m++) {
         var mod = ev.mods[m], src = board.children[mod.idx];
         if (mod.kind === 'hudson') {
           src.classList.add('hudson-src');
           SND.hudson();
           toast({ DOUBLE: 'HUDSON RIVER · ALL VALUES x2', UPGRADE: 'HUDSON RIVER · UPGRADE ALL', ADD: 'HUDSON RIVER · ADD & DOUBLE' }[mod.effect], 'blue', 1600);
-          await wait(T(700));
+          await wait(T(1000));
           renderGlide(mod.after, { bump: true });
           board.children[mod.idx].classList.add('hudson-src');
         } else {
@@ -567,7 +572,7 @@
           renderGlide(mod.after);
         }
         updateGlideHud(st);
-        await wait(T(900));
+        await wait(T(1200));
       }
       alt = Math.max(150, alt * 0.84);
       setAltitude(alt, true);
@@ -584,6 +589,7 @@
     SND.engine(0.35);
     addRoundWin(fin.totalX);
     save();
+    inFeature = Math.max(0, inFeature - 1);
     return fin.totalX;
   }
 
@@ -633,6 +639,7 @@
     var boats = [{ x: W + 60, y: water + 18, s: 1 }, { x: W + 180, y: water + 34, s: 1.2 }, { x: W + 300, y: water + 8, s: 0.9 }];
     return new Promise(function (resolve) {
       var waiter = function () { skipped = true; };
+      waiter.always = true;
       skipWaiters.push(waiter);
       function frame(now) {
         var t = Math.min(1, (now - t0) / ms);
@@ -715,6 +722,7 @@
   async function countUp(el, toCents, ms) {
     var t0 = performance.now(), done = false;
     var waiter = function () { done = true; };
+    waiter.always = true;
     skipWaiters.push(waiter);
     while (!done) {
       var f = Math.min(1, (performance.now() - t0) / ms);
@@ -742,7 +750,7 @@
     el.onclick = skip;
     await countUp(el.querySelector('.amt'), cents(x), T(1500 + Math.max(0, big) * 1200));
     if (big >= 1) sparks(40);
-    await wait(S.settings.turbo || auto ? 900 : 2600);
+    await wait(S.settings.turbo || auto ? 900 : 2600, 'always');
     el.hidden = true; el.onclick = null;
     if (token) token.then(function (t) { sullyExit(t, false); });
   }
@@ -751,19 +759,20 @@
   /* ============================================================ FREE SPINS
    * "Cleared for takeoff": expanding x2 wilds; geese still fly here, so a
    * Bird Strike can interrupt free spins and play the full Glide. */
-  async function freeSpins(count) {
+  async function freeSpins(count, script) {
+    inFeature++;
     stage.classList.add('free');
     $('fsHud').hidden = false;
     var left = count, total = 0, played = 0;
     $('fsLeft').textContent = left; $('fsMult').textContent = 'x1'; $('fsWin').textContent = fmt(0);
     SND.fanfare();
     var hide = titleCard('CLEARED FOR TAKEOFF', count + ' FREE SPINS · EXPANDING x2 WILDS');
-    await wait(T(2200));
+    await wait(T(C.timing.featureIntro + 400));
     hide();
     while (left > 0 && played < 200) {
       left--; played++;
       $('fsLeft').textContent = left; $('fsMult').textContent = 'x1';
-      var r = E.spin(ctx, { free: true });
+      var r = E.spin(ctx, { free: true, grid: script && script[played - 1] });
       await animateReels(r);
       if (r.expanded.length) await wait(T(300));
       var x = await presentWins(r);
@@ -776,12 +785,13 @@
       }
       $('fsWin').textContent = fmt(cents(total));
       $('fsLeft').textContent = left;
-      await wait(T(350));
+      await wait(T(C.timing.freeSpinGap));
     }
     clearWins();
     await summary('FREE SPINS COMPLETE', played + ' SPINS FLOWN', total, null, total >= 15 ? 'bigWin' : null);
     stage.classList.remove('free');
     $('fsHud').hidden = true;
+    inFeature = Math.max(0, inFeature - 1);
     return total;
   }
 
@@ -813,6 +823,13 @@
     setAltitude(Math.min(2800, altitude + rand(140, 320)));
     setPhase(altitude < 600 ? 'takeoff' : 'climb');
     var res = E.spin(ctx, {});
+    var out = await playSpin(res);
+    await finishRound(!out.feature && out.baseX > 0 ? cents(out.baseX) : 0, out.feature);
+  }
+
+  // Everything that follows a base-game screen. The Test Lab plays its fixed
+  // screens through this same path. fsScript: Test Lab free-spin screens.
+  async function playSpin(res, fsScript) {
     await animateReels(res);
     var baseX = await presentWins(res);
     var feature = res.glideTrigger || res.freeTrigger;
@@ -820,12 +837,12 @@
     if (res.freeTrigger) {
       toast('MIRACLE MEDALLIONS', '', 1400);
       await wait(T(900));
-      await freeSpins(C.freeSpins.awarded); // adds to roundX as it plays
+      await freeSpins(C.freeSpins.awarded, fsScript); // adds to roundX as it plays
     }
     // Big base-game wins: Sully nods. Small chance of a tease on a quiet spin.
     if (!feature && tierFor(baseX)) await celebrate(baseX, null, null, null, 'bigWin');
-    else if (!feature && baseX === 0 && !auto && !S.settings.turbo && Math.random() < 1 / 45) sullyTease();
-    await finishRound(!feature && baseX > 0 ? cents(baseX) : 0, feature);
+    else if (!feature && baseX === 0 && !auto && !S.settings.turbo && !testing && Math.random() < 1 / 45) sullyTease();
+    return { baseX: baseX, feature: feature };
   }
 
   async function finishRound(gambleable, feature) {
@@ -970,8 +987,8 @@
       '<div class="row"><label>Reality check every</label><select id="sReality">' + [15, 30, 60].map(function (v) { return opt(v, st.realityMin, v + ' min'); }).join('') + '</select></div>' +
       '<div class="row"><label>Session time limit</label><select id="sSession">' + C.responsible.sessionLimitsMin.map(function (v) { return opt(v, st.sessionLimitMin, v ? v + ' min' : 'Off'); }).join('') + '</select></div>' +
       '<div class="row"><label>Session loss limit</label><select id="sLoss">' + C.responsible.lossLimits.map(function (v) { return opt(v, st.lossLimit, v ? '$' + v : 'Off'); }).join('') + '</select></div>' +
-      '<h3>TESTING</h3><div class="row"><button class="btn" id="sReset">RESET PLAY CREDITS TO ' + fmt(C.currency.startingCredits) + '</button><button class="btn" id="sResetJp">RESET JACKPOTS</button></div>' +
-      (DEBUG ? '<div class="row"><button class="btn" id="dGlide">TEST: BIRD STRIKE</button><button class="btn" id="dFree">TEST: FREE SPINS</button><button class="btn" id="dFull">TEST: FLY-AWAY</button></div>' : '') +
+      '<h3>TESTING</h3><div class="row"><button class="btn gold" id="sLab">OPEN TEST LAB</button><span class="note" style="margin:0">Play any feature or big win on demand. Free; nothing is paid.</span></div>' +
+      '<div class="row"><button class="btn" id="sReset">RESET PLAY CREDITS TO ' + fmt(C.currency.startingCredits) + '</button><button class="btn" id="sResetJp">RESET JACKPOTS</button></div>' +
       '<p class="note">Version ' + C.version + ' · Settings and credits are saved in this browser.</p>',
       { onClose: function () { save(); } });
     var q = function (id) { return m.el.querySelector('#' + id); };
@@ -996,27 +1013,126 @@
     q('sLoss').onchange = function () { st.lossLimit = +this.value; };
     q('sReset').onclick = function () { if (busy) return; S.credits = C.currency.startingCredits; pendingGamble = 0; save(); updateHud(); toast('PLAY CREDITS RESET', 'green'); };
     q('sResetJp').onclick = function () { if (busy) return; S.meters = ctx.meters = E.newMeters(); save(); updateMeters(); toast('JACKPOTS RESET', 'green'); };
-    if (DEBUG) {
-      q('dGlide').onclick = function () { debugRun('glide'); };
-      q('dFree').onclick = function () { debugRun('free'); };
-      q('dFull').onclick = function () { debugRun('full'); };
-    }
+    q('sLab').onclick = function () { SND.click(); m.close(); openTestLab(); };
   }
-  // ?debug=1 only: free test runs of each feature (no charge, no payout).
-  async function debugRun(kind) {
-    if (busy) return;
+  /* ============================================================ TEST LAB
+   * TEST ONLY. Plays any feature or big win on demand so each one can be
+   * checked separately. Uses fixed screens (base game) or a scripted board
+   * (Glide), played through the normal presentation code. Nothing is
+   * charged or paid: credits, jackpot meters, the rehearsal counter and the
+   * session stats are put back exactly as they were when the test ends. */
+  var testIntro = 'short';
+  function tgrid(spec) {
+    return spec.map(function (col) {
+      return col.map(function (s) {
+        if (s.charAt(0) === 'P' && s !== 'PLANE') { var v = s.slice(1); return isNaN(+v) ? { sym: 'PLANE', jp: v } : { sym: 'PLANE', value: +v }; }
+        return { sym: s };
+      });
+    });
+  }
+  var TGRID = {
+    big:     [['CAP', 'QRH', 'CAP'], ['CAP', 'ALT', 'FER'], ['WILD', 'QRH', 'VST'], ['CAP', 'WNG', 'ATT'], ['CAP', 'QRH', 'TWR']],
+    mega:    [['CAP', 'TWR', 'CAP'], ['CAP', 'QRH', 'CAP'], ['WILD', 'ALT', 'FER'], ['CAP', 'TWR', 'ATT'], ['CAP', 'TWR', 'WNG']],
+    miracle: [['CAP', 'CAP', 'TWR'], ['CAP', 'WILD', 'QRH'], ['CAP', 'TWR', 'FER'], ['WILD', 'CAP', 'ATT'], ['CAP', 'TWR', 'CAP']],
+    collect: [['P5', 'QRH', 'ATT'], ['WNG', 'P10', 'FER'], ['PMINI', 'ALT', 'QRH'], ['TWR', 'WNG', 'P15'], ['QRH', 'SULLY', 'PMINOR']],
+    strike:  [['GOOSE', 'QRH', 'ATT'], ['WNG', 'GOOSE', 'FER'], ['GOOSE', 'ALT', 'P5'], ['TWR', 'GOOSE', 'WNG'], ['GOOSE', 'QRH', 'GOOSE']],
+    medals:  [['MEDAL', 'QRH', 'ATT'], ['WNG', 'FER', 'ALT'], ['QRH', 'MEDAL', 'TWR'], ['ATT', 'WNG', 'QRH'], ['VST', 'ALT', 'MEDAL']],
+    allWild: [['CAP', 'FER', 'TWR'], ['QRH', 'WILD', 'ALT'], ['WILD', 'ATT', 'WNG'], ['VST', 'QRH', 'WILD'], ['ALT', 'WILD', 'FER']]
+  };
+  // Glide boards: idx = reel * 3 + row. Six planes to start, like a buy.
+  var START = [[0, 2], [4, 5], [6, 1], [8, 3], [10, 8], [14, 4]];
+  function tboard(list) {
+    var cells = new Array(15).fill(null);
+    list.forEach(function (e) { cells[e[0]] = typeof e[1] === 'string' ? { type: 'PLANE', value: 0, jp: e[1] } : { type: 'PLANE', value: e[1], jp: null }; });
+    return cells;
+  }
+  function P(idx, v) { return typeof v === 'string' ? { idx: idx, type: 'PLANE', jp: v } : { idx: idx, type: 'PLANE', value: v }; }
+  function HUD(idx, effect, v) { return { idx: idx, type: 'HUDSON', effect: effect, value: v }; }
+  function GOLD(idx, tier) { return { idx: idx, type: 'GOLD', tier: tier }; }
+  function APU(idx) { return { idx: idx, type: 'APU' }; }
+
+  async function testGlide(cells, script) {
+    var st = E.glideFromBuy(ctx, 0, 1);
+    st.cells = cells; st.script = script || [];
+    clearWins();
+    if (testIntro === 'skip') inFeature++; // runGlide() releases it
+    else await birdStrike(null);
+    await runGlide(st);
+  }
+  async function testScreen(key, fsScript) { await playSpin(E.spin(ctx, { grid: tgrid(TGRID[key]) }), fsScript); }
+
+  var TESTS = [
+    { g: 'BASE GAME', id: 'big', name: 'Big Win', d: '28.8x · five Captains', run: function () { return testScreen('big'); } },
+    { g: 'BASE GAME', id: 'mega', name: 'Mega Win', d: '57.6x', run: function () { return testScreen('mega'); } },
+    { g: 'BASE GAME', id: 'miracle', name: 'Miracle Win', d: '239x · top celebration', run: function () { return testScreen('miracle'); } },
+    { g: 'BASE GAME', id: 'collect', name: 'Captain Collect', d: 'Sully collects 4 planes + Mini + Minor', run: function () { return testScreen('collect'); } },
+    { g: 'BASE GAME', id: 'strike', name: 'Bird Strike from a spin', d: '6 geese land, real Glide odds', run: function () { return testScreen('strike'); } },
+    { g: 'FREE SPINS', id: 'free', name: 'Free spins trigger', d: '3 medallions, real free-spin odds', run: function () { return testScreen('medals'); } },
+    { g: 'FREE SPINS', id: 'allwild', name: 'Full screen of wilds', d: 'First free spin: all 4 wild reels expand, x8', run: function () { return testScreen('medals', [tgrid(TGRID.allWild)]); } },
+    { g: 'FREE SPINS', id: 'retrigger', name: 'Retrigger', d: 'First free spin lands 3 medallions: +5 spins', run: function () { return testScreen('medals', [tgrid(TGRID.medals)]); } },
+    { g: 'FREE SPINS', id: 'fsstrike', name: 'Bird Strike inside free spins', d: 'First free spin lands 6 geese', run: function () { return testScreen('medals', [tgrid(TGRID.strike)]); } },
+    { g: 'GLIDE (HOLD & SPIN)', id: 'glide', name: 'Glide, real odds', d: '6 planes, then normal play', run: function () { var st = E.glideFromBuy(ctx, 6, 1); clearWins(); return (testIntro === 'skip' ? (inFeature++, Promise.resolve()) : birdStrike(null)).then(function () { return runGlide(st); }); } },
+    { g: 'GLIDE (HOLD & SPIN)', id: 'land', name: 'Water landing', d: 'Nothing lands: straight to the Hudson, 155 saved', run: function () { return testGlide(tboard(START), []); } },
+    { g: 'GLIDE (HOLD & SPIN)', id: 'double', name: 'Hudson River: x2', d: 'Doubles every value on the board', run: function () { return testGlide(tboard(START), [[P(2, 10)], [HUD(7, 'DOUBLE', 5)], [P(12, 3)]]); } },
+    { g: 'GLIDE (HOLD & SPIN)', id: 'upgrade', name: 'Hudson River: Upgrade All', d: 'Every value climbs one rung', run: function () { return testGlide(tboard(START), [[P(2, 10)], [HUD(7, 'UPGRADE', 5)], [P(12, 3)]]); } },
+    { g: 'GLIDE (HOLD & SPIN)', id: 'add', name: 'Hudson River: Add & Double', d: 'The river holds the whole board again', run: function () { return testGlide(tboard(START), [[P(2, 10)], [HUD(7, 'ADD', 5)], [P(12, 3)]]); } },
+    { g: 'GLIDE (HOLD & SPIN)', id: 'apu', name: 'APU: respins reset', d: 'Down to the last respin, then the APU', run: function () { return testGlide(tboard(START), [[], [], [APU(5)], [P(11, 4)]]); } },
+    { g: 'GLIDE (HOLD & SPIN)', id: 'jps', name: 'Jackpot planes', d: 'Mini, Minor, Maxi and Major planes pay at landing', run: function () { return testGlide(tboard(START.slice(0, 4).concat([[1, 'MINI'], [7, 'MINOR'], [9, 'MAXI']])), [[P(13, 'MAJOR')]]); } },
+    { g: 'JACKPOTS', id: 'goldMaxi', name: 'Golden Hudson: Silence Broken', d: 'Win All + Maxi jackpot', run: function () { return testGlide(tboard(START), [[P(3, 5)], [GOLD(9, 'MAXI')]]); } },
+    { g: 'JACKPOTS', id: 'goldMajor', name: 'Golden Hudson: Miracle', d: 'Win All + Major jackpot', run: function () { return testGlide(tboard(START), [[P(3, 5)], [GOLD(9, 'MAJOR')]]); } },
+    { g: 'JACKPOTS', id: 'goldGrand', name: 'Golden Hudson: Hero', d: 'Win All + Grand jackpot', run: function () { return testGlide(tboard(START), [[P(3, 5)], [GOLD(9, 'GRAND')]]); } },
+    { g: 'JACKPOTS', id: 'full', name: 'Full board: fly-away', d: 'All 15 locked: HERO jackpot cinematic', run: function () { return testGlide(tboard(START), [[P(1, 3), P(2, 5)], [P(3, 2)], [P(5, 10), P(7, 4)], [P(9, 1)], [P(11, 8), P(12, 2)], [P(13, 15)]]); } },
+    { g: 'JACKPOTS', id: 'everything', name: 'Everything at once', d: 'Jackpot planes, all 3 Hudson Rivers, APU, Golden Hudson, full board',
+      run: function () {
+        return testGlide(tboard(START), [
+          [P(1, 10), P(2, 'MINI')], [HUD(3, 'DOUBLE', 5)], [], [], [APU(5)],
+          [HUD(7, 'UPGRADE', 8)], [GOLD(9, 'MAJOR')], [HUD(11, 'ADD', 10)], [P(12, 25), P(13, 'MAXI'), P(5, 15)]
+        ]);
+      } }
+  ];
+
+  function openTestLab() {
+    if (busy) { toast('FINISH THE CURRENT SPIN FIRST', '', 1600); return; }
+    var groups = [];
+    TESTS.forEach(function (t) { if (groups.indexOf(t.g) < 0) groups.push(t.g); });
+    var opt = function (v, label) { return '<option value="' + v + '"' + (v === testIntro ? ' selected' : '') + '>' + label + '</option>'; };
+    var m = openModal('<h2>TEST LAB</h2><p class="note"><b>Test only.</b> Each button plays one outcome on demand at your current bet (' + fmt(bet()) + '). ' +
+      'Nothing is charged or paid: credits, jackpots and stats are restored when the test ends.</p>' +
+      '<div class="row"><label>Bird strike intro</label><select id="tIntro">' + opt('short', 'Short silence (~5 s)') + opt('full', 'Full Rehearsal silence (23-28 s)') + opt('skip', 'Skip: straight to the board') + '</select></div>' +
+      groups.map(function (g) {
+        return '<h3>' + g + '</h3><div class="lab-grid">' + TESTS.filter(function (t) { return t.g === g; }).map(function (t) {
+          return '<button class="lab-btn" data-test="' + t.id + '"><b>' + esc(t.name) + '</b><span>' + esc(t.d) + '</span></button>';
+        }).join('') + '</div>';
+      }).join(''), { cls: 'lab' });
+    m.el.querySelector('#tIntro').onchange = function () { testIntro = this.value; };
+    m.el.querySelectorAll('[data-test]').forEach(function (b) { b.onclick = function () { SND.click(); testRun(b.dataset.test); }; });
+  }
+
+  async function testRun(id) {
+    var t = TESTS.filter(function (x) { return x.id === id; })[0];
+    if (!t || busy) return;
     closeAllModals();
-    busy = true; roundX = 0; updateHud();
-    var saveSilence = S.settings.silenceMode; S.settings.silenceMode = 'compressed';
-    if (kind === 'free') await freeSpins(C.freeSpins.awarded);
-    else {
-      var st = E.glideFromBuy(ctx, kind === 'full' ? 12 : 6, 1);
-      if (kind === 'full') st.landBoost = 12;
-      await birdStrike(null);
-      await runGlide(st);
-    }
-    S.settings.silenceMode = saveSilence;
-    roundX = 0; busy = false; updateHud();
+    stopAuto();
+    var keep = {
+      credits: S.credits, meters: JSON.parse(JSON.stringify(S.meters)), rehearsal: S.rehearsal,
+      silence: S.settings.silenceMode, session: JSON.parse(JSON.stringify(session))
+    };
+    busy = true; testing = true; roundX = 0; pendingGamble = 0;
+    S.settings.silenceMode = testIntro === 'full' ? 'rehearsal' : 'compressed';
+    stage.classList.add('testing'); $('testBadge').hidden = false;
+    updateHud();
+    var failed = null;
+    try { await t.run(); } catch (e) { failed = e; if (window.console) console.error(e); }
+    var shown = roundX;
+    S.settings.silenceMode = keep.silence;
+    S.credits = keep.credits;
+    Object.keys(keep.meters).forEach(function (k) { S.meters[k] = keep.meters[k]; });
+    S.rehearsal = keep.rehearsal; setRehearsal();
+    Object.keys(keep.session).forEach(function (k) { session[k] = keep.session[k]; });
+    inFeature = 0; testing = false; busy = false; roundX = 0;
+    stage.classList.remove('testing'); $('testBadge').hidden = true;
+    updateMeters(); updateHud(); save();
+    toast(failed ? 'TEST STOPPED · ' + failed.message : 'TEST COMPLETE · ' + fmt(cents(shown)) + ' SHOWN · NOT PAID', 'green', 2800);
   }
 
   // Shown after TEST SOUND: what the browser reports, in plain words.
@@ -1221,7 +1337,7 @@
       session.start = Date.now(); session.lastReality = Date.now();
       setInterval(tickSession, 1000);
     };
-    window.HH = { state: S, session: session, debugRun: DEBUG ? debugRun : undefined };
+    window.HH = { state: S, session: session, testRun: testRun, TESTS: TESTS, setTestIntro: function (v) { testIntro = v; } };
   }
   boot();
 })();
