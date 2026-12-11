@@ -113,20 +113,19 @@
   function bells(notes, step, peak, dur) { notes.forEach(function (f, i) { bell(f, dur || 0.7, peak, i * step); }); }
   // Canada goose honk: a reedy voice through two formants, pitch scoop.
   function honk(f, dur, peak, when) {
-    // A goose honk is nasal and reedy rather than deep: a buzzy source a
-    // little higher, a quick upward "h-onk" break, strong nasal formants,
-    // and the low end trimmed so it doesn't sound like a horn.
+    // A goose honk is nasal and reedy: a buzzy source, a quick upward
+    // "h-onk" break and strong nasal formants, with a little low body.
     var t = when || 0, o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), m1 = c.createGain(), mx = c.createGain();
     var f1 = c.createBiquadFilter(), f2 = c.createBiquadFilter(), m2 = c.createGain(), lp = c.createBiquadFilter(), hp = c.createBiquadFilter();
-    f = f * 1.15;
+    f = f * 1.04;
     o.type = 'sawtooth'; o2.type = 'square';
     [o, o2].forEach(function (os) {
       os.frequency.setValueAtTime(f * 0.86, t); os.frequency.linearRampToValueAtTime(f * 1.1, t + dur * 0.18);
       os.frequency.linearRampToValueAtTime(f * 1.02, t + dur * 0.55); os.frequency.linearRampToValueAtTime(f * 0.9, t + dur);
     });
     o2.detune.value = 8; mx.gain.value = 0.35;
-    hp.type = 'highpass'; hp.frequency.value = 330; hp.Q.value = 0.7;
-    f1.type = 'bandpass'; f1.frequency.value = 1050; f1.Q.value = 4;
+    hp.type = 'highpass'; hp.frequency.value = 260; hp.Q.value = 0.7;
+    f1.type = 'bandpass'; f1.frequency.value = 920; f1.Q.value = 4;
     f2.type = 'bandpass'; f2.frequency.value = 2500; f2.Q.value = 6;
     lp.type = 'lowpass'; lp.frequency.value = 3800;
     o.connect(m1); o2.connect(mx); mx.connect(m1); m1.connect(hp);
@@ -377,6 +376,14 @@
     jetpass:   [0.75, 0.42, function () { whoosh(0.7, 260, 2200, 0.8); noiseSweep(500, 1400, 0.6, 0.25, 0.05); }],
     catch:     [0.70, 0.50, function () { thump(120, 0.6); bells([1319, 1760, 2637], 0.035, 0.35, 0.8); }],
     cutin:     [1.40, 0.80, function () { whoosh(0.45, 400, 3000, 0.9); kick(0.32, 0.8); crash(0.32, 0.35); brass([62, 66, 69, 74], 0.32, 0.8, 0.12); }],
+    // Cabin PA chime ("bing-bong") for the Captain's visits.
+    pa:        [1.90, 0.55, function () { bell(1175, 1.1, 0.7); tone(587, 0.9, 'sine', 0.25); bell(932, 1.4, 0.65, 0.42); tone(466, 1.2, 'sine', 0.22, 0.42); }],
+    // Mini games: ferry engine rev, heartbeat, riser, near-miss sputter.
+    rev:       [0.80, 0.50, function () { for (var i = 0; i < 6; i++) thump(60 + i * 9, 0.55 - i * 0.05, i * 0.085); sweep(55, 120, 0.6, 'sawtooth', 0.18); burst(0.5, 'lowpass', 420, 0.35, 0.05); }],
+    heart:     [0.60, 0.60, function () { kick(0, 0.9); kick(0.2, 0.6); }],
+    riser:     [0.90, 0.45, function () { sweep(220, 880, 0.85, 'triangle', 0.4); whoosh(0.85, 300, 3000, 0.45); }],
+    sputter:   [1.10, 0.55, function () { [0, 0.16, 0.38, 0.66].forEach(function (w, i) { thump(80 - i * 8, 0.6 - i * 0.1, w); }); sweep(140, 60, 0.9, 'sawtooth', 0.2); }],
+    reveal:    [1.20, 0.70, function () { whoosh(0.5, 400, 3500, 0.7); crash(0.3, 0.3); bells([784, 988, 1175, 1568], 0.07, 0.45, 0.9); }],
     captain:   [1.60, 0.75, function () { kick(0, 0.7); crash(0, 0.3); brass([55, 59, 62, 67], 0, 0.25, 0.1); brass([60, 64, 67, 72], 0.28, 0.9, 0.12); bells([1568, 2093], 0.1, 0.25, 0.9); }],
     miniWin:   [1.70, 0.70, function () { bells([523, 659, 784, 1047, 784, 1047, 1319], 0.1, 0.5, 0.9); }, true],
     // seamless loops
@@ -511,11 +518,12 @@
     b.getChannelData(0).set(src.getChannelData(0));
     return (wbuf[name] = b);
   }
-  function wplay(name) {
+  function wplay(name, rate) {
     if (!wctx) return;
     if (wctx.state !== 'running') logErr('web audio', { name: 'context ' + wctx.state });
     var b = webBuffer(name); if (!b) return;
     var s = wctx.createBufferSource(); s.buffer = b;
+    if (rate) s.playbackRate.value = rate;
     s.connect(CUES[name][3] ? wmusic : wsfx); s.start(0);
   }
   function wloop(name) {
@@ -594,7 +602,7 @@
     } catch (e) {}
   }
   function allEls() { return pool.concat([loopEl.engineLoop, loopEl.ambLoop, loopEl.music, keepEl]).filter(Boolean); }
-  function mplay(name) {
+  function mplay(name, rate) {
     var url = wavUrl(name); if (!url) return;
     var a = null, i;
     for (i = 0; i < pool.length; i++) { var cand = pool[(rr + i) % pool.length]; if (cand._unlocked && (cand.paused || cand.ended)) { a = cand; break; } }
@@ -604,6 +612,8 @@
     rr = (rr + 1) % pool.length;
     a._cue = name; a.loop = false; a.src = url;
     a.volume = volume; a.muted = muted;
+    a.preservesPitch = a.mozPreservesPitch = a.webkitPreservesPitch = false;
+    a.playbackRate = rate || 1;
     try { var p = a.play(); if (p && p.then) p.then(function () { a._unlocked = true; }, function (e) { logErr('audio element', e); }); } catch (e) { logErr('audio element', e); }
   }
   function mloop(name, on) {
@@ -684,11 +694,11 @@
     }
   });
 
-  function play(name) {
+  function play(name, rate) {
     if (muted || !CUES[name]) return;
     if (name === 'tick') { var now = Date.now(); if (now - lastTick < 70) return; lastTick = now; } // count-ups call this every frame
     if (CUES[name][3] && !musicOn) return;
-    if (mode === 'media') mplay(name); else if (mode === 'web') wplay(name);
+    if (mode === 'media') mplay(name, rate); else if (mode === 'web') wplay(name, rate);
   }
   function setEngine(level, sec) {
     engineLevel = level;
@@ -742,7 +752,9 @@
     coin: cue('coin'), clock: cue('clock'), bell: cue('bell'),
     chirp: cue('chirp'), flockFull: cue('flockFull'), flyby: cue('flyby'), scatter: cue('scatter'),
     wheelTick: cue('wheelTick'), cardFlip: cue('cardFlip'), ferryStep: cue('ferryStep'), miniWin: cue('miniWin'),
-    drumroll: cue('drumroll'), boom: cue('boom'), deflate: cue('deflate'), captain: cue('captain'), jetpass: cue('jetpass'), catchCoins: cue('catch'), cutin: cue('cutin'),
+    drumroll: cue('drumroll'), boom: cue('boom'), deflate: cue('deflate'), captain: cue('captain'), jetpass: cue('jetpass'), catchCoins: cue('catch'), cutin: cue('cutin'), pa: cue('pa'), rev: cue('rev'), heart: cue('heart'), riser: cue('riser'), sputter: cue('sputter'), reveal: cue('reveal'),
+    // A coin chime that climbs a semitone each step (Glide collect).
+    coinStep: function (n) { play('coin', Math.pow(2, Math.min(n, 18) / 12)); },
     land: function (n) { play(n >= 3 ? 'land3' : n === 2 ? 'land2' : 'land1'); },
     win: function (big) { play(big ? 'winBig' : 'win'); },
     // Bird strike: impact, compressor bangs, engines run down (baked into the cue).

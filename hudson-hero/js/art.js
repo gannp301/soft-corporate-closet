@@ -446,30 +446,143 @@
    * [ART PLACEHOLDER] Capt. Sullenberger in the 2009 captain's uniform;
    * measured, upright walk. Not a caricature.
    * Group classes (.leg-*, .arm-*, .sully-head) are animated by CSS. */
+  /* Captain's cap, front view, drawn over head(). */
+  function capFront() {
+    return '<path d="M64 47 Q60 29 100 24 Q140 29 136 47 L131 57 L69 57Z" fill="url(#c-navy)"' + INK + '/>' +
+      '<path d="M70 34 Q100 26 130 34" stroke="#fff" stroke-opacity=".18" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+      '<path d="M69 50 L131 50 L131 58 L69 58Z" fill="#0d1330"' + INK + '/>' +
+      '<path d="M71 54 L129 54" stroke="url(#m-gold)" stroke-width="2.2"/>' +
+      '<path d="M68 57 Q100 70 132 57 Q129 64 100 68 Q71 64 68 57Z" fill="#05070f"' + INK + '/>' +
+      '<path d="M78 61 Q100 66 122 61" stroke="#fff" stroke-opacity=".25" stroke-width="1.2" fill="none"/>' +
+      '<g fill="url(#m-gold)" stroke="#5a3a08" stroke-width=".8"><path d="M100 36 L88 41 L80 40 L88 44 L100 46 L112 44 L120 40 L112 41Z"/><circle cx="100" cy="41.5" r="4.2"/></g>';
+  }
+  /* Walk-on Captain, facing the player: the standing / talking pose.
+   * Parts with classes animate: arm-front (his left, raised for Captain
+   * Collect, waving for a hello), arm-back, sully-head. */
   function sullyFigure() {
-    var s = ' stroke="' + O + '" stroke-opacity=".85" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"';
-    var stripes = function (x) { return '<rect x="' + x + '" y="226" width="20" height="2.6" fill="url(#m-gold)"/><rect x="' + x + '" y="231" width="20" height="2.6" fill="url(#m-gold)"/><rect x="' + x + '" y="236" width="20" height="2.6" fill="url(#m-gold)"/>'; };
-    return '<svg class="sully-svg" viewBox="0 0 200 480" aria-hidden="true">' +
-      '<ellipse cx="100" cy="470" rx="58" ry="9" fill="url(#shadow)"/>' +
-      '<g class="leg leg-back"><path d="M88 270 L84 438 L104 438 L108 270Z" fill="#1e2a5c"' + s + '/><path d="M78 436 L108 436 Q114 452 102 454 L76 454 Q70 446 78 436Z" fill="#0b0f20"' + s + '/></g>' +
-      '<g class="arm arm-back"><path d="M70 130 Q58 190 64 248 L80 248 Q78 190 86 136Z" fill="#1e2a5c"' + s + '/>' + stripes(62) + '<ellipse cx="72" cy="258" rx="9" ry="11" fill="url(#c-skin)"' + s + '/></g>' +
-      '<path d="M64 122 Q100 104 136 122 L142 282 L58 282Z" fill="url(#c-navy)"' + s + '/>' +
-      '<path d="M66 128 L84 124 M66 134 L84 130 M66 140 L84 136 M66 146 L84 142 M134 128 L116 124 M134 134 L116 130 M134 140 L116 136 M134 146 L116 142" stroke="url(#m-gold)" stroke-width="2.6" stroke-linecap="round"/>' +
-      '<path d="M86 114 L100 166 L114 114Z" fill="url(#c-white)"' + s + '/><path d="M96.5 120 L100 176 L103.5 120 L100 116Z" fill="#1b2347"/>' +
-      '<path d="M86 114 L78 200 L100 166Z M114 114 L122 200 L100 166Z" fill="#26377a"' + s + '/>' +
-      '<path d="M110 146 C116 142 124 142 130 144 C124 147 118 149 112 150Z" fill="url(#m-gold)" stroke="#5a3a08" stroke-width="1"/>' +
-      '<g fill="url(#m-gold)" stroke="#5a3a08" stroke-width="1"><circle cx="100" cy="200" r="3.6"/><circle cx="100" cy="228" r="3.6"/><circle cx="100" cy="256" r="3.6"/></g>' +
-      '<path d="M70 130 Q66 200 66 278" stroke="#fff" stroke-opacity=".12" stroke-width="4" fill="none"/>' +
-      '<g class="leg leg-front"><path d="M100 270 L104 438 L124 438 L118 270Z" fill="#26377a"' + s + '/><path d="M98 436 L128 436 Q134 452 122 454 L96 454 Q90 446 98 436Z" fill="#0b0f20"' + s + '/>' +
-      '<path d="M100 438 L126 438" stroke="#fff" stroke-opacity=".25" stroke-width="1.4"/></g>' +
-      '<g class="sully-head"><g transform="translate(100 76) scale(1.34)">' + head() + '</g></g>' +
-      '<g class="arm arm-front"><path d="M130 130 Q144 190 136 248 L120 248 Q124 190 114 136Z" fill="#26377a"' + s + '/>' + stripes(118) + '<ellipse cx="128" cy="258" rx="9" ry="11" fill="url(#c-skin)"' + s + '/></g>' +
+    var s = ' stroke="' + O + '" stroke-opacity=".85" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"';
+    var cuff = function (x) { return '<g fill="url(#m-gold)"><rect x="' + x + '" y="246" width="20" height="2.4"/><rect x="' + x + '" y="250.5" width="20" height="2.4"/><rect x="' + x + '" y="255" width="20" height="2.4"/></g>'; };
+    return '<svg class="sully-svg pose-front" viewBox="0 0 200 480" aria-hidden="true">' +
+      '<ellipse cx="100" cy="462" rx="62" ry="9" fill="url(#shadow)"/>' +
+      // trousers and shoes
+      '<path d="M77 290 L73 440 L97 440 L99.5 300Z" fill="#1e2a5c"' + s + '/><path d="M123 290 L127 440 L103 440 L100.5 300Z" fill="#26377a"' + s + '/>' +
+      '<path d="M86 310 L85 432 M114 310 L115 432" stroke="#fff" stroke-opacity=".12" stroke-width="2"/>' +
+      '<path d="M66 441 Q66 434 75 434 L96 434 Q100 436 100 445 L100 451 Q100 456 94 456 L68 456 Q61 456 61 450 Q61 445 66 441Z" fill="#0b0f20"' + s + '/>' +
+      '<path d="M134 441 Q134 434 125 434 L104 434 Q100 436 100 445 L100 451 Q100 456 106 456 L132 456 Q139 456 139 450 Q139 445 134 441Z" fill="#0b0f20"' + s + '/>' +
+      '<path d="M68 441 Q76 438 86 439 M132 441 Q124 438 114 439" stroke="#fff" stroke-opacity=".3" stroke-width="1.6" fill="none"/>' +
+      // far arm (his right)
+      '<g class="arm arm-back"><path d="M60 130 Q50 192 56 262 L77 262 Q77 198 82 140Z" fill="#1e2a5c"' + s + '/>' + cuff(56) +
+      '<path d="M57 262 Q55 276 62 282 Q70 286 76 278 Q79 270 77 262Z" fill="url(#c-skin)"' + s + '/></g>' +
+      // jacket
+      '<path d="M60 128 Q62 117 82 113 L100 120 L118 113 Q138 117 140 128 L137 214 Q134 238 136 262 L138 300 Q120 307 100 305 Q80 307 62 300 L64 262 Q66 238 63 214Z" fill="url(#c-navy)"' + s + '/>' +
+      '<path d="M86 114 L100 158 L114 114Z" fill="url(#c-white)"' + s + '/><path d="M96.6 121 L100 168 L103.4 121 L100 117Z" fill="#141c3c"/>' +
+      '<path d="M86 114 L77 198 L100 160Z M114 114 L123 198 L100 160Z" fill="#283a80"' + s + '/>' +
+      '<path d="M100 160 L100 302" stroke="' + O + '" stroke-opacity=".5" stroke-width="1.4"/>' +
+      '<g fill="url(#m-gold)" stroke="#5a3a08" stroke-width=".9"><circle cx="90" cy="204" r="3.4"/><circle cx="110" cy="204" r="3.4"/><circle cx="90" cy="232" r="3.4"/><circle cx="110" cy="232" r="3.4"/><circle cx="90" cy="260" r="3.4"/><circle cx="110" cy="260" r="3.4"/></g>' +
+      '<path d="M107 146 L118 142 L131 140 L121 146 L131 147 L118 150Z" fill="url(#m-gold)" stroke="#5a3a08" stroke-width=".8"/>' +
+      '<path d="M70 276 L90 276 M110 276 L130 276" stroke="' + O + '" stroke-opacity=".6" stroke-width="2"/>' +
+      '<path d="M64 124 L84 117 L87 124 L67 132Z M136 124 L116 117 L113 124 L133 132Z" fill="#0d1330"' + s + '/>' +
+      '<path d="M68 125 L84 119.5 M69 128.6 L85 123 M132 125 L116 119.5 M131 128.6 L115 123" stroke="url(#m-gold)" stroke-width="1.8"/>' +
+      '<path d="M68 136 Q66 210 66 290" stroke="#fff" stroke-opacity=".1" stroke-width="5" fill="none"/>' +
+      '<g class="sully-head"><g transform="translate(100 78) scale(1.42)">' + head() + '</g><g transform="translate(100 0) scale(.92 .96) translate(-100 -3)">' + capFront() + '</g></g>' +
+      // near arm (his left)
+      '<g class="arm arm-front"><path d="M140 130 Q150 192 144 262 L123 262 Q123 198 118 140Z" fill="#26377a"' + s + '/>' + cuff(124) +
+      '<path d="M143 262 Q145 276 138 282 Q130 286 124 278 Q121 270 123 262Z" fill="url(#c-skin)"' + s + '/></g>' +
       '</svg>';
+  }
+
+  /* The same Captain in profile, facing right, for walking: jointed legs
+   * (hip, knee, ankle) and arms (shoulder, elbow) driven by CSS. Mirrored
+   * with .flip to walk left. */
+  function sullyWalker() {
+    var s = ' stroke="' + O + '" stroke-opacity=".85" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"';
+    function leg(x, side, fill) {
+      return '<g transform="translate(' + x + ' 288)"><g class="sw-th ' + side + '">' +
+        '<path d="M-15 -4 Q0 -8 15 -4 L12 84 L-11 84Z" fill="' + fill + '"' + s + '/>' +
+        '<g transform="translate(0.5 82)"><g class="sw-sh ' + side + '">' +
+        '<path d="M-11.5 -2 L11.5 -2 L9.5 72 L-9.5 72Z" fill="' + fill + '"' + s + '/>' +
+        '<g transform="translate(0 71)"><g class="sw-ft ' + side + '">' +
+        '<path d="M-12 -5 L9 -5 Q27 -3 30 5 Q31 10 26 11 L-12 11 Q-15 4 -12 -5Z" fill="#0b0f20"' + s + '/>' +
+        '<path d="M2 -2 Q18 -1 26 4" stroke="#fff" stroke-opacity=".3" stroke-width="1.6" fill="none"/>' +
+        '</g></g></g></g></g></g>';
+    }
+    function arm(x, side, fill) {
+      return '<g transform="translate(' + x + ' 132)"><g class="sw-ua ' + side + '">' +
+        '<path d="M-12 -8 Q-14 30 -10 70 L10 70 Q13 30 12 -8 Q0 -14 -12 -8Z" fill="' + fill + '"' + s + '/>' +
+        '<g transform="translate(0 66)"><g class="sw-fa ' + side + '">' +
+        '<path d="M-10 0 L10 0 L8.5 58 L-8.5 58Z" fill="' + fill + '"' + s + '/>' +
+        '<g fill="url(#m-gold)"><rect x="-8.6" y="43" width="17.2" height="2.2"/><rect x="-8.6" y="47.2" width="17.2" height="2.2"/><rect x="-8.6" y="51.4" width="17.2" height="2.2"/></g>' +
+        '<path d="M-8 57 Q-10 70 -2 74 Q7 76 9 66 Q10 60 8 57Z" fill="url(#c-skin)"' + s + '/>' +
+        '</g></g></g></g>';
+    }
+    return '<svg class="sully-svg pose-walk" viewBox="0 0 200 480" aria-hidden="true">' +
+      '<ellipse cx="104" cy="462" rx="54" ry="8" fill="url(#shadow)"/>' +
+      '<g class="sw-body">' +
+      arm(100, 'far', '#17214a') + leg(98, 'far', '#17214a') +
+      '<g transform="rotate(3 104 290)">' +
+      // neck, jacket
+      '<path d="M96 98 L111 98 L112 124 L95 124Z" fill="url(#c-skin)"' + s + '/>' +
+      '<path d="M86 118 Q104 110 120 116 Q131 122 131 150 L129 214 Q127 244 131 300 Q104 307 78 300 Q81 252 81 214 Q76 160 82 128Z" fill="url(#c-navy)"' + s + '/>' +
+      '<path d="M116 116 L128 128 L121 136Z" fill="url(#c-white)"' + s + '/><path d="M122 126 L126 166 L129 132Z" fill="#141c3c"/>' +
+      '<path d="M127 136 Q123 200 126 300" stroke="' + O + '" stroke-opacity=".55" stroke-width="1.6" fill="none"/>' +
+      '<g fill="url(#m-gold)" stroke="#5a3a08" stroke-width=".9"><circle cx="122" cy="204" r="3.2"/><circle cx="122" cy="232" r="3.2"/><circle cx="122" cy="260" r="3.2"/></g>' +
+      '<path d="M106 146 L116 142 L127 141 L118 146 L126 147 L116 150Z" fill="url(#m-gold)" stroke="#5a3a08" stroke-width=".8"/>' +
+      '<path d="M84 128 Q80 200 82 296" stroke="#fff" stroke-opacity=".1" stroke-width="5" fill="none"/>' +
+      '<path d="M90 120 L112 116 L113 123 L91 128Z" fill="#0d1330"' + s + '/><path d="M93 121.6 L111 118.3 M93.6 125 L111.6 121.6" stroke="url(#m-gold)" stroke-width="1.6"/>' +
+      // head in profile
+      '<g class="sw-head">' +
+      '<path d="M100 48 Q122 46 126 64 L127 71 Q128 75 131 79 L134.5 84 Q134 87.5 128.5 87.5 L128 92 Q129.5 96 126 99.5 L124 103 Q118 109.5 108 108.5 Q98 107.5 94 100 Q86 96 85 80 Q84 56 100 48Z" fill="url(#c-skin)"' + INK + '/>' +
+      '<path d="M86 64 Q84 50 100 47 Q116 46 123 56 Q110 57 104 62 Q99 67 98.5 75 Q96 70 92.5 74 Q90.5 82 92.5 92 Q86 90 85.4 80Z" fill="url(#c-hair)"' + INK + '/>' +
+      '<ellipse cx="100" cy="80" rx="5" ry="7.6" fill="url(#c-skin)"' + INK + '/><path d="M101 76 Q98 80 101 84" stroke="#b97a5a" stroke-width="1.1" fill="none"/>' +
+      '<path d="M112 68.5 Q118 66 124 68.5" stroke="#e8ebf0" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M112 68.5 Q118 66 124 68.5" stroke="#8d95a3" stroke-width=".7" fill="none"/>' +
+      '<path d="M116 74 Q119.5 72 123 74 Q119.5 76 116 74Z" fill="#fff"/><circle cx="120.6" cy="74" r="1.5" fill="#4f6b84"/><circle cx="121" cy="74" r=".7" fill="#111"/>' +
+      '<path d="M115.5 73.6 Q119.5 71 123.5 73.6" stroke="#3a2a24" stroke-width=".9" fill="none"/>' +
+      '<path d="M117 89.5 Q124 85.5 131.5 88 Q131 93.5 124 93.6 Q118.6 93.6 117 89.5Z" fill="url(#c-hair)" stroke="#8d95a3" stroke-width=".7"/>' +
+      '<path d="M121.5 98 Q124.5 98.6 127 97.4" stroke="#9c5a45" stroke-width="1.1" fill="none" stroke-linecap="round"/>' +
+      '<path d="M104 96 Q110 104 118 104" stroke="#c48262" stroke-opacity=".45" stroke-width="2.2" fill="none" stroke-linecap="round"/>' +
+      // cap in profile
+      '<path d="M83 58 Q80 38 104 33 Q124 31 130 42 L127 61 L84 61Z" fill="url(#c-navy)"' + INK + '/>' +
+      '<path d="M84 53.5 L128 53.5 L127.4 61.5 L84.4 61.5Z" fill="#0d1330"' + INK + '/><path d="M85 57.5 L127.6 57.5" stroke="url(#m-gold)" stroke-width="2"/>' +
+      '<path d="M119 61 Q131 59.5 141 64.5 Q132 68.5 119 66Z" fill="#05070f"' + INK + '/>' +
+      '<g fill="url(#m-gold)" stroke="#5a3a08" stroke-width=".7"><path d="M124 42 L116 45 L119 47.5 L126 48Z"/><circle cx="125.5" cy="45" r="3"/></g>' +
+      '</g></g>' +
+      leg(106, 'near', '#26377a') + arm(108, 'near', '#26377a') +
+      '</g></svg>';
   }
 
   /* Head-and-shoulders crop of the walk-on figure, for the Captain cut-in. */
   function sullyBust() {
-    return sullyFigure().replace('class="sully-svg" viewBox="0 0 200 480"', 'class="sully-bust" viewBox="34 14 132 196"');
+    return sullyFigure().replace('class="sully-svg pose-front" viewBox="0 0 200 480"', 'class="sully-bust" viewBox="32 12 136 198"');
+  }
+
+  /* Hudson ferry in profile, nose right, about 124 x 80 around (0,0):
+   * the boat for the Ferry Run map. */
+  function ferryBoat() {
+    var k = ' stroke="' + O + '" stroke-width="1.6" stroke-linejoin="round"', win = '';
+    for (var x = -40; x <= 34; x += 9.5) win += '<rect x="' + x + '" y="-12" width="6.5" height="7" rx="1.4" fill="#1d3f74"/>';
+    for (x = -16; x <= 14; x += 8) win += '<rect x="' + x + '" y="-28" width="5.5" height="5.5" rx="1.2" fill="#1d3f74"/>';
+    return '<g class="ferry-boat">' +
+      '<path d="M-2 -46 L-2 -32 M-2 -46 L10 -42 L-2 -39" stroke="' + O + '" stroke-width="1.8" fill="#e8412f"/>' +
+      '<path d="M-22 -32 L16 -32 Q25 -32 27 -24 L28 -18 L-23 -18Z" fill="#f6f8fb"' + k + '/>' +
+      '<path d="M-46 -18 L36 -18 Q46 -18 49 -8 L51 4 L-47 4Z" fill="#f2f5f9"' + k + '/>' + win +
+      '<path d="M-62 4 L60 4 Q70 4 66 12 L55 30 L-54 30 Q-62 26 -62 4Z" fill="#ffffff"' + k + '/>' +
+      '<path d="M-61 13 L64 13 L60.5 19.5 L-59 19.5Z" fill="#1f5fbf"/>' +
+      '<path d="M-56 24 L58 24 L55 30 L-54 30Z" fill="#e8672a"/>' +
+      '<path d="M-58 9 L62 9" stroke="#9fb3cc" stroke-width="1.2"/>' +
+      '</g>';
+  }
+  /* Life ring, as the Rescue Wheel's rim: red and white bands between r0
+   * and r1 with a rope round the middle. */
+  function lifeRing(r0, r1, bands) {
+    var out = '', n = bands || 8;
+    for (var i = 0; i < n; i++) {
+      var a0 = (i / n) * 2 * Math.PI - Math.PI / 2, a1 = ((i + 1) / n) * 2 * Math.PI - Math.PI / 2;
+      var P = function (r, a) { return (r * Math.cos(a)).toFixed(2) + ' ' + (r * Math.sin(a)).toFixed(2); };
+      out += '<path d="M' + P(r0, a0) + ' L' + P(r1, a0) + ' A' + r1 + ' ' + r1 + ' 0 0 1 ' + P(r1, a1) + ' L' + P(r0, a1) + ' A' + r0 + ' ' + r0 + ' 0 0 0 ' + P(r0, a0) + 'Z" fill="' + (i % 2 ? '#f4efe6' : '#e2402f') + '" stroke="' + O + '" stroke-width="1.4"/>';
+    }
+    var rm = (r0 + r1) / 2;
+    return out + '<circle r="' + rm + '" fill="none" stroke="#caa66a" stroke-width="2.6" stroke-dasharray="7 4"/>' +
+      '<circle r="' + (r1 - 2) + '" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.6"/>';
   }
 
   /* Small airliner sprite (nose right) that carries a plane's value to the
@@ -549,19 +662,30 @@
     PENDING[key] = new Promise(function (done) {
       var im = new Image();
       im.onload = function () {
-        var url = svgUrl;
+        // Short blob: URLs keep reel strips cheap to build: a 120 KB data:
+        // URL in every cell made each spin's strip take ~100 ms to parse.
+        var finish = function (url) {
+          var out = new Image();
+          out.src = url;
+          var ready = function () { CACHE[key] = url; delete PENDING[key]; done(); };
+          if (out.decode) out.decode().then(ready, ready); else out.onload = ready;
+          CACHE['img:' + key] = out; // keep the decoded image alive
+        };
+        var cv;
         try {
-          var cv = document.createElement('canvas'); cv.width = cv.height = PX;
+          cv = document.createElement('canvas'); cv.width = cv.height = PX;
           var c2 = cv.getContext('2d');
           c2.shadowColor = 'rgba(0,0,0,.55)'; c2.shadowBlur = PX * 0.03; c2.shadowOffsetY = PX * 0.02;
           c2.drawImage(im, 0, 0, PX, PX);
-          url = cv.toDataURL('image/png');
-        } catch (e) { /* older Safari: keep the SVG image */ }
-        var out = new Image();
-        out.src = url;
-        var ready = function () { CACHE[key] = url; delete PENDING[key]; done(); };
-        if (out.decode) out.decode().then(ready, ready); else out.onload = ready;
-        CACHE['img:' + key] = out; // keep the decoded image alive
+        } catch (e) { return finish(svgUrl); /* older Safari: keep the SVG image */ }
+        var dataUrl = function () { try { return cv.toDataURL('image/png'); } catch (e) { return svgUrl; } };
+        if (cv.toBlob && window.URL && URL.createObjectURL) {
+          try {
+            cv.toBlob(function (b) { finish(b ? URL.createObjectURL(b) : dataUrl()); }, 'image/png');
+            return;
+          } catch (e) { /* tainted canvas: fall through */ }
+        }
+        finish(dataUrl());
       };
       im.onerror = function () { delete PENDING[key]; done(); };
       im.src = svgUrl;
@@ -599,7 +723,7 @@
     prepare: prepare,
     ready: function () { return Object.keys(CACHE).filter(function (k) { return k.indexOf('img:') !== 0; }).length; },
     symbol: function (sym, cell, fmt) { return (SYMBOL_ART[sym] || SYMBOL_ART.QRH)(cell, fmt || String); },
-    sullyFigure: sullyFigure, sullyBust: sullyBust, miniJet: miniJet,
+    sullyFigure: sullyFigure, sullyWalker: sullyWalker, ferryBoat: ferryBoat, lifeRing: lifeRing, sullyBust: sullyBust, miniJet: miniJet,
     portrait: function () { return '<svg viewBox="0 0 100 100" class="portrait-svg sym-svg illus"><g transform="translate(50 42) scale(1.05)">' + bust() + '</g></svg>'; },
     drawAirliner: drawAirliner,
     goose: goose,

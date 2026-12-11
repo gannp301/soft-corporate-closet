@@ -206,7 +206,7 @@
   function renderJackpots() {
     $('jackpots').innerHTML = C.jackpotOrder.map(function (k) {
       return '<div class="jp jp-t-' + k.toLowerCase() + '" id="jp-' + k + '"><div class="jp-name">' + C.jackpots[k].name + '</div>' +
-        '<div class="jp-val" id="jpv-' + k + '"></div><div class="jp-tier">' + C.jackpots[k].label.toUpperCase() + (C.jackpots[k].progressive ? ' · PROGRESSIVE' : '') + '</div></div>';
+        '<div class="jp-val" id="jpv-' + k + '"></div><div class="jp-tier">' + C.jackpots[k].label.toUpperCase() + '</div></div>';
     }).join('');
   }
   function updateMeters(pulse) {
@@ -216,8 +216,8 @@
     });
   }
   function updateHud() {
-    $('creditVal').innerHTML = fmt(S.credits) + '<small>' + fmtCr(S.credits) + ' CREDITS</small>';
-    $('betVal').innerHTML = fmt(bet()) + '<small>' + betCredits() + ' CREDITS</small>';
+    $('creditVal').textContent = fmt(S.credits);
+    $('betVal').textContent = fmt(bet());
     $('denomBtn').innerHTML = denom().label + '<small>DENOM</small>';
     updateSilenceMeter();
     $('winVal').textContent = fmt(cents(roundX));
@@ -421,16 +421,66 @@
    * reel, waits two frames so every image is on screen, then drives the
    * reels frame by frame: a small wind-up kick, a steady spin, and a landing
    * with a bounce and a thud. Nothing is re-rendered when a reel stops. */
-  function cellHTML(cell, h) {
-    return '<div class="cell" data-sym="' + cell.sym + '" style="height:' + h + '%">' + ART.cell(cell.sym, cell, fmtX) + '</div>';
+  // Cells are cloned from parsed templates (one per symbol and value) rather
+  // than re-parsed from HTML, and the spinning filler cells for the next
+  // spin are built while the game is idle, so pressing Spin only has to
+  // make the handful of cells that show the result.
+  var TPL = {}, tplCount = 0, tplHost = document.createElement('div');
+  function cellNode(cell) {
+    var inner = ART.cell(cell.sym, cell, fmtX);
+    var key = cell.sym + '|' + inner, t = TPL[key];
+    if (!t) {
+      tplHost.innerHTML = '<div class="cell" data-sym="' + cell.sym + '">' + inner + '</div>';
+      t = tplHost.firstChild; tplHost.removeChild(t);
+      // Only bitmap cells are worth keeping (an SVG fallback is replaced
+      // once its bitmap is ready).
+      if (inner.indexOf('sym-img') >= 0) {
+        if (++tplCount > 400) { TPL = {}; tplCount = 1; }
+        TPL[key] = t;
+      } else return t;
+    }
+    return t.cloneNode(true);
   }
-  function setStrip(r, cells) {
+  function setStrip(r, cells, nodes) {
     var strip = reelsEl.children[r].querySelector('.strip');
     strip.style.height = (cells.length / 3 * 100) + '%';
     strip.style.transform = '';
-    var h = 100 / cells.length;
-    strip.innerHTML = cells.map(function (c) { return cellHTML(c, h); }).join('');
+    var h = (100 / cells.length) + '%', frag = document.createDocumentFragment();
+    for (var i = 0; i < cells.length; i++) {
+      var el = (nodes && nodes[i]) || cellNode(cells[i]);
+      el.style.height = h;
+      frag.appendChild(el);
+    }
+    strip.textContent = '';
+    strip.appendChild(frag);
     return strip;
+  }
+  // Filler cells for the next spin, made in idle time.
+  var spare = null, spareJob = 0;
+  function fillerCount(r, set) {
+    var speed = C.timing.reelSpeed * (S.settings.turbo ? 1.6 : 1);
+    return Math.ceil(speed * (T(C.timing.reelSpin) + r * T(C.timing.reelStagger)) / 1000) + 6;
+  }
+  function prepSpare(set) {
+    set = set || 'base';
+    if (spare && spare.set === set && spare.scale === fmtX(1)) return;
+    var job = ++spareJob, out = { set: set, scale: fmtX(1), reels: [] }, r = 0;
+    var idle = window.requestIdleCallback || function (f) { return setTimeout(function () { f({ timeRemaining: function () { return 8; } }); }, 30); };
+    function step(dl) {
+      if (job !== spareJob) return;
+      // one reel per idle slice keeps every slice short
+      do {
+        var n = fillerCount(r, set), cells = [], nodes = [];
+        for (var i = 0; i < n; i++) { var c = randomCell(set); cells.push(c); nodes.push(cellNode(c)); }
+        out.reels.push({ cells: cells, nodes: nodes }); r++;
+      } while (r < 5 && dl.timeRemaining() > 6);
+      if (r < 5) idle(step, { timeout: 400 }); else spare = out;
+    }
+    idle(step, { timeout: 400 });
+  }
+  function takeSpare(set) {
+    var s = spare; spare = null; spareJob++;
+    return s && s.set === set && s.scale === fmtX(1) ? s.reels : null;
   }
   function randomCell(set) {
     var s = E.randomSymbol(Math.random, set);
@@ -485,14 +535,16 @@
     if (anticipateFrom > 0) for (r = anticipateFrom; r < 5; r++) extra[r] = T(C.timing.anticipationExtra) * (r - anticipateFrom + 1);
 
     // Strip, top to bottom: one pad cell, the result, fillers, the old screen.
-    var reels = [];
+    var reels = [], pre = takeSpare(set);
     for (r = 0; r < 5; r++) {
       var shown = res.preExpand && res.preExpand[r] ? res.preExpand[r] : res.grid[r];
       var stopAt = dur + r * stag + extra[r];
-      var n = Math.ceil(speed * stopAt / 1000) + 6, fillers = [];
-      for (var i = 0; i < n; i++) fillers.push(randomCell(set));
+      var n = Math.ceil(speed * stopAt / 1000) + 6;
+      var fillers = pre ? pre[r].cells.slice() : [], fNodes = pre ? pre[r].nodes.slice() : [];
+      while (fillers.length < n) fillers.push(randomCell(set));
       var cells = [randomCell(set)].concat(shown, fillers, prev[r]);
-      var strip = setStrip(r, cells);
+      var nodes = [null, null, null, null].concat(fNodes);
+      var strip = setStrip(r, cells, nodes);
       var R = { strip: strip, L: cells.length, o: cells.length - 3, cur: cells.length - 3, stopAt: stopAt, phase: 'wait', ps: 0 };
       placeStrip(R);
       reels.push(R);
@@ -607,6 +659,7 @@
     }
     lastGrid = res.grid;
     reelsEl.classList.add('result');
+    prepSpare(set); // next spin's fillers, built while the win plays out
 
     // Free spins: wilds expand to cover the reel ("My aircraft").
     if (res.expanded && res.expanded.length) {
@@ -804,7 +857,7 @@
    * Realistic, dignified, deadpan. Never the butt of the joke. */
   var sullyEl = $('sully');
   function sullyInit() {
-    sullyEl.innerHTML = '<div class="spot"></div><div class="halo"></div>' + ART.sullyFigure() + '<div class="bubble" id="bubble"></div>';
+    sullyEl.innerHTML = '<div class="spot"></div><div class="halo"></div>' + ART.sullyWalker() + ART.sullyFigure() + '<div class="bubble" id="bubble"></div>';
   }
   function sullyPlace(pct, ms) {
     sullyEl.style.transition = ms ? 'left ' + ms + 'ms linear, transform 0s' : 'none';
@@ -814,10 +867,16 @@
   async function sullyWalk(toPct, ms, token) {
     var from = parseFloat(sullyEl.style.left) || -15;
     sullyEl.classList.toggle('flip', toPct < from);
+    sullyEl.classList.remove('wave', 'lookup', 'shrug');
+    // Match the stride to the pace so the feet don't skate: one stride
+    // (two steps) covers about half his height.
+    var px = Math.abs(toPct - from) / 100 * stage.clientWidth, speed = px / Math.max(1, ms) * 1000;
+    var stride = Math.max(0.42, Math.min(1.1, sullyEl.offsetHeight * 0.55 / Math.max(1, speed)));
+    sullyEl.style.setProperty('--wk', stride.toFixed(3) + 's');
     sullyEl.classList.add('walking');
     void sullyEl.offsetWidth;
     sullyPlace(toPct, ms);
-    var steps = setInterval(function () { if (token === sullyToken) SND.step(); }, 450);
+    var steps = setInterval(function () { if (token === sullyToken) SND.step(); }, stride * 500);
     await wait(ms, false);
     clearInterval(steps);
     if (token === sullyToken) sullyEl.classList.remove('walking');
@@ -837,7 +896,7 @@
   // Walk on from the left or right edge to `pct`, optional line.
   async function sullyEnter(pct, lineCat, fromRight, hero) {
     var token = ++sullyToken;
-    sullyEl.classList.remove('nod', 'facing', 'flip', 'raise');
+    sullyEl.classList.remove('nod', 'facing', 'flip', 'raise', 'wave', 'lookup', 'shrug');
     sullyEl.classList.toggle('hero', !!hero);
     sullyPlace(fromRight ? 115 : -15, 0);
     void sullyEl.offsetWidth;
@@ -850,17 +909,22 @@
     var to = toRight === false ? -20 : 120;
     sullyWalk(to, 1600, token).then(function () { if (token === sullyToken) sullyEl.classList.remove('flip', 'facing', 'nod'); });
   }
-  // Random base-game tease. Non-blocking; any other Sully action cancels it.
+  // Random base-game visit, like a cabinet mascot: the cabin chime, he
+  // strolls in, waves (or tips in from the edge), says a line and goes.
+  // Non-blocking; any other Sully action cancels it.
   function sullyTease() {
     var token = ++sullyToken;
-    sullyEl.classList.remove('nod', 'facing', 'flip', 'hero', 'raise');
-    sullyPlace(-15, 0);
+    sullyEl.classList.remove('nod', 'facing', 'flip', 'hero', 'raise', 'wave', 'lookup', 'shrug');
+    SND.pa();
+    var fromRight = Math.random() < 0.5, spot = fromRight ? 91 : 9;
+    sullyPlace(fromRight ? 115 : -15, 0);
     void sullyEl.offsetWidth;
-    sullyWalk(9, 1200, token).then(function () {
+    wait(500, false).then(function () { if (token === sullyToken) return sullyWalk(spot, 1300, token); }).then(function () {
       if (token !== sullyToken) return;
-      sullyEl.classList.add('nod');
-      return sullySay(pickLine('tease'), 1400, token);
-    }).then(function () { if (token === sullyToken) sullyExit(token, false); });
+      sullyEl.classList.remove('flip');
+      sullyEl.classList.add('wave');
+      return sullySay(pickLine('tease'), 1500, token);
+    }).then(function () { if (token === sullyToken) sullyExit(token, fromRight); });
   }
 
   /* ============================================================ BIRD STRIKE */
@@ -980,18 +1044,23 @@
 
   // Sully walks across the reels, stops, faces the first officer's seat,
   // and asks. The line starts the Glide.
+  // Bird Strike: no spotlight (that is saved for Captain Collect). He
+  // hurries in, stops, looks up at the birds, turns to you and shrugs.
   async function sullyWalkOn() {
     var token = ++sullyToken;
-    sullyEl.classList.remove('nod', 'facing', 'flip', 'raise');
-    sullyEl.classList.add('hero');
+    sullyEl.classList.remove('nod', 'facing', 'flip', 'raise', 'hero', 'wave', 'lookup', 'shrug');
     sullyPlace(-15, 0);
     void sullyEl.offsetWidth;
     await sullyWalk(40, C.timing.sullyWalk, token); // measured pace: not turbo'd
-    sullyEl.classList.add('facing');
-    await wait(700, false); // the turn, then a breath
+    if (token !== sullyToken) return;
+    sullyEl.classList.add('lookup');
+    SND.goose();
+    await wait(800, false);
+    sullyEl.classList.remove('lookup');
+    sullyEl.classList.add('shrug');
     await sullySay(pickLine('birdStrike'), C.timing.sullyLineHold, token);
+    if (token === sullyToken) sullyEl.classList.remove('shrug');
     sullyExit(token);
-    setTimeout(function () { if (token === sullyToken) sullyEl.classList.remove('hero'); }, 1600);
   }
 
   /* ============================================================ GLIDE */
@@ -1074,6 +1143,8 @@
       for (var i = 0; i < 15; i++) if (!st.cells[i]) { empty.push(i); startGSpin(i); }
       SND.respin();
       board.classList.toggle('last-respin', st.respins === 1);
+      board.classList.add('scan');
+      respinCall(st.respins);
       // Suspense: the last respin, or a board one or two spots from full.
       var near = empty.length <= 2, tense = st.respins === 1 || near;
       if (tense) {
@@ -1083,16 +1154,25 @@
       }
       await wait(T(C.timing.glideRespin) + (tense ? T(1300) : 0));
       var ev = E.glideStep(st, ctx);
+      board.classList.remove('scan');
       // The empty positions stop one by one, reel by reel; whatever lands
-      // appears as its position stops.
-      for (var q = 0; q < empty.length; q++) {
-        var idx = empty[q], c = ev.before[idx];
+      // appears as its position stops. One or two positions, picked at
+      // random (landing or not), are held back to stop last and slowly.
+      var order = empty.slice(), teases = [], nTease = Math.min(order.length, tense ? 2 : (Math.random() < 0.7 ? 1 : 0));
+      for (var tq = 0; tq < nTease; tq++) teases.push(order.splice(Math.floor(Math.random() * order.length), 1)[0]);
+      order = order.concat(teases);
+      for (var q = 0; q < order.length; q++) {
+        var idx = order[q], c = ev.before[idx];
+        if (teases.indexOf(idx) >= 0) await teaseCell(idx, !!c);
         if (c) {
           setGCell(idx, c, 'landed'); updateGlideHud(st, ev.before);
+          if (teases.indexOf(idx) >= 0) { SND.boom(); sparks(14); }
+          if (!c.jp && c.type === 'PLANE') popText(board.children[idx], '+' + fmtX(c.value || 0), 'gold');
           if (c.type === 'HUDSON' || c.type === 'GOLD' || c.jp) await specialLanding(idx, c);
           else { SND.lock(); await wait(T(C.timing.glideLandHold * 0.55), false); }
         } else {
           setGCell(idx, null, 'thud'); SND.tick();
+          if (teases.indexOf(idx) >= 0) goAround(idx);
           if (ev.mayday.indexOf(idx) >= 0) {
             var el = board.children[idx];
             el.insertAdjacentHTML('beforeend', '<div class="mayday-ghost">' + ART.cell('MAYDAY') + '</div>');
@@ -1145,6 +1225,34 @@
     save();
     inFeature = Math.max(0, inFeature - 1);
     return fin.totalX;
+  }
+
+  // Respin countdown: a big numeral over the board as each respin starts.
+  function respinCall(left) {
+    var host = board.parentNode, el = document.createElement('div');
+    el.className = 'respin-call' + (left === 1 ? ' last' : '');
+    el.innerHTML = '<b>' + left + '</b><small>' + (left === 1 ? 'LAST RESPIN' : 'RESPINS LEFT') + '</small>';
+    host.appendChild(el);
+    if (left <= 2) SND.heart();
+    setTimeout(function () { el.remove(); }, 1100);
+  }
+  // A held-back position: it glows, its spin slows, a riser builds...
+  async function teaseCell(idx) {
+    var el = board.children[idx], strip = el.querySelector('.gstrip');
+    el.classList.add('tease');
+    if (strip) strip.style.animationDuration = (S.settings.turbo ? 0.5 : 0.8) + 's';
+    SND.riser();
+    await wait(T(auto ? 450 : 700), false);
+    el.classList.remove('tease');
+  }
+  // ...and when nothing lands there, a plane goes around: it sweeps across
+  // the position and climbs away.
+  function goAround(idx) {
+    var el = board.children[idx], g = document.createElement('div');
+    g.className = 'ga-jet'; g.innerHTML = ART.miniJet();
+    el.appendChild(g); el.classList.add('miss');
+    SND.jetpass();
+    setTimeout(function () { g.remove(); el.classList.remove('miss'); }, 950);
   }
 
   // A feature symbol lands on the Glide board: it gets its own hit, and a
@@ -1318,8 +1426,9 @@
         var j = jpQueue.shift(); x = j ? j.x : 0;
         toast(C.jackpots[c.jp].name + ' JACKPOT · ' + fmt(cents(x)), '', 1800);
         SND.jackpot(); updateMeters(c.jp);
-      } else { x = c.value || 0; SND.coin(); }
-      flyCoins(centerOf(el), centerOf(amt), c.jp ? 10 : 4, '', T(480));
+      } else { x = c.value || 0; SND.coinStep(n); }
+      popText(el, '+' + (c.jp ? fmt(cents(x)) : fmtX(x)), 'gold');
+      flyCoins(centerOf(el), centerOf(amt), c.jp ? 10 : 5, '', T(480));
       var before = run;
       run += x; n++;
       glideCollected += x;
@@ -1344,7 +1453,8 @@
     }
     // The total, held big in the centre.
     lbl.textContent = fin.full ? 'FULL BOARD · FEATURE WIN' : 'FEATURE WIN';
-    ft.classList.add('final'); SND.win(true); sparks(40);
+    ft.classList.add('final'); SND.boom(); SND.win(true); sparks(40); flashShake();
+    board.querySelectorAll('.gcell').forEach(function (g, k) { if (g._cell) setTimeout(function () { g.classList.remove('collect'); void g.offsetWidth; g.classList.add('collect'); }, k * 30); });
     board.querySelectorAll('.collect-badge').forEach(function (b) { b.remove(); });
     await wait(T(2600), 'always');
     ft.classList.remove('show', 'final');
@@ -1778,14 +1888,14 @@
     host.innerHTML = '';
     // "Got any ideas?"
     var token = ++sullyToken;
-    sullyEl.classList.remove('nod', 'facing', 'flip', 'hero', 'raise');
+    sullyEl.classList.remove('nod', 'facing', 'flip', 'hero', 'raise', 'wave', 'lookup', 'shrug');
     sullyPlace(-15, 0);
     void sullyEl.offsetWidth;
     await sullyWalk(24, 1200, token);
-    sullyEl.classList.add('facing');
-    await wait(350, false);
-    await sullySay(pickLine('birdStrike'), 1400, token);
-    sullyExit(token);
+    sullyEl.classList.add('shrug');
+    await sullySay(pickLine('birdStrike'), 1300, token);
+    // back off the way he came, clear of the mini game panel
+    if (token === sullyToken) await sullyWalk(-20, T(900), token);
   }
 
   /* --------------------------------------------------------- MINI GAMES */
@@ -1800,108 +1910,269 @@
     miniEl.style.left = l + 'px'; miniEl.style.top = t + 'px'; miniEl.style.width = w + 'px'; miniEl.style.height = h + 'px';
   }
   window.addEventListener('resize', function () { if (!miniEl.hidden) placeMini(); });
-  function miniShell(color, title, idx, total, sub) {
-    miniEl.className = 'mini c-' + color.toLowerCase();
-    miniEl.innerHTML = '<div class="mhead">' + ART.gem(color, 22) + '<b>' + esc(title) + '</b><span>' + (total > 1 ? 'GAME ' + idx + ' OF ' + total : esc(sub || '')) + '</span></div>' +
+  // Frame-driven tween: fn(k) for k from 0 to 1 over ms.
+  function tween(ms, fn) {
+    return new Promise(function (done) {
+      var t0 = performance.now();
+      (function f(now) { var k = Math.min(1, (now - t0) / Math.max(1, ms)); fn(k); if (k < 1) requestAnimationFrame(f); else done(); })(t0);
+    });
+  }
+  function easeIO(k) { return k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; }
+  function easeOut(k) { return 1 - Math.pow(1 - k, 3); }
+  var LIFE_RING = function () { return '<svg viewBox="-60 -60 120 120">' + ART.lifeRing(30, 56, 8) + '</svg>'; };
+  var MINI_INFO = {
+    FERRY: { icon: function () { return ART.cell('FER', {}, fmtX); }, tag: 'Ten stops out to the wings. Every stop saves more people and pays more.', top: function () { return 'TOP PRIZE ' + fmtX(MG.FERRY.ladder[MG.FERRY.ladder.length - 1]); } },
+    WHEEL: { icon: LIFE_RING, tag: 'One spin of the life ring. Three jackpots are on it.', top: function () { return 'UP TO ' + jpName('MAXI') + ' JACKPOT'; } },
+    CHECKLIST: { icon: function () { return ART.cell('QRH', {}, fmtX); }, tag: 'Turn the cards. Three of a kind wins that jackpot.', top: function () { return 'UP TO ' + jpName('MAJOR') + ' JACKPOT'; } }
+  };
+  function miniShell(color, key, title, idx, total) {
+    miniEl.className = 'mini c-' + color.toLowerCase() + ' g-' + key.toLowerCase();
+    miniEl.innerHTML = '<div class="mhead">' + ART.gem(color, 22) + '<b>' + esc(title) + '</b>' + (total > 1 ? '<span>GAME ' + idx + ' OF ' + total + '</span>' : '') + '</div>' +
       '<div class="mbody"></div><div class="mfoot"><span class="msg"></span><b class="mwin">' + fmt(0) + '</b></div>';
     miniEl.hidden = false;
     placeMini();
     void miniEl.offsetWidth; miniEl.classList.add('show');
     return miniEl.querySelector('.mbody');
   }
+  // Each game opens with its emblem bursting in over turning rays, the
+  // name, one line on how it plays and the top prize.
+  async function miniIntro(key, title) {
+    var info = MINI_INFO[key], el = document.createElement('div');
+    el.className = 'mintro';
+    el.innerHTML = '<div class="mi-rays"></div><div class="mi-em">' + info.icon() + '</div><b class="mi-t">' + esc(title) + '</b>' +
+      '<span class="mi-s">' + esc(info.tag) + '</span><em class="mi-top">' + esc(info.top()) + '</em>';
+    miniEl.appendChild(el);
+    SND.reveal();
+    void el.offsetWidth; el.classList.add('show');
+    await wait(T(auto ? 1300 : 1900), false);
+    el.classList.add('out');
+    await wait(360, false);
+    el.remove();
+  }
   function miniMsg(t) { miniEl.querySelector('.msg').textContent = t; }
+  function miniWinTo(x, ms) {
+    var el = miniEl.querySelector('.mwin');
+    countUp(el, cents(x), ms || T(450), el._v || 0); el._v = cents(x);
+    pulse(el);
+  }
   function jpName(tier) { return C.jackpots[tier].name; }
+  function fitText(str, max, room) { return Math.min(max, room / Math.max(1, String(str).length) * 1.7); }
 
-  // FERRY RUN: ten stops out to the wings; each one rescues more people.
+  // FERRY RUN: a river map. The ferry leaves the pier and runs buoy to buoy
+  // out to the aircraft on the water; every buoy it reaches saves more
+  // people and pays more. When it is full it stalls short of the next buoy,
+  // sounds its horn and heads back.
   async function ferryRun(m, body) {
-    var L = m.ladder;
-    body.innerHTML = '<div class="ferry">' + L.map(function (x, i) {
-      return '<div class="stop" data-i="' + i + '"><small>STOP ' + (i + 1) + ' · ' + Math.round(155 * (i + 1) / L.length) + ' SAVED</small><b>' + fmtX(x) + '</b></div>';
-    }).join('') + '</div>';
-    var stops = body.querySelectorAll('.stop');
-    miniMsg('THE FERRY HEADS OUT…');
-    await wait(T(900), false);
-    for (var i = 0; i <= m.step; i++) {
-      if (i > 0) {
-        stops[i].classList.add('try');
-        for (var k = 0; k < 3; k++) { SND.tick(); await wait(T(220), false); }
-        stops[i].classList.remove('try');
-      }
-      stops.forEach(function (s) { s.classList.remove('cur'); });
-      stops[i].classList.add('on', 'cur');
-      SND.ferryStep();
-      miniEl.querySelector('.mwin').textContent = fmtX(L[i]);
-      miniMsg(i === L.length - 1 ? 'ALL 155 SAVED!' : 'STOP ' + (i + 1) + ' · ' + Math.round(155 * (i + 1) / L.length) + ' ABOARD');
-      await wait(T(650), false);
+    var L = m.ladder, n = L.length;
+    // Wide panels get one long run to the right; narrow ones (a phone held
+    // upright) a two-row route that doubles back to the aircraft.
+    var box = body.getBoundingClientRect(), tall = box.width / Math.max(1, box.height) < 1.75;
+    var W = tall ? 600 : 1000, H = tall ? 484 : 420;
+    var pts = L.map(function (x, i) {
+      if (!tall) return [140 + i * 74, Math.round(326 - 56 * Math.sin(Math.PI * i / (n - 1)))];
+      var r2 = i >= 5, k = r2 ? i - 5 : i;
+      return [r2 ? 500 - k * 95 : 120 + k * 95, (r2 ? 384 : 256) + (k % 2 ? 8 : -8)];
+    });
+    var pier = tall ? [44, 256] : [56, 326], sky = '', waves = '', route = 'M' + pier.join(' ');
+    var bx = [0, 38, 70, 118, 150, 200, 236, 290, 330, 382, 420, 470, 512, 560, 600, 650, 690, 742, 790, 840, 880, 930, 970], bh = [42, 70, 52, 96, 60, 120, 74, 58, 104, 66, 132, 80, 54, 92, 70, 116, 62, 88, 50, 76, 98, 58, 72];
+    bx.forEach(function (x, i) {
+      sky += '<rect x="' + x + '" y="' + (176 - bh[i]) + '" width="' + (i % 3 ? 34 : 28) + '" height="' + bh[i] + '" fill="' + (i % 2 ? '#16233f' : '#1c2c4d') + '"/>';
+      for (var wy = 182 - bh[i]; wy < 168; wy += 12) if ((i + wy) % 3) sky += '<rect x="' + (x + 7) + '" y="' + wy + '" width="4" height="4" fill="#ffd98a" fill-opacity=".5"/><rect x="' + (x + 18) + '" y="' + wy + '" width="4" height="4" fill="#ffd98a" fill-opacity=".35"/>';
+    });
+    for (var w = 0; w < (tall ? 12 : 9); w++) waves += '<path d="M' + (-60 + (w * 137) % 300) + ' ' + (200 + w * 24) + ' q30 -7 60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0" fill="none" stroke="#9fd6ff" stroke-opacity="' + (0.1 + (w % 3) * 0.05) + '" stroke-width="2"/>';
+    var segs = '', buoys = '', tags = '';
+    pts.forEach(function (p, i) {
+      route += ' L' + p.join(' ');
+      var a = i ? pts[i - 1] : pier;
+      segs += '<path class="fr-seg" d="M' + a.join(' ') + ' L' + p.join(' ') + '" pathLength="1"/>';
+      buoys += '<g class="fr-buoy" transform="translate(' + p.join(' ') + ') scale(1.35)"><g class="fb-b"><path d="M-7 4 L-4 -14 L4 -14 L7 4Z" fill="#e2402f" stroke="#141a30" stroke-width="1.4"/><path d="M-5.6 -4 L5.6 -4 L6.3 0 L-6.3 0Z" fill="#f4efe6"/><circle cy="-17" r="3.4" class="fb-l"/><ellipse cy="5" rx="11" ry="3.4" fill="#0b2448" fill-opacity=".6"/></g></g>';
+      var up = tall ? i < 5 : i % 2 === 0, ty = up ? p[1] - 88 : p[1] + 30, txt = fmtX(L[i]), fs = fitText(txt, 23, 76).toFixed(1);
+      tags += '<g class="fr-tag" transform="translate(' + p[0] + ' ' + ty + ')"><path d="M0 ' + (up ? 34 : -4) + ' L0 ' + (up ? 66 : -12) + '" stroke="#9fd6ff" stroke-opacity=".5" stroke-width="1.5"/>' +
+        '<rect x="-44" y="0" width="88" height="34" rx="9"/><text y="24" text-anchor="middle" font-size="' + fs + '">' + esc(txt) + '</text>' +
+        '</g>';
+    });
+    var people = '';
+    for (var q = 0; q < 9; q++) people += '<circle cx="' + (q * 7 - 30) + '" cy="-12" r="2.6" fill="#ffe2cb" stroke="#141a30" stroke-width=".6"/>';
+    body.innerHTML = '<div class="fr-wrap"><svg class="fr" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet">' +
+      '<defs><linearGradient id="fr-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1a36"/><stop offset="1" stop-color="#3a5f8f"/></linearGradient>' +
+      '<linearGradient id="fr-water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d4f86"/><stop offset="1" stop-color="#06203f"/></linearGradient></defs>' +
+      '<rect width="' + W + '" height="180" fill="url(#fr-sky)"/>' + sky +
+      '<rect y="174" width="' + W + '" height="' + (H - 174) + '" fill="url(#fr-water)"/><g class="fr-waves">' + waves + '</g>' +
+      '<g class="fr-pier" transform="translate(0 ' + (pier[1] - 8) + ')"><rect x="0" y="0" width="' + (pier[0] + 18) + '" height="12" fill="#7a5532" stroke="#141a30" stroke-width="1.4"/><path d="M10 12 L10 42 M34 12 L34 42 M58 12 L58 42" stroke="#4a321c" stroke-width="5"/></g>' +
+      '<g class="fr-plane"><g transform="' + (tall ? 'translate(58 392) scale(1.05)' : 'translate(905 246) scale(2.1)') + '">' + ART.miniJet().replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '') + '<g class="fr-ppl">' + people + '</g></g>' +
+      '<path d="' + (tall ? 'M0 399 Q58 393 116 399 L116 414 L0 414Z' : 'M800 260 Q905 248 1000 260 L1000 292 L800 292Z') + '" fill="#1d4f86" fill-opacity=".85"/></g>' +
+      '<path class="fr-route" d="' + route + '"/>' + segs + buoys + tags +
+      '<g class="fr-boat" transform="translate(' + pier.join(' ') + ')"><g class="fr-flip"><g class="fr-bob">' +
+      '<g class="fr-wake"><path d="M-70 26 Q-110 22 -150 30" /><path d="M-66 20 Q-96 12 -128 16"/><path d="M-72 30 Q-100 36 -134 40"/></g>' +
+      '<g transform="translate(4 -10) scale(.86)">' + ART.ferryBoat() + '</g></g></g>' +
+      '<g class="fr-full" transform="translate(0 52)"><rect x="-58" y="-18" width="116" height="34" rx="9"/><text y="7" text-anchor="middle" font-size="18">FERRY FULL</text></g></g>' +
+      '</svg><div class="fr-hud"><small>PASSENGERS SAVED</small><b class="fr-n">0</b><span>OF 155</span></div></div>';
+    var boat = body.querySelector('.fr-boat'), flipG = body.querySelector('.fr-flip');
+    var segEls = body.querySelectorAll('.fr-seg'), buoyEls = body.querySelectorAll('.fr-buoy'), tagEls = body.querySelectorAll('.fr-tag');
+    var savedEl = body.querySelector('.fr-n'), saved = 0, pos = pier.slice();
+    function put(p) { pos = p; boat.setAttribute('transform', 'translate(' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ')'); }
+    async function sail(i, frac, ms, ez) {
+      var a = pos.slice(), b = pts[i], seg = segEls[i];
+      boat.classList.add('moving');
+      await tween(ms, function (k) {
+        var e = ez(k) * frac;
+        put([a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e]);
+        seg.style.strokeDashoffset = String(1 - e);
+      });
+      boat.classList.remove('moving');
     }
-    if (m.step < L.length - 1) {
-      stops[m.step + 1].classList.add('try');
-      for (k = 0; k < 3; k++) { SND.tick(); await wait(T(240), false); }
-      stops[m.step + 1].classList.remove('try'); stops[m.step + 1].classList.add('miss');
-      SND.horn();
-      miniMsg('FERRY FULL · BACK TO THE PIER');
-      await wait(T(1000), false);
-    } else { sparks(50); SND.fanfare(); }
+    async function rev(hot) {
+      if (hot) { SND.heart(); boat.classList.add('rev'); await wait(T(auto ? 380 : 620), false); }
+      SND.rev(); boat.classList.add('rev');
+      await wait(T(380), false);
+      boat.classList.remove('rev');
+    }
+    function arrive(i) {
+      var to = Math.round(155 * (i + 1) / n), from = saved; saved = to;
+      buoyEls[i].classList.add('on'); tagEls[i].classList.remove('next'); tagEls[i].classList.add('on');
+      SND.ferryStep();
+      tween(T(420), function (k) { savedEl.textContent = Math.round(from + (to - from) * k); });
+      pulse(savedEl.parentNode);
+      miniWinTo(L[i]);
+      if (tagEls[i + 1]) tagEls[i + 1].classList.add('next');
+    }
+    tagEls[0].classList.add('next');
+    miniMsg('ALL ABOARD…');
+    await wait(T(500), false);
+    for (var i = 0; i <= m.step; i++) {
+      var hot = i >= n - 4;
+      if (i > 0) miniMsg('NEXT STOP · ' + fmtX(L[i]));
+      await rev(hot);
+      await sail(i, 1, T(hot ? 820 : 640), easeIO);
+      arrive(i);
+      miniMsg(i === n - 1 ? 'ALL 155 SAVED!' : 'STOP ' + (i + 1) + ' · ' + saved + ' SAVED');
+      await wait(T(hot ? 520 : 360), false);
+    }
+    if (m.step < n - 1) {
+      var j = m.step + 1;
+      miniMsg('ONE MORE STOP? · ' + fmtX(L[j]));
+      await rev(true);
+      // Pushes off, slows... and stalls short of the buoy.
+      await sail(j, 0.38 + Math.random() * 0.22, T(1100), easeOut);
+      boat.classList.add('stall'); SND.sputter();
+      await wait(T(650), false);
+      tagEls[j].classList.remove('next'); tagEls[j].classList.add('miss');
+      boat.classList.add('full'); SND.horn();
+      miniMsg('FERRY FULL · ' + saved + ' SAVED');
+      await wait(T(700), false);
+      boat.classList.remove('stall');
+      flipG.classList.add('back');
+      var a = pos.slice(), b = pts[m.step];
+      boat.classList.add('moving');
+      await tween(T(700), function (k) { var e = easeIO(k); put([a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e]); });
+      boat.classList.remove('moving');
+      await wait(T(400), false);
+    } else {
+      body.querySelector('.fr-plane').classList.add('saved');
+      sparks(50); SND.fanfare();
+      await wait(T(900), false);
+    }
   }
 
-  // RESCUE WHEEL: one spin of sixteen segments.
+  // RESCUE WHEEL: one spin of a life-ring wheel. Chasing lights, a pointer
+  // that flicks on every peg, a wind-up, and a long, slow finish.
   async function rescueWheel(m, body) {
-    var segs = MG.WHEEL.segments, n = segs.length, a = 360 / n, R = 100, svg = '';
+    var segs = MG.WHEEL.segments, n = segs.length, a = 360 / n, R = 100, svg = '', pegs = '', bulbs = '';
+    var JP = { MINI: '#2f7de0', MINOR: '#7b4fd0', MAXI: '#d23f6a' };
+    function wedge(i, r) {
+      var a0 = (i * a - 90) * Math.PI / 180, a1 = ((i + 1) * a - 90) * Math.PI / 180;
+      return 'M0 0 L' + (r * Math.cos(a0)).toFixed(2) + ' ' + (r * Math.sin(a0)).toFixed(2) + ' A' + r + ' ' + r + ' 0 0 1 ' + (r * Math.cos(a1)).toFixed(2) + ' ' + (r * Math.sin(a1)).toFixed(2) + 'Z';
+    }
     segs.forEach(function (s, i) {
-      var a0 = (i * a - 90) * Math.PI / 180, a1 = ((i + 1) * a - 90) * Math.PI / 180, mid = (i + 0.5) * a;
-      var fill = s.jp ? ({ MINI: '#3f7fd8', MINOR: '#7b4fd0', MAXI: '#d23f6a' }[s.jp]) : (i % 2 ? '#20304f' : '#2c4470');
-      svg += '<path d="M0 0 L' + (R * Math.cos(a0)).toFixed(2) + ' ' + (R * Math.sin(a0)).toFixed(2) + ' A' + R + ' ' + R + ' 0 0 1 ' + (R * Math.cos(a1)).toFixed(2) + ' ' + (R * Math.sin(a1)).toFixed(2) + 'Z" fill="' + fill + '" stroke="#c9d3e4" stroke-width="1"/>' +
-        '<text transform="rotate(' + mid + ') translate(0 -' + (R * 0.62) + ') rotate(90)" text-anchor="middle" dominant-baseline="middle" font-size="' + (s.jp ? 9 : 11) + '" font-weight="900" fill="' + (s.jp ? '#fff' : '#ffe08a') + '">' + (s.jp ? s.jp : esc(fmtX(s.x))) + '</text>';
+      var mid = (i + 0.5) * a, label = s.jp ? s.jp : fmtX(s.x);
+      svg += '<path d="' + wedge(i, R) + '" fill="' + (s.jp ? JP[s.jp] : (i % 2 ? 'url(#wh-a)' : 'url(#wh-b)')) + '" stroke="#0b1426" stroke-width="1.2"/>' +
+        '<text transform="rotate(' + mid + ') translate(0 -' + (R * 0.64) + ') rotate(90)" text-anchor="middle" dominant-baseline="middle" font-size="' + fitText(label, s.jp ? 11 : 12.5, 34).toFixed(1) + '" font-weight="900" fill="' + (s.jp ? '#fff' : '#ffe08a') + '" stroke="#0b1426" stroke-width=".6" paint-order="stroke">' + esc(label) + '</text>';
+      if (s.jp) svg += '<g transform="rotate(' + mid + ') translate(0 -' + (R * 0.34) + ')"><circle r="6" fill="#fff" fill-opacity=".9"/><circle r="3.4" fill="' + JP[s.jp] + '"/></g>';
+      var pa = (i * a - 90) * Math.PI / 180;
+      pegs += '<circle cx="' + (R * Math.cos(pa)).toFixed(2) + '" cy="' + (R * Math.sin(pa)).toFixed(2) + '" r="2.6" fill="#e8eef8" stroke="#0b1426" stroke-width=".8"/>';
     });
-    body.innerHTML = '<div class="wheel-wrap"><div class="wheel-ptr"></div><svg class="wheel" viewBox="-104 -104 208 208"><g class="wrot">' + svg + '</g><circle r="104" fill="none" stroke="#e8eef8" stroke-width="6"/><circle r="20" fill="#0b1426" stroke="#e8eef8" stroke-width="3"/></svg></div>' +
-      '<div class="wheel-side"><p>MINI ' + fmtX(C.jackpots.MINI.seed) + '<br>MINOR ' + fmtX(C.jackpots.MINOR.seed) + '<br>MAXI ' + fmt(cents(E.jackpotValue(S.meters, 'MAXI'))) + '</p><button class="btn gold" id="wheelGo">SPIN THE WHEEL</button></div>';
-    var rot = body.querySelector('.wrot'), btn = body.querySelector('#wheelGo');
+    for (var k = 0; k < 28; k++) { var ba = k / 28 * 2 * Math.PI; bulbs += '<circle class="bulb b' + (k % 2) + '" cx="' + (128 * Math.cos(ba)).toFixed(2) + '" cy="' + (128 * Math.sin(ba)).toFixed(2) + '" r="3.6"/>'; }
+    var side = ['MINI', 'MINOR', 'MAXI'].map(function (t) {
+      return '<div class="wj" style="--jc:' + JP[t] + '"><small>' + C.jackpots[t].label.toUpperCase() + '</small><b>' + esc(jpName(t)) + '</b><em>' + fmt(cents(E.jackpotValue(S.meters, t))) + '</em></div>';
+    }).join('');
+    body.innerHTML = '<div class="wheel-wrap"><div class="wheel-rays"></div><svg class="wheel" viewBox="-136 -136 272 272">' +
+      '<defs><radialGradient id="wh-a"><stop offset="0" stop-color="#2b4a7e"/><stop offset="1" stop-color="#15264a"/></radialGradient>' +
+      '<radialGradient id="wh-b"><stop offset="0" stop-color="#3f7aa6"/><stop offset="1" stop-color="#1d4166"/></radialGradient>' +
+      '<radialGradient id="wh-hub"><stop offset="0" stop-color="#fff4c2"/><stop offset=".6" stop-color="#e2b04a"/><stop offset="1" stop-color="#7c4e0c"/></radialGradient></defs>' +
+      '<circle r="134" fill="#0b1426" stroke="#c9d3e4" stroke-width="2"/>' + '<g class="bulbs">' + bulbs + '</g>' +
+      '<g class="wrot">' + svg + '<path class="wh-hit" d="' + wedge(m.seg, R) + '"/>' + pegs + ART.lifeRing(R, 120, 12) + '</g>' +
+      '<circle r="22" fill="url(#wh-hub)" stroke="#5a3a08" stroke-width="2"/><text y="4.5" text-anchor="middle" font-size="12" font-weight="900" fill="#3a2306">1549</text></svg>' +
+      '<div class="wheel-ptr"><svg viewBox="0 0 40 52"><path d="M20 50 L5 14 Q5 3 20 3 Q35 3 35 14Z" fill="#f2c75c" stroke="#5a3a08" stroke-width="2.4" stroke-linejoin="round"/><circle cx="20" cy="15" r="6" fill="#e2402f" stroke="#5a3a08" stroke-width="1.6"/></svg></div></div>' +
+      '<div class="wheel-side">' + side + '<button class="btn gold wheel-go" id="wheelGo">SPIN</button></div>';
+    var rot = body.querySelector('.wrot'), btn = body.querySelector('#wheelGo'), wheel = body.querySelector('.wheel'), ptr = body.querySelector('.wheel-ptr');
     miniMsg('TAP SPIN');
     await new Promise(function (go) {
       var t = setTimeout(fire, auto || S.settings.turbo ? 700 : 4000);
       function fire() { clearTimeout(t); btn.disabled = true; go(); }
       btn.onclick = function () { SND.click(); fire(); };
     });
+    wheel.classList.add('fast');
     miniMsg('ROUND AND ROUND…');
-    var target = 360 * 6 - (m.seg * a + a / 2) + rand(-a * 0.3, a * 0.3), dur = T(5200), t0 = performance.now(), lastSeg = 0;
-    while (true) {
-      var f = Math.min(1, (performance.now() - t0) / dur), e = 1 - Math.pow(1 - f, 3.2), ang = target * e;
+    await tween(T(320), function (k) { rot.setAttribute('transform', 'rotate(' + (-12 * easeOut(k)).toFixed(2) + ')'); });
+    var target = 360 * 6 - (m.seg * a + a / 2) + rand(-a * 0.32, a * 0.32), dur = T(5600), lastSeg = 0, rolled = false, slow = false;
+    await tween(dur, function (f) {
+      var e = 1 - Math.pow(1 - f, 3.4), ang = -12 + (target + 12) * e;
       rot.setAttribute('transform', 'rotate(' + ang.toFixed(2) + ')');
-      var segIdx = Math.floor((ang + a / 2) / a);
-      if (segIdx !== lastSeg) { lastSeg = segIdx; SND.wheelTick(); }
-      if (f >= 1) break;
-      await nextFrame();
-    }
-    body.querySelector('.wheel').classList.add('stopped');
-    miniEl.querySelector('.mwin').textContent = fmtX(m.x);
+      var segIdx = Math.floor(ang / a);
+      if (segIdx !== lastSeg) { lastSeg = segIdx; SND.wheelTick(); ptr.classList.remove('flick'); void ptr.offsetWidth; ptr.classList.add('flick'); }
+      if (!rolled && f > 0.5) { rolled = true; SND.drumroll(); }
+      if (!slow && f > 0.72) { slow = true; wheel.classList.remove('fast'); miniMsg('SLOWING…'); }
+    });
+    wheel.classList.add('stopped');
+    miniWinTo(m.x);
+    if (m.jackpot) SND.jackpot(); else SND.chime();
+    sparks(m.jackpot ? 50 : 24);
     miniMsg(m.jackpot ? jpName(m.jackpot) + ' JACKPOT!' : 'THE WHEEL PAYS ' + fmtX(m.x));
-    await wait(T(900), false);
+    await wait(T(1100), false);
   }
 
-  // CHECKLIST PICK: pick cards until three jackpots match.
+  // CHECKLIST PICK: twelve cards are dealt; turn them until three jackpots
+  // match. Once any jackpot has two, every card lifts and trembles before
+  // it turns.
   async function checklistPick(m, body) {
     var tiers = MG.CHECKLIST.tiers.map(function (t) { return t.jp; });
-    body.innerHTML = '<div class="pick-grid">' + new Array(13).join('<button class="pcard"><span>✓</span><small>CHECKLIST</small></button>') + '</div>' +
+    var clip = '<svg class="pc-ico" viewBox="0 0 40 50"><rect x="4" y="7" width="32" height="41" rx="4" fill="#f3e7c4" stroke="#5a3a08" stroke-width="2"/><rect x="13" y="2.5" width="14" height="9" rx="2.5" fill="#e2b04a" stroke="#5a3a08" stroke-width="1.6"/>' +
+      '<path d="M10 22 l3 3 l5 -6 M10 32 l3 3 l5 -6 M10 42 l3 3 l5 -6" stroke="#2a8a3a" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M22 23 L31 23 M22 33 L31 33 M22 43 L31 43" stroke="#7a6a4a" stroke-width="2" stroke-linecap="round"/></svg>';
+    var cardsHtml = '';
+    for (var i = 0; i < 12; i++) cardsHtml += '<button class="pcard deal" style="--d:' + (i * 55) + 'ms"><span class="pc-in"><span class="pc-back">' + clip + '<small>QRH</small></span><span class="pc-face"></span></span></button>';
+    body.innerHTML = '<div class="pick-grid">' + cardsHtml + '</div>' +
       '<div class="pick-tally">' + tiers.map(function (t) {
-        return '<div class="tl" data-t="' + t + '"><b>' + jpName(t) + '</b><span><i></i><i></i><i></i></span><em>' + fmt(cents(E.jackpotValue(S.meters, t))) + '</em></div>';
+        return '<div class="tl t-' + t.toLowerCase() + '" data-t="' + t + '"><b>' + jpName(t) + '</b><span><i></i><i></i><i></i></span><em>' + fmt(cents(E.jackpotValue(S.meters, t))) + '</em></div>';
       }).join('') + '</div>';
-    var cards = Array.prototype.slice.call(body.querySelectorAll('.pcard')), tally = {}, step = 0;
+    var cards = Array.prototype.slice.call(body.querySelectorAll('.pcard')), tally = {}, step = 0, busyFlip = false;
+    for (i = 0; i < 4; i++) { SND.cardFlip(); await wait(T(120), false); }
+    await wait(T(300), false);
+    cards.forEach(function (c) { c.classList.remove('deal'); });
     miniMsg('PICK A CARD · MATCH 3 TO WIN');
+    function face(c, t) { c.querySelector('.pc-face').innerHTML = '<i class="pc-gem"></i><b>' + jpName(t) + '</b><small>' + C.jackpots[t].label.toUpperCase() + '</small>'; c.classList.add('t-' + t.toLowerCase()); }
     await new Promise(function (finish) {
       var timer = null;
       function arm() { clearTimeout(timer); timer = setTimeout(function () { var left = cards.filter(function (c) { return !c.classList.contains('open'); }); flip(left[Math.floor(Math.random() * left.length)]); }, auto || S.settings.turbo ? 650 : 6000); }
-      function flip(card) {
-        if (!card || card.classList.contains('open') || step >= m.picks.length) return;
+      async function flip(card) {
+        if (busyFlip || !card || card.classList.contains('open') || step >= m.picks.length) return;
+        busyFlip = true; clearTimeout(timer);
+        var hot = tiers.some(function (k) { return tally[k] === 2; });
         var t = m.picks[step++];
+        if (hot) { card.classList.add('peek'); SND.heart(); await wait(T(auto ? 420 : 700), false); card.classList.remove('peek'); }
         tally[t] = (tally[t] || 0) + 1;
-        card.classList.add('open', 't-' + t.toLowerCase());
-        card.innerHTML = '<small>' + jpName(t) + '</small><b>' + C.jackpots[t].label.toUpperCase() + '</b>';
+        face(card, t);
+        card.classList.add('open');
         SND.cardFlip();
         var row = body.querySelector('.tl[data-t="' + t + '"]');
         row.querySelectorAll('i')[tally[t] - 1].classList.add('on');
         row.classList.remove('bump'); void row.offsetWidth; row.classList.add('bump');
-        if (tally[t] === 2) { row.classList.add('two'); SND.tension(); }
-        if (step >= m.picks.length) { clearTimeout(timer); setTimeout(finish, 500); }
+        if (tally[t] === 2) {
+          row.classList.add('two'); SND.tension();
+          cards.forEach(function (c) { if (c.classList.contains('t-' + t.toLowerCase())) c.classList.add('hot'); });
+          miniMsg('ONE MORE ' + jpName(t) + '!');
+        }
+        busyFlip = false;
+        if (step >= m.picks.length) setTimeout(finish, 650);
         else arm();
       }
       cards.forEach(function (c) { c.onclick = function () { flip(c); }; });
@@ -1909,18 +2180,17 @@
     });
     var row = body.querySelector('.tl[data-t="' + m.jackpot + '"]');
     row.classList.add('won');
-    cards.forEach(function (c) { if (c.classList.contains('t-' + m.jackpot.toLowerCase())) c.classList.add('win'); });
+    cards.forEach(function (c) { c.classList.remove('hot'); if (c.classList.contains('t-' + m.jackpot.toLowerCase())) c.classList.add('win'); else if (c.classList.contains('open')) c.classList.add('dim'); });
     SND.jackpot(); sparks(40);
-    miniEl.querySelector('.mwin').textContent = fmt(cents(m.x));
+    miniWinTo(m.x, T(700));
     miniMsg(jpName(m.jackpot) + ' JACKPOT!');
-    await wait(T(900), false);
+    await wait(T(1000), false);
     // Show the cards that were never picked.
     var rest = m.rest.slice();
     cards.forEach(function (c) {
       if (c.classList.contains('open')) return;
       var t = rest.shift(); if (!t) return;
-      c.classList.add('open', 'dim', 't-' + t.toLowerCase());
-      c.innerHTML = '<small>' + jpName(t) + '</small><b>' + C.jackpots[t].label.toUpperCase() + '</b>';
+      face(c, t); c.classList.add('open', 'dim');
     });
     await wait(T(1100), false);
   }
@@ -1928,7 +2198,8 @@
   // Plays one mini game; returns its win (x bet).
   async function playMiniGame(color, idx, total) {
     var m = E.playMini(color, ctx), g = gameOf(color);
-    var body = miniShell(color, g.name, idx, total, FL.colors[color].name.toUpperCase());
+    var body = miniShell(color, m.game, g.name, idx, total);
+    await miniIntro(m.game, g.name);
     if (m.game === 'FERRY') await ferryRun(m, body);
     else if (m.game === 'WHEEL') await rescueWheel(m, body);
     else await checklistPick(m, body);
@@ -1951,7 +2222,8 @@
 
   /* A round of mini games: events are [{color, games, why}] in order
    * ('trigger' = 3+ on screen, 'tip' = a full flock). One fly-through,
-   * then every game plays in turn. Returns the total (x bet). */
+   * then every game plays in turn, each with its own intro. Returns the
+   * total (x bet). */
   async function miniRound(events) {
     var queue = [];
     events.forEach(function (ev) { for (var i = 0; i < ev.games; i++) queue.push(ev.color); });
@@ -1962,10 +2234,12 @@
     var prevMusic = SND.musicNow();
     await flyThrough(colors);
     SND.music('free', 0.6);
-    var hide = titleCard(queue.length > 1 ? queue.length + ' MINI GAMES' : gameOf(queue[0]).name, events.map(function (e) { return (e.why === 'trigger' ? '3 × ' : 'FLOCK · ') + FL.colors[e.color].name.toUpperCase(); }).join(' + '), 'flock ' + queue[0].toLowerCase());
-    SND.fanfare();
-    await wait(T(1900), 'always');
-    hide();
+    if (queue.length > 1) {
+      var hide = titleCard(queue.length + ' MINI GAMES', events.map(function (e) { return (e.why === 'trigger' ? '3 × ' : 'FLOCK · ') + FL.colors[e.color].name.toUpperCase(); }).join(' + '), 'flock ' + queue[0].toLowerCase());
+      SND.fanfare();
+      await wait(T(1700), 'always');
+      hide();
+    }
     stage.classList.add('minigame');
     var total = 0;
     for (var i = 0; i < queue.length; i++) total += await playMiniGame(queue[i], i + 1, queue.length);
@@ -2523,13 +2797,13 @@
 
   function openAutoplay() {
     if (busy) return;
-    var sel = { count: C.responsible.autoplayCounts[1], loss: C.responsible.autoplayLossLimitsX[1], single: 0, feature: true };
+    var sel = { count: C.responsible.autoplayCounts[1], loss: C.responsible.autoplayLossLimitsX[1], single: 0, feature: false };
     var row = function (key, list, label) { return '<div class="row"><label>' + label + '</label><div class="choice-row" data-k="' + key + '">' + list.map(function (v) { return '<button class="btn" data-v="' + v[0] + '">' + v[1] + '</button>'; }).join('') + '</div></div>'; };
-    var m = openModal('<h2>AUTOPLAY</h2><p class="note">Autoplay always stops at your loss limit, on any feature (unless you change it), when a time or loss limit is reached, or when you press STOP / Space.</p>' +
+    var m = openModal('<h2>AUTOPLAY</h2><p class="note">Features and mini games play out and autoplay carries on. It stops at your loss limit, when a time limit is reached, or when you press STOP / Space.</p>' +
       row('count', C.responsible.autoplayCounts.map(function (v) { return [v, v + ' spins']; }), 'Number of spins') +
       row('loss', C.responsible.autoplayLossLimitsX.map(function (v) { return [v, fmt(v * bet())]; }), 'Stop if credit falls by') +
       row('single', [[0, 'Off'], [25, fmt(25 * bet())], [100, fmt(100 * bet())]], 'Stop on a single win of') +
-      row('feature', [['true', 'Yes'], ['false', 'No']], 'Stop when a feature starts') +
+      row('feature', [['false', 'No'], ['true', 'Yes']], 'Stop after a feature') +
       '<div class="actions"><button class="btn" data-close>CANCEL</button><button class="btn gold" id="aGo">START AUTOPLAY</button></div>', { cls: 'sm' });
     function paint() { m.el.querySelectorAll('.choice-row').forEach(function (r) { var k = r.dataset.k; r.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', String(sel[k]) === b.dataset.v); }); }); }
     m.el.querySelectorAll('.choice-row button').forEach(function (b) { b.onclick = function () { var k = b.parentNode.dataset.k; sel[k] = k === 'feature' ? b.dataset.v === 'true' : +b.dataset.v; SND.click(); paint(); }; });
@@ -2714,7 +2988,7 @@
     $('bgSkyline').innerHTML = ART.skylineSvg();
     renderJackpots(); buildFlocks(); renderFlocks(); buildReels(); sullyInit(); buildHowto(); bind(); layout();
     // Pre-render every symbol to a bitmap during the loading screen.
-    var artReady = ART.prepare().then(function () { if (!busy && lastGrid) for (var r = 0; r < 5; r++) setStrip(r, lastGrid[r]); });
+    var artReady = ART.prepare().then(function () { if (!busy && lastGrid) for (var r = 0; r < 5; r++) setStrip(r, lastGrid[r]); prepSpare('base'); });
     setRehearsal(); setAltitude(0); setPhase('takeoff');
     $('rtpVal').textContent = C.rtp.total + '%';
     SND.setVolume(S.settings.volume); SND.setMuted(S.settings.muted); SND.setMusic(S.settings.music); SND.setPref(S.settings.soundMode);
@@ -2739,7 +3013,7 @@
       // iPhone/iPad: point first-time players at the sound test.
       if (SND.info().ios && !S.settings.soundSetupDone) setTimeout(function () { if (!busy) toast('NO SOUND? ⚙ SETTINGS → SOUND SETUP', 'blue', 5000); }, 900);
     };
-    window.HH = { state: S, session: session, testRun: testRun, TESTS: TESTS, setTestIntro: function (v) { testIntro = v; }, artReady: function () { return ART.ready(); }, payScale: function () { return ctx.payScale; } };
+    window.HH = { state: S, session: session, testRun: testRun, TESTS: TESTS, setTestIntro: function (v) { testIntro = v; }, artReady: function () { return ART.ready(); }, payScale: function () { return ctx.payScale; }, tease: function () { sullyTease(); } };
   }
   boot();
 })();

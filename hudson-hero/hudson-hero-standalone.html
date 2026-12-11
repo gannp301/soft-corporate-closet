@@ -222,19 +222,42 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 
 .sully { position: absolute; z-index: 31; bottom: 2%; left: 0; width: clamp(110px, 17vw, 220px); pointer-events: none; transform: translateX(-120%); }
 .sully .sully-svg { width: 100%; display: block; filter: drop-shadow(0 12px 18px rgba(0,0,0,.6)); }
-.sully.walking .leg-front { animation: legF .9s ease-in-out infinite; transform-origin: 108px 272px; }
-.sully.walking .leg-back { animation: legB .9s ease-in-out infinite; transform-origin: 100px 272px; }
-.sully.walking .arm-front { animation: armF .9s ease-in-out infinite; transform-origin: 122px 134px; }
-.sully.walking .arm-back { animation: armB .9s ease-in-out infinite; transform-origin: 76px 134px; }
-.sully.walking .sully-svg { animation: bob .45s ease-in-out infinite; }
-.sully.facing .sully-head { transform: translateX(-3px) rotate(-3deg); transform-origin: 100px 110px; transition: transform .8s ease; }
-.sully.nod .sully-head { animation: nod 1.2s ease; transform-origin: 100px 110px; }
+/* Two poses: in profile while walking, facing the player when stopped
+   (a quick squash on the turn). --wk is one stride, set from the pace. */
+.sully .pose-walk { display: none; }
+.sully.walking .pose-walk { display: block; }
+.sully.walking .pose-front { display: none; }
+.sully:not(.walking) .pose-front { animation: sullyTurn .24s ease-out; }
+@keyframes sullyTurn { 0% { transform: scaleX(.78); } 100% { transform: scaleX(1); } }
+.sully.flip:not(.walking) .pose-front { animation: none; }
+.sully { --wk: .9s; }
+.pose-walk .sw-th, .pose-walk .sw-sh, .pose-walk .sw-ft, .pose-walk .sw-ua, .pose-walk .sw-fa { transform-origin: 0 0; animation-duration: var(--wk); animation-iteration-count: infinite; animation-timing-function: ease-in-out; }
+.pose-walk .sw-th { animation-name: swTh; } .pose-walk .sw-sh { animation-name: swSh; } .pose-walk .sw-ft { animation-name: swFt; }
+.pose-walk .sw-ua { animation-name: swUa; } .pose-walk .sw-fa { animation-name: swFa; }
+.pose-walk .far { animation-delay: calc(var(--wk) * -.5); }
+.pose-walk .sw-body { animation: swBob calc(var(--wk) / 2) ease-in-out infinite; }
+.pose-walk .sw-head { transform-origin: 104px 100px; animation: swNod calc(var(--wk) / 2) ease-in-out infinite; }
+@keyframes swTh { 0%, 100% { transform: rotate(-26deg); } 60% { transform: rotate(22deg); } }
+@keyframes swSh { 0%, 100% { transform: rotate(3deg); } 15% { transform: rotate(10deg); } 42% { transform: rotate(4deg); } 62% { transform: rotate(22deg); } 78% { transform: rotate(58deg); } 94% { transform: rotate(6deg); } }
+@keyframes swFt { 0%, 100% { transform: rotate(-12deg); } 14% { transform: rotate(0deg); } 52% { transform: rotate(0deg); } 64% { transform: rotate(24deg); } 82% { transform: rotate(4deg); } }
+@keyframes swUa { 0%, 100% { transform: rotate(20deg); } 60% { transform: rotate(-20deg); } }
+@keyframes swFa { 0%, 100% { transform: rotate(-6deg); } 60% { transform: rotate(-30deg); } }
+@keyframes swBob { 0%, 100% { transform: translateY(3px); } 50% { transform: translateY(-4px); } }
+@keyframes swNod { 0%, 100% { transform: rotate(1deg); } 50% { transform: rotate(-1deg); } }
+/* Standing gestures: wave hello (base-game visit), look up at the sky and
+   shrug (Bird Strike: "Got any ideas?"). */
+.sully .arm-back, .sully .sully-head { transition: transform .4s ease; }
+.sully .arm-back { transform-origin: 66px 134px; }
+.sully .sully-head { transform-origin: 100px 116px; }
+.sully.wave .arm-front { animation: sullyWave 1.9s ease-in-out; transform-origin: 134px 134px; }
+@keyframes sullyWave { 0% { transform: rotate(0); } 18% { transform: rotate(-148deg); } 30% { transform: rotate(-128deg); } 42% { transform: rotate(-150deg); } 54% { transform: rotate(-128deg); } 66% { transform: rotate(-148deg); } 86% { transform: rotate(-140deg); } 100% { transform: rotate(0); } }
+.sully.lookup .sully-head { transform: rotate(-7deg) translateY(-3px); }
+.sully.shrug .arm-front { transform: rotate(-22deg); transform-origin: 134px 134px; }
+.sully.shrug .arm-back { transform: rotate(22deg); }
+.sully.shrug .sully-head { transform: rotate(6deg); }
+.sully.facing .sully-head { transform: translateX(-3px) rotate(-3deg); transition: transform .8s ease; }
+.sully.nod .sully-head { animation: nod 1.2s ease; }
 .sully.flip .sully-svg { transform: scaleX(-1); }
-@keyframes legF { 50% { transform: rotate(-14deg); } 0%, 100% { transform: rotate(12deg); } }
-@keyframes legB { 50% { transform: rotate(12deg); } 0%, 100% { transform: rotate(-12deg); } }
-@keyframes armF { 50% { transform: rotate(9deg); } 0%, 100% { transform: rotate(-8deg); } }
-@keyframes armB { 50% { transform: rotate(-9deg); } 0%, 100% { transform: rotate(8deg); } }
-@keyframes bob { 50% { transform: translateY(-1.5%); } }
 @keyframes nod { 30% { transform: rotate(6deg) translateY(2px); } 60% { transform: rotate(0); } }
 .bubble { position: absolute; bottom: 92%; left: 60%; min-width: 150px; max-width: 260px; padding: 10px 14px; border-radius: 14px; background: #f7f9fc; color: #10192b; font-size: clamp(13px, 1.7vw, 18px); font-weight: 700; box-shadow: 0 8px 24px rgba(0,0,0,.5); opacity: 0; transform: translateY(8px); transition: opacity .3s, transform .3s; }
 .bubble::after { content: ""; position: absolute; left: 18px; bottom: -9px; border: 10px solid transparent; border-top-color: #f7f9fc; border-bottom: 0; }
@@ -602,59 +625,11 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
 .mini.c-gold { --mc: #f2c75c; --mc0: #1a1004; --mc1: #5a3a08; }
 .mhead { display: flex; align-items: center; gap: 8px; }
 .mhead b { font-size: clamp(15px, 3vw, 32px); font-weight: 900; letter-spacing: .08em; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.6), 0 0 16px var(--mc); }
-.mhead span { margin-left: auto; font-size: clamp(9px, 1.4vw, 13px); letter-spacing: .16em; color: var(--mute); }
 .mbody { flex: 1; min-height: 0; display: flex; gap: 2.4%; align-items: stretch; justify-content: center; }
 .mfoot { display: flex; align-items: center; gap: 10px; padding: .4% 1%; border-radius: 10px; background: rgba(0,0,0,.45); }
 .mfoot .msg { flex: 1; font-weight: 800; letter-spacing: .1em; font-size: clamp(10px, 1.7vw, 17px); color: var(--ice); }
 .mfoot .mwin { font-family: var(--mono); font-size: clamp(16px, 3.2vw, 34px); color: var(--gold-2); text-shadow: 0 0 14px rgba(255,200,80,.6); }
 
-/* Ferry Run: ten stops, two rows */
-.ferry { flex: 1; display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: 1fr 1fr; gap: 2.2%; }
-.stop { display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 10px; background: rgba(10,30,60,.7); border: 1.5px solid #2c4d78; text-align: center; transition: background .3s, transform .3s; }
-.stop small { font-size: clamp(7px, 1.1vw, 11px); letter-spacing: .08em; color: var(--mute); }
-.stop b { font-family: var(--mono); font-size: clamp(11px, 2.2vw, 24px); color: #cfe9ff; }
-.stop.try { animation: stopTry .22s ease-in-out infinite alternate; border-color: #9fd6ff; }
-@keyframes stopTry { to { background: rgba(60,130,220,.55); transform: scale(1.04); } }
-.stop.on { background: linear-gradient(180deg, #2f8cff, #0b3d8a); border-color: #bfe4ff; }
-.stop.on b { color: #fff; }
-.stop.cur { transform: scale(1.08); box-shadow: 0 0 22px #3aa0ff; }
-.stop.miss { background: rgba(110,20,20,.7); border-color: #ff8a80; }
-.stop.miss small::after { content: " · FULL"; color: #ffb3ad; }
-
-/* Rescue Wheel */
-.wheel-wrap { position: relative; height: 100%; aspect-ratio: 1; }
-.wheel { width: 100%; height: 100%; display: block; filter: drop-shadow(0 8px 16px rgba(0,0,0,.6)); }
-.wheel.stopped { animation: wheelGlow .6s ease-in-out 3 alternate; }
-@keyframes wheelGlow { to { filter: drop-shadow(0 0 22px #fff); } }
-.wheel-ptr { position: absolute; left: 50%; top: -2%; z-index: 2; width: 0; height: 0; transform: translateX(-50%); border-left: 11px solid transparent; border-right: 11px solid transparent; border-top: 22px solid var(--gold-2); filter: drop-shadow(0 2px 3px #000); }
-.wheel-side { display: flex; flex-direction: column; justify-content: center; gap: 10px; min-width: 0; }
-.wheel-side p { margin: 0; font-family: var(--mono); font-size: clamp(10px, 1.5vw, 15px); color: var(--ice); line-height: 1.6; }
-
-/* Checklist Pick */
-.pick-grid { flex: 1.6; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(3, 1fr); gap: 3%; }
-.pcard { display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 10px; border: 2px solid #b8892a; background: linear-gradient(160deg, #6b4a10, #2a1b03); color: var(--gold-2); padding: 0; transition: transform .25s; }
-.pcard span { font-size: clamp(14px, 3vw, 30px); font-weight: 900; }
-.pcard small, .pcard b { font-size: clamp(7px, 1.1vw, 11px); letter-spacing: .12em; }
-.pcard:not(.open):hover { transform: translateY(-3px); }
-.pcard.open { animation: cardFlip .35s ease; color: #fff; }
-.pcard.open b { font-size: clamp(11px, 2vw, 20px); font-weight: 900; }
-.pcard.t-mini { background: linear-gradient(160deg, #3f7fd8, #12306a); border-color: #9fd6ff; }
-.pcard.t-minor { background: linear-gradient(160deg, #7b4fd0, #2c1660); border-color: #cdb6ff; }
-.pcard.t-maxi { background: linear-gradient(160deg, #d23f6a, #5a0d24); border-color: #ffb3c8; }
-.pcard.t-major { background: linear-gradient(160deg, #f2c75c, #8a5c10); border-color: #fff0b8; color: #2a1b03; }
-.pcard.win { animation: winPulse .9s ease-in-out infinite; box-shadow: 0 0 20px var(--gold-2); }
-.pcard.dim { opacity: .4; animation: none; }
-@keyframes cardFlip { 0% { transform: rotateY(90deg) scale(.9); } 100% { transform: none; } }
-.pick-tally { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 5%; min-width: 0; }
-.tl { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; align-items: center; padding: 3% 5%; border-radius: 8px; background: rgba(0,0,0,.4); border: 1px solid rgba(255,255,255,.12); }
-.tl b { font-size: clamp(8px, 1.3vw, 13px); letter-spacing: .1em; color: var(--ice); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tl em { grid-column: 1 / 3; font-style: normal; font-family: var(--mono); font-size: clamp(9px, 1.4vw, 14px); color: var(--gold-2); }
-.tl span { display: flex; gap: 3px; }
-.tl i { width: clamp(7px, 1.2vw, 12px); height: clamp(7px, 1.2vw, 12px); border-radius: 50%; background: #10182a; border: 1px solid #4b6a8f; }
-.tl i.on { background: var(--gold-2); box-shadow: 0 0 8px var(--gold); }
-.tl.two { border-color: var(--gold); }
-.tl.bump { animation: flkGain .4s ease; }
-.tl.won { background: rgba(242,199,92,.3); border-color: var(--gold-2); animation: winPulse .9s ease-in-out infinite; }
 .stage.minigame .win-banner { display: none; }
 
 /* ===================================================== the 23 seconds: chance every second */
@@ -698,23 +673,143 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
 .mhead span { font-size: clamp(8px, 3cqh, 13px); }
 .mfoot .msg { font-size: clamp(9px, 4.2cqh, 17px); }
 .mfoot .mwin { font-size: clamp(13px, 8cqh, 34px); }
-.stop small { font-size: clamp(6px, 2.6cqh, 11px); }
-.stop b { font-size: clamp(10px, 5.6cqh, 24px); }
-.pcard span { font-size: clamp(12px, 7cqh, 30px); }
-.pcard small, .pcard b { font-size: clamp(6px, 2.6cqh, 11px); }
-.pcard.open b { font-size: clamp(9px, 4.6cqh, 20px); }
-.tl b { font-size: clamp(7px, 3cqh, 13px); }
-.tl em { font-size: clamp(8px, 3.4cqh, 14px); }
-.tl i { width: clamp(6px, 2.8cqh, 12px); height: clamp(6px, 2.8cqh, 12px); }
-.wheel-side p { font-size: clamp(9px, 3.6cqh, 15px); }
-.wheel-side .btn { font-size: clamp(10px, 3.6cqh, 15px); padding: 6px 10px; }
-.mbody, .ferry, .pick-grid { min-height: 0; }
-.stop, .pcard, .tl { min-width: 0; overflow: hidden; }
-.pcard small, .pcard b { font-size: clamp(6px, min(2.6cqh, 2.1cqw), 11px); letter-spacing: .06em; }
-.pcard.open b { font-size: clamp(8px, min(4.6cqh, 3.4cqw), 20px); }
-.pcard span { font-size: clamp(12px, min(7cqh, 6cqw), 30px); }
-.stop small { font-size: clamp(6px, min(2.6cqh, 1.9cqw), 11px); }
-.stop b { font-size: clamp(9px, min(5.6cqh, 4.2cqw), 24px); }
+/* ---- Mini game intro: emblem, rays, name, how it plays, top prize */
+.mintro { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.2cqh; text-align: center; padding: 4%;
+  background: radial-gradient(ellipse at 50% 42%, var(--mc1), var(--mc0) 75%); opacity: 0; transition: opacity .3s; overflow: hidden; }
+.mintro.show { opacity: 1; }
+.mintro.out { opacity: 0; transition: opacity .34s; }
+.mi-rays { position: absolute; left: 50%; top: 40%; width: 180cqw; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--mc) 32%, transparent) 0 8deg, transparent 8deg 22deg); -webkit-mask: radial-gradient(circle, #000 8%, transparent 60%); mask: radial-gradient(circle, #000 8%, transparent 60%); animation: haloSpin 9s linear infinite; }
+.mi-em { position: relative; width: min(34cqh, 30cqw); aspect-ratio: 1; transform: scale(.2) rotate(-25deg); opacity: 0; filter: drop-shadow(0 0 22px var(--mc)) drop-shadow(0 10px 16px rgba(0,0,0,.6)); }
+.mi-em > *, .mi-em svg, .mi-em img { width: 100%; height: 100%; display: block; }
+.mintro.show .mi-em { animation: miEm .7s cubic-bezier(.3,1.6,.5,1) forwards; }
+@keyframes miEm { to { transform: none; opacity: 1; } }
+.mi-t { position: relative; font-size: clamp(20px, 11cqh, 64px); font-weight: 900; letter-spacing: .06em; color: #fff; -webkit-text-stroke: 1.5px var(--mc0); text-shadow: 0 4px 0 rgba(0,0,0,.5), 0 0 26px var(--mc); transform: translateY(20px); opacity: 0; }
+.mi-s { position: relative; max-width: 78%; font-size: clamp(11px, 4.4cqh, 20px); font-weight: 700; color: var(--ice); opacity: 0; }
+.mi-top { position: relative; font-style: normal; font-weight: 900; letter-spacing: .14em; font-size: clamp(10px, 4cqh, 18px); padding: .5em 1.2em; border-radius: 99px; background: rgba(0,0,0,.45); border: 1.5px solid var(--mc); color: var(--gold-2); opacity: 0; }
+.mintro.show .mi-t { animation: miUp .45s .25s ease-out forwards; }
+.mintro.show .mi-s { animation: miUp .45s .45s ease-out forwards; }
+.mintro.show .mi-top { animation: miUp .45s .65s ease-out forwards; }
+@keyframes miUp { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+.mhead span { margin-left: auto; font-size: clamp(9px, 1.4vw, 13px); letter-spacing: .16em; color: var(--mute); }
+.mfoot .mwin.pulse-hit { animation: flkGain .4s ease; }
+
+/* ---- Ferry Run: river map */
+.mini.g-ferry .mbody { display: block; }
+.fr-wrap { position: relative; width: 100%; height: 100%; border-radius: 12px; overflow: hidden; background: linear-gradient(180deg, #0b1a36 0, #3a5f8f 42%, #1d4f86 43%, #06203f 100%); box-shadow: inset 0 0 0 1.5px rgba(159,214,255,.35); }
+.fr { width: 100%; height: 100%; display: block; }
+.fr-waves { animation: frWaves 6s linear infinite; }
+@keyframes frWaves { to { transform: translateX(-60px); } }
+.fr-route { fill: none; stroke: #9fd6ff; stroke-opacity: .45; stroke-width: 3; stroke-dasharray: 2 9; stroke-linecap: round; }
+.fr-seg { fill: none; stroke: var(--gold-2); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; filter: drop-shadow(0 0 5px rgba(255,210,100,.8)); }
+.fb-l { fill: #4b6a8f; }
+.fr-buoy.on .fb-l { fill: #ffe08a; filter: drop-shadow(0 0 6px #ffd24d); }
+.fr-buoy.on .fb-b { animation: frPop .5s cubic-bezier(.3,1.8,.5,1); transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes frPop { 40% { transform: scale(1.5); } }
+.fr-tag rect { fill: rgba(6,20,46,.85); stroke: #4b6a8f; stroke-width: 1.6; }
+.fr-tag text { font-family: var(--mono); font-weight: 800; fill: #cfe9ff; }
+.fr-tag .fr-sv { font-family: inherit; font-weight: 800; letter-spacing: .08em; fill: #9fd6ff; fill-opacity: .6; }
+.fr-tag.next rect { stroke: #9fd6ff; animation: frNext .7s ease-in-out infinite alternate; }
+@keyframes frNext { to { stroke: #fff; fill: rgba(30,80,150,.9); } }
+.fr-tag.on rect { fill: url(#m-gold); stroke: #fff4c2; animation: none; }
+.fr-tag.on text { fill: #2a1b03; }
+.fr-tag.on .fr-sv { fill: #ffe08a; fill-opacity: 1; }
+.fr-tag.miss rect { fill: rgba(110,20,20,.85); stroke: #ff8a80; animation: none; }
+.fr-tag.miss text { fill: #ffb3ad; }
+.fr-bob { animation: frBob 1.6s ease-in-out infinite; }
+@keyframes frBob { 50% { transform: translateY(-3px) rotate(-1.2deg); } }
+.fr-wake path { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; opacity: 0; transition: opacity .3s; }
+.fr-boat.moving .fr-wake path { opacity: .7; animation: frWake .5s linear infinite; }
+@keyframes frWake { 50% { stroke-opacity: .35; } }
+.fr-boat.rev .fr-bob { animation: frRev .09s linear infinite; }
+@keyframes frRev { 50% { transform: translate(-1.5px, 1px); } }
+.fr-boat.stall .fr-bob { animation: frRev .14s linear infinite; filter: brightness(.85); }
+.fr-flip { transition: transform .45s ease; }
+.fr-flip.back { transform: scaleX(-1); }
+.fr-full { opacity: 0; transform-box: fill-box; transform-origin: 50% 100%; }
+.fr-full rect { fill: #b3261e; stroke: #fff; stroke-width: 2; }
+.fr-full text { fill: #fff; font-weight: 900; letter-spacing: .1em; }
+.fr-boat.full .fr-full { animation: frFull .45s cubic-bezier(.3,1.8,.5,1) forwards; }
+@keyframes frFull { from { opacity: 0; scale: .3; } to { opacity: 1; scale: 1; } }
+.fr-plane.saved { filter: drop-shadow(0 0 12px #ffe08a); }
+.fr-plane.saved .fr-ppl { animation: frCheer .4s ease-in-out infinite alternate; }
+@keyframes frCheer { to { transform: translateY(-2px); } }
+.fr-hud { position: absolute; left: 2%; top: 4%; display: flex; flex-direction: column; align-items: flex-start; padding: .5em .9em; border-radius: 10px; background: rgba(4,12,28,.72); border: 1.5px solid rgba(159,214,255,.5); line-height: 1.05; }
+.fr-hud small { font-size: clamp(7px, 2.6cqh, 12px); letter-spacing: .14em; color: #9fd6ff; font-weight: 800; }
+.fr-hud b { font-family: var(--mono); font-size: clamp(16px, 8cqh, 40px); color: #fff; text-shadow: 0 0 12px #3aa0ff; }
+.fr-hud span { font-size: clamp(7px, 2.4cqh, 11px); letter-spacing: .14em; color: var(--mute); font-weight: 800; }
+.fr-hud.pulse-hit { animation: flkGain .4s ease; }
+
+/* ---- Rescue Wheel: life ring with chasing lights */
+.wheel-wrap { position: relative; height: 100%; aspect-ratio: 1; flex: none; }
+.wheel-rays { position: absolute; inset: -12%; border-radius: 50%; background: repeating-conic-gradient(rgba(212,220,234,.16) 0 9deg, transparent 9deg 24deg); -webkit-mask: radial-gradient(circle, #000 35%, transparent 70%); mask: radial-gradient(circle, #000 35%, transparent 70%); animation: haloSpin 14s linear infinite; }
+.wheel { position: relative; width: 100%; height: 100%; display: block; filter: drop-shadow(0 10px 18px rgba(0,0,0,.65)); }
+.wheel .bulb { fill: #ffe08a; animation: bulbA 1s steps(1) infinite; }
+.wheel .bulb.b1 { animation-name: bulbB; }
+.wheel.fast .bulb { animation-duration: .22s; }
+.wheel.stopped .bulb { animation: bulbWin .3s steps(1) infinite; }
+@keyframes bulbA { 0% { fill: #ffe08a; filter: drop-shadow(0 0 4px #ffd24d); } 50% { fill: #5a4a20; filter: none; } }
+@keyframes bulbB { 0% { fill: #5a4a20; filter: none; } 50% { fill: #ffe08a; filter: drop-shadow(0 0 4px #ffd24d); } }
+@keyframes bulbWin { 0% { fill: #fff; } 50% { fill: #ffd24d; } }
+.wh-hit { fill: #fff; fill-opacity: 0; stroke: #fff; stroke-width: 0; }
+.wheel.stopped .wh-hit { animation: whHit .5s ease-in-out 5 alternate; stroke-width: 3; }
+@keyframes whHit { from { fill-opacity: .05; } to { fill-opacity: .45; } }
+.wheel-ptr { position: absolute; left: 50%; top: -3.5%; z-index: 2; width: 11%; transform: translateX(-50%); transform-origin: 50% 20%; filter: drop-shadow(0 3px 3px rgba(0,0,0,.7)); border: 0; height: auto; }
+.wheel-ptr svg { width: 100%; display: block; }
+.wheel-ptr.flick { animation: ptrFlick .12s ease-out; }
+@keyframes ptrFlick { 40% { transform: translateX(-50%) rotate(-16deg); } }
+.wheel-side { display: flex; flex-direction: column; justify-content: center; gap: 3.2cqh; min-width: 0; flex: 0 1 36%; }
+.wj { position: relative; display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: .6em; padding: .55em .8em .55em 1.1em; border-radius: 10px; background: rgba(0,0,0,.42); border: 1px solid rgba(255,255,255,.14); overflow: hidden; }
+.wj::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--jc); }
+.wj small { font-size: clamp(7px, 2.6cqh, 11px); font-weight: 800; letter-spacing: .14em; color: var(--jc); filter: brightness(1.6); }
+.wj b { font-size: clamp(8px, 3cqh, 13px); letter-spacing: .08em; color: var(--ice); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wj em { grid-column: 1 / 3; font-style: normal; font-family: var(--mono); font-weight: 800; font-size: clamp(11px, 4.6cqh, 20px); color: var(--gold-2); }
+.wheel-go { font-size: clamp(12px, 5cqh, 22px) !important; padding: .55em 1em !important; letter-spacing: .14em; animation: winPulse 1.1s ease-in-out infinite; }
+.wheel-go:disabled { animation: none; opacity: .5; }
+
+/* ---- Checklist Pick: dealt cards that really turn over */
+.pick-grid { flex: 1.7; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(3, 1fr); gap: 2.6cqh 2.2cqw; min-height: 0; perspective: 900px; }
+.pcard { position: relative; padding: 0; border: 0; background: none; min-width: 0; min-height: 0; cursor: pointer; transition: transform .25s; }
+.pcard.deal { animation: pcDeal .5s var(--d) cubic-bezier(.3,1.4,.5,1) both; }
+@keyframes pcDeal { from { transform: translateY(-60%) scale(.3) rotate(-14deg); opacity: 0; } }
+.pc-in { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .5s cubic-bezier(.3,1.3,.5,1); }
+.pcard.open .pc-in { transform: rotateY(180deg); }
+.pc-back, .pc-face { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4%; border-radius: 10px; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden; }
+.pc-back { background: linear-gradient(150deg, #1f3268, #0c1633 60%, #1a2a58); border: 2px solid #c79a3a; box-shadow: inset 0 0 0 3px rgba(0,0,0,.35), inset 0 0 0 4px rgba(242,199,92,.35); }
+.pc-back::after { content: ""; position: absolute; inset: -40%; background: linear-gradient(115deg, transparent 40%, rgba(255,255,255,.22) 50%, transparent 60%); transform: translateX(-60%); animation: pcSheen 3.2s ease-in-out infinite; }
+@keyframes pcSheen { 60%, 100% { transform: translateX(60%); } }
+.pc-ico { width: 34%; height: auto; filter: drop-shadow(0 2px 2px rgba(0,0,0,.5)); }
+.pc-back small { font-size: clamp(7px, min(2.8cqh, 2cqw), 12px); font-weight: 900; letter-spacing: .3em; color: var(--gold-2); }
+.pcard:not(.open):hover { transform: translateY(-4px); }
+.pcard.peek { animation: pcPeek .12s ease-in-out infinite alternate; z-index: 2; }
+@keyframes pcPeek { from { transform: translateY(-6px) rotate(-2.5deg) scale(1.06); } to { transform: translateY(-6px) rotate(2.5deg) scale(1.06); } }
+.pc-face { transform: rotateY(180deg); border: 2px solid #fff; color: #fff; text-align: center; padding: 4%; }
+.pc-face b { font-size: clamp(8px, min(4.4cqh, 2.6cqw), 19px); font-weight: 900; line-height: 1.05; letter-spacing: .03em; text-shadow: 0 2px 0 rgba(0,0,0,.4); }
+.pc-face small { font-size: clamp(6px, min(2.4cqh, 1.8cqw), 11px); font-weight: 800; letter-spacing: .16em; opacity: .85; }
+.pc-gem { width: 22%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, rgba(255,255,255,.2) 60%); box-shadow: 0 0 10px rgba(255,255,255,.7); }
+.pcard.t-mini .pc-face { background: linear-gradient(160deg, #3f7fd8, #12306a); border-color: #9fd6ff; }
+.pcard.t-minor .pc-face { background: linear-gradient(160deg, #7b4fd0, #2c1660); border-color: #cdb6ff; }
+.pcard.t-maxi .pc-face { background: linear-gradient(160deg, #d23f6a, #5a0d24); border-color: #ffb3c8; }
+.pcard.t-major .pc-face { background: linear-gradient(160deg, #f6d264, #8a5c10); border-color: #fff0b8; color: #2a1b03; }
+.pcard.hot .pc-face { animation: pcHot .55s ease-in-out infinite alternate; }
+@keyframes pcHot { to { box-shadow: 0 0 18px 2px #fff; filter: brightness(1.25); } }
+.pcard.win { z-index: 2; animation: winPulse .9s ease-in-out infinite; }
+.pcard.win .pc-face { box-shadow: 0 0 24px 4px var(--gold-2); }
+.pcard.dim { opacity: .38; }
+.pick-tally { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 2.6cqh; min-width: 0; }
+.tl { position: relative; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; align-items: center; padding: 1.4cqh 1.2cqw 1.4cqh 1.8cqw; border-radius: 9px; background: rgba(0,0,0,.42); border: 1px solid rgba(255,255,255,.12); min-width: 0; overflow: hidden; }
+.tl::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--tc, #888); }
+.tl.t-mini { --tc: #3f7fd8; } .tl.t-minor { --tc: #7b4fd0; } .tl.t-maxi { --tc: #d23f6a; } .tl.t-major { --tc: #f2c75c; }
+.tl b { font-size: clamp(7px, 3cqh, 13px); letter-spacing: .08em; color: var(--ice); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tl em { grid-column: 1 / 3; font-style: normal; font-family: var(--mono); font-weight: 800; font-size: clamp(8px, 3.6cqh, 15px); color: var(--gold-2); }
+.tl span { display: flex; gap: 3px; }
+.tl i { width: clamp(6px, 2.8cqh, 12px); height: clamp(6px, 2.8cqh, 12px); border-radius: 50%; background: #10182a; border: 1px solid #4b6a8f; }
+.tl i.on { background: var(--tc); border-color: #fff; box-shadow: 0 0 8px var(--tc); }
+.tl.two { border-color: var(--tc); box-shadow: 0 0 14px var(--tc); }
+.tl.bump { animation: flkGain .4s ease; }
+.tl.won { background: rgba(242,199,92,.3); border-color: var(--gold-2); animation: winPulse .9s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .mi-rays, .wheel-rays, .pc-back::after, .fr-waves, .fr-bob { animation: none !important; } }
+
 
 @media (max-width: 1180px) and (min-width: 761px) and (min-height: 521px) {
   .controls { gap: 10px; padding: 7px 10px; }
@@ -965,8 +1060,8 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
 .sully.hero .sully-svg { filter: drop-shadow(0 0 6px #ffe08a) drop-shadow(0 0 22px rgba(255,190,60,.75)) drop-shadow(0 12px 18px rgba(0,0,0,.6)); }
 .sully.catch .sully-svg { animation: sullyCatch .45s ease-out; }
 .sully.catch .halo { animation: haloSpin 7s linear infinite, haloFlash .45s ease-out; }
-.sully.raise .arm-front { transform: rotate(-160deg); transition: transform .35s cubic-bezier(.3,1.6,.5,1); transform-origin: 122px 134px; }
-.sully .arm-front { transition: transform .4s ease; }
+.sully.raise .arm-front { transform: rotate(-160deg); transition: transform .35s cubic-bezier(.3,1.6,.5,1); transform-origin: 134px 134px; }
+.sully .arm-front { transition: transform .4s ease; transform-origin: 134px 134px; }
 @keyframes haloSpin { to { transform: translate(-50%, -50%) rotate(360deg); } }
 @keyframes haloFlash { 30% { opacity: 1; filter: brightness(2.2); } }
 @keyframes sullyCatch { 30% { scale: 1.07; filter: brightness(1.6) drop-shadow(0 0 26px #ffe08a); } }
@@ -1039,6 +1134,32 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
 .auto-sum .hint { position: absolute; left: 0; right: 0; bottom: 9px; font-size: 10px; letter-spacing: .14em; color: var(--mute); }
 @keyframes stampIn2 { 0% { transform: scale(.6); opacity: 0; } 100% { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .auto-tally, .auto-sum .as-box { animation: none; } }
+/* Narrow mini game panels (a phone held upright): fewer words. */
+@container (max-width: 520px) {
+  .wj b { display: none; }
+  .wj { padding: .5em .6em .5em .9em; }
+  .tl b { letter-spacing: .02em; }
+  .fr-hud { padding: .35em .6em; }
+}
+/* Glide respins: countdown numeral, a radar sweep while the empty
+   positions spin, held-back "tease" positions and the go-around. */
+.respin-call { position: absolute; inset: 1.4%; z-index: 7; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; animation: rcall 1.05s ease-out forwards; }
+.respin-call b { font-size: clamp(60px, 22vh, 220px); font-weight: 900; line-height: .9; color: rgba(255,255,255,.92); -webkit-text-stroke: 3px #0b2448; text-shadow: 0 0 40px #7fd1ff, 0 8px 0 rgba(0,0,0,.4); }
+.respin-call small { font-size: clamp(11px, 2.4vh, 22px); font-weight: 900; letter-spacing: .3em; color: #c9eeff; text-shadow: 0 2px 6px #000; }
+.respin-call.last b { color: #ffd27a; text-shadow: 0 0 44px #ff9a3c, 0 8px 0 rgba(0,0,0,.4); }
+@keyframes rcall { 0% { opacity: 0; transform: scale(1.8); } 18% { opacity: 1; transform: scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: scale(.9); } }
+.glide-board.scan::after { content: ""; position: absolute; top: -2%; bottom: -2%; width: 22%; left: -22%; pointer-events: none; z-index: 3; background: linear-gradient(90deg, transparent, rgba(127,209,255,.22) 60%, rgba(200,240,255,.5) 96%, transparent); border-right: 2px solid rgba(200,240,255,.7); animation: gscan 1.1s linear infinite; }
+@keyframes gscan { to { left: 100%; } }
+.gcell.tease { z-index: 2; animation: gtease .16s ease-in-out infinite alternate; box-shadow: 0 0 0 3px var(--gold-2), 0 0 30px var(--gold) !important; }
+@keyframes gtease { to { transform: scale(1.06); filter: brightness(1.3); } }
+.gcell.miss { animation: gmiss .5s ease; }
+@keyframes gmiss { 30% { box-shadow: inset 0 0 0 3px rgba(255,120,110,.8), 0 0 18px rgba(255,90,80,.5); } }
+.ga-jet { position: absolute; left: -10%; top: 60%; width: 70%; z-index: 3; pointer-events: none; animation: gaJet .9s cubic-bezier(.4,0,.6,1) forwards; filter: drop-shadow(0 0 6px rgba(255,255,255,.7)); }
+.ga-jet .mini-jet { width: 100%; height: auto; display: block; }
+@keyframes gaJet { 0% { transform: translate(-30%, 30%) rotate(0); opacity: 0; } 20% { opacity: 1; } 100% { transform: translate(120%, -160%) rotate(-28deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .glide-board.scan::after, .gcell.tease { animation: none !important; } }
+/* Less text on the cabinet: the altitude is shown by the flight-phase strip. */
+#altReadout { display: none; }
 
 </style>
 </head>
@@ -2471,30 +2592,143 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
    * [ART PLACEHOLDER] Capt. Sullenberger in the 2009 captain's uniform;
    * measured, upright walk. Not a caricature.
    * Group classes (.leg-*, .arm-*, .sully-head) are animated by CSS. */
+  /* Captain's cap, front view, drawn over head(). */
+  function capFront() {
+    return '<path d="M64 47 Q60 29 100 24 Q140 29 136 47 L131 57 L69 57Z" fill="url(#c-navy)"' + INK + '/>' +
+      '<path d="M70 34 Q100 26 130 34" stroke="#fff" stroke-opacity=".18" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+      '<path d="M69 50 L131 50 L131 58 L69 58Z" fill="#0d1330"' + INK + '/>' +
+      '<path d="M71 54 L129 54" stroke="url(#m-gold)" stroke-width="2.2"/>' +
+      '<path d="M68 57 Q100 70 132 57 Q129 64 100 68 Q71 64 68 57Z" fill="#05070f"' + INK + '/>' +
+      '<path d="M78 61 Q100 66 122 61" stroke="#fff" stroke-opacity=".25" stroke-width="1.2" fill="none"/>' +
+      '<g fill="url(#m-gold)" stroke="#5a3a08" stroke-width=".8"><path d="M100 36 L88 41 L80 40 L88 44 L100 46 L112 44 L120 40 L112 41Z"/><circle cx="100" cy="41.5" r="4.2"/></g>';
+  }
+  /* Walk-on Captain, facing the player: the standing / talking pose.
+   * Parts with classes animate: arm-front (his left, raised for Captain
+   * Collect, waving for a hello), arm-back, sully-head. */
   function sullyFigure() {
-    var s = ' stroke="' + O + '" stroke-opacity=".85" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"';
-    var stripes = function (x) { return '<rect x="' + x + '" y="226" width="20" height="2.6" fill="url(#m-gold)"/><rect x="' + x + '" y="231" width="20" height="2.6" fill="url(#m-gold)"/><rect x="' + x + '" y="236" width="20" height="2.6" fill="url(#m-gold)"/>'; };
-    return '<svg class="sully-svg" viewBox="0 0 200 480" aria-hidden="true">' +
-      '<ellipse cx="100" cy="470" rx="58" ry="9" fill="url(#shadow)"/>' +
-      '<g class="leg leg-back"><path d="M88 270 L84 438 L104 438 L108 270Z" fill="#1e2a5c"' + s + '/><path d="M78 436 L108 436 Q114 452 102 454 L76 454 Q70 446 78 436Z" fill="#0b0f20"' + s + '/></g>' +
-      '<g class="arm arm-back"><path d="M70 130 Q58 190 64 248 L80 248 Q78 190 86 136Z" fill="#1e2a5c"' + s + '/>' + stripes(62) + '<ellipse cx="72" cy="258" rx="9" ry="11" fill="url(#c-skin)"' + s + '/></g>' +
-      '<path d="M64 122 Q100 104 136 122 L142 282 L58 282Z" fill="url(#c-navy)"' + s + '/>' +
-      '<path d="M66 128 L84 124 M66 134 L84 130 M66 140 L84 136 M66 146 L84 142 M134 128 L116 124 M134 134 L116 130 M134 140 L116 136 M134 146 L116 142" stroke="url(#m-gold)" stroke-width="2.6" stroke-linecap="round"/>' +
-      '<path d="M86 114 L100 166 L114 114Z" fill="url(#c-white)"' + s + '/><path d="M96.5 120 L100 176 L103.5 120 L100 116Z" fill="#1b2347"/>' +
-      '<path d="M86 114 L78 200 L100 166Z M114 114 L122 200 L100 166Z" fill="#26377a"' + s + '/>' +
-      '<path d="M110 146 C116 142 124 142 130 144 C124 147 118 149 112 150Z" fill="url(#m-gold)" stroke="#5a3a08" stroke-width="1"/>' +
-      '<g fill="url(#m-gold)" stroke="#5a3a08" stroke-width="1"><circle cx="100" cy="200" r="3.6"/><circle cx="100" cy="228" r="3.6"/><circle cx="100" cy="256" r="3.6"/></g>' +
-      '<path d="M70 130 Q66 200 66 278" stroke="#fff" stroke-opacity=".12" stroke-width="4" fill="none"/>' +
-      '<g class="leg leg-front"><path d="M100 270 L104 438 L124 438 L118 270Z" fill="#26377a"' + s + '/><path d="M98 436 L128 436 Q134 452 122 454 L96 454 Q90 446 98 436Z" fill="#0b0f20"' + s + '/>' +
-      '<path d="M100 438 L126 438" stroke="#fff" stroke-opacity=".25" stroke-width="1.4"/></g>' +
-      '<g class="sully-head"><g transform="translate(100 76) scale(1.34)">' + head() + '</g></g>' +
-      '<g class="arm arm-front"><path d="M130 130 Q144 190 136 248 L120 248 Q124 190 114 136Z" fill="#26377a"' + s + '/>' + stripes(118) + '<ellipse cx="128" cy="258" rx="9" ry="11" fill="url(#c-skin)"' + s + '/></g>' +
+    var s = ' stroke="' + O + '" stroke-opacity=".85" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"';
+    var cuff = function (x) { return '<g fill="url(#m-gold)"><rect x="' + x + '" y="246" width="20" height="2.4"/><rect x="' + x + '" y="250.5" width="20" height="2.4"/><rect x="' + x + '" y="255" width="20" height="2.4"/></g>'; };
+    return '<svg class="sully-svg pose-front" viewBox="0 0 200 480" aria-hidden="true">' +
+      '<ellipse cx="100" cy="462" rx="62" ry="9" fill="url(#shadow)"/>' +
+      // trousers and shoes
+      '<path d="M77 290 L73 440 L97 440 L99.5 300Z" fill="#1e2a5c"' + s + '/><path d="M123 290 L127 440 L103 440 L100.5 300Z" fill="#26377a"' + s + '/>' +
+      '<path d="M86 310 L85 432 M114 310 L115 432" stroke="#fff" stroke-opacity=".12" stroke-width="2"/>' +
+      '<path d="M66 441 Q66 434 75 434 L96 434 Q100 436 100 445 L100 451 Q100 456 94 456 L68 456 Q61 456 61 450 Q61 445 66 441Z" fill="#0b0f20"' + s + '/>' +
+      '<path d="M134 441 Q134 434 125 434 L104 434 Q100 436 100 445 L100 451 Q100 456 106 456 L132 456 Q139 456 139 450 Q139 445 134 441Z" fill="#0b0f20"' + s + '/>' +
+      '<path d="M68 441 Q76 438 86 439 M132 441 Q124 438 114 439" stroke="#fff" stroke-opacity=".3" stroke-width="1.6" fill="none"/>' +
+      // far arm (his right)
+      '<g class="arm arm-back"><path d="M60 130 Q50 192 56 262 L77 262 Q77 198 82 140Z" fill="#1e2a5c"' + s + '/>' + cuff(56) +
+      '<path d="M57 262 Q55 276 62 282 Q70 286 76 278 Q79 270 77 262Z" fill="url(#c-skin)"' + s + '/></g>' +
+      // jacket
+      '<path d="M60 128 Q62 117 82 113 L100 120 L118 113 Q138 117 140 128 L137 214 Q134 238 136 262 L138 300 Q120 307 100 305 Q80 307 62 300 L64 262 Q66 238 63 214Z" fill="url(#c-navy)"' + s + '/>' +
+      '<path d="M86 114 L100 158 L114 114Z" fill="url(#c-white)"' + s + '/><path d="M96.6 121 L100 168 L103.4 121 L100 117Z" fill="#141c3c"/>' +
+      '<path d="M86 114 L77 198 L100 160Z M114 114 L123 198 L100 160Z" fill="#283a80"' + s + '/>' +
+      '<path d="M100 160 L100 302" stroke="' + O + '" stroke-opacity=".5" stroke-width="1.4"/>' +
+      '<g fill="url(#m-gold)" stroke="#5a3a08" stroke-width=".9"><circle cx="90" cy="204" r="3.4"/><circle cx="110" cy="204" r="3.4"/><circle cx="90" cy="232" r="3.4"/><circle cx="110" cy="232" r="3.4"/><circle cx="90" cy="260" r="3.4"/><circle cx="110" cy="260" r="3.4"/></g>' +
+      '<path d="M107 146 L118 142 L131 140 L121 146 L131 147 L118 150Z" fill="url(#m-gold)" stroke="#5a3a08" stroke-width=".8"/>' +
+      '<path d="M70 276 L90 276 M110 276 L130 276" stroke="' + O + '" stroke-opacity=".6" stroke-width="2"/>' +
+      '<path d="M64 124 L84 117 L87 124 L67 132Z M136 124 L116 117 L113 124 L133 132Z" fill="#0d1330"' + s + '/>' +
+      '<path d="M68 125 L84 119.5 M69 128.6 L85 123 M132 125 L116 119.5 M131 128.6 L115 123" stroke="url(#m-gold)" stroke-width="1.8"/>' +
+      '<path d="M68 136 Q66 210 66 290" stroke="#fff" stroke-opacity=".1" stroke-width="5" fill="none"/>' +
+      '<g class="sully-head"><g transform="translate(100 78) scale(1.42)">' + head() + '</g><g transform="translate(100 0) scale(.92 .96) translate(-100 -3)">' + capFront() + '</g></g>' +
+      // near arm (his left)
+      '<g class="arm arm-front"><path d="M140 130 Q150 192 144 262 L123 262 Q123 198 118 140Z" fill="#26377a"' + s + '/>' + cuff(124) +
+      '<path d="M143 262 Q145 276 138 282 Q130 286 124 278 Q121 270 123 262Z" fill="url(#c-skin)"' + s + '/></g>' +
       '</svg>';
+  }
+
+  /* The same Captain in profile, facing right, for walking: jointed legs
+   * (hip, knee, ankle) and arms (shoulder, elbow) driven by CSS. Mirrored
+   * with .flip to walk left. */
+  function sullyWalker() {
+    var s = ' stroke="' + O + '" stroke-opacity=".85" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"';
+    function leg(x, side, fill) {
+      return '<g transform="translate(' + x + ' 288)"><g class="sw-th ' + side + '">' +
+        '<path d="M-15 -4 Q0 -8 15 -4 L12 84 L-11 84Z" fill="' + fill + '"' + s + '/>' +
+        '<g transform="translate(0.5 82)"><g class="sw-sh ' + side + '">' +
+        '<path d="M-11.5 -2 L11.5 -2 L9.5 72 L-9.5 72Z" fill="' + fill + '"' + s + '/>' +
+        '<g transform="translate(0 71)"><g class="sw-ft ' + side + '">' +
+        '<path d="M-12 -5 L9 -5 Q27 -3 30 5 Q31 10 26 11 L-12 11 Q-15 4 -12 -5Z" fill="#0b0f20"' + s + '/>' +
+        '<path d="M2 -2 Q18 -1 26 4" stroke="#fff" stroke-opacity=".3" stroke-width="1.6" fill="none"/>' +
+        '</g></g></g></g></g></g>';
+    }
+    function arm(x, side, fill) {
+      return '<g transform="translate(' + x + ' 132)"><g class="sw-ua ' + side + '">' +
+        '<path d="M-12 -8 Q-14 30 -10 70 L10 70 Q13 30 12 -8 Q0 -14 -12 -8Z" fill="' + fill + '"' + s + '/>' +
+        '<g transform="translate(0 66)"><g class="sw-fa ' + side + '">' +
+        '<path d="M-10 0 L10 0 L8.5 58 L-8.5 58Z" fill="' + fill + '"' + s + '/>' +
+        '<g fill="url(#m-gold)"><rect x="-8.6" y="43" width="17.2" height="2.2"/><rect x="-8.6" y="47.2" width="17.2" height="2.2"/><rect x="-8.6" y="51.4" width="17.2" height="2.2"/></g>' +
+        '<path d="M-8 57 Q-10 70 -2 74 Q7 76 9 66 Q10 60 8 57Z" fill="url(#c-skin)"' + s + '/>' +
+        '</g></g></g></g>';
+    }
+    return '<svg class="sully-svg pose-walk" viewBox="0 0 200 480" aria-hidden="true">' +
+      '<ellipse cx="104" cy="462" rx="54" ry="8" fill="url(#shadow)"/>' +
+      '<g class="sw-body">' +
+      arm(100, 'far', '#17214a') + leg(98, 'far', '#17214a') +
+      '<g transform="rotate(3 104 290)">' +
+      // neck, jacket
+      '<path d="M96 98 L111 98 L112 124 L95 124Z" fill="url(#c-skin)"' + s + '/>' +
+      '<path d="M86 118 Q104 110 120 116 Q131 122 131 150 L129 214 Q127 244 131 300 Q104 307 78 300 Q81 252 81 214 Q76 160 82 128Z" fill="url(#c-navy)"' + s + '/>' +
+      '<path d="M116 116 L128 128 L121 136Z" fill="url(#c-white)"' + s + '/><path d="M122 126 L126 166 L129 132Z" fill="#141c3c"/>' +
+      '<path d="M127 136 Q123 200 126 300" stroke="' + O + '" stroke-opacity=".55" stroke-width="1.6" fill="none"/>' +
+      '<g fill="url(#m-gold)" stroke="#5a3a08" stroke-width=".9"><circle cx="122" cy="204" r="3.2"/><circle cx="122" cy="232" r="3.2"/><circle cx="122" cy="260" r="3.2"/></g>' +
+      '<path d="M106 146 L116 142 L127 141 L118 146 L126 147 L116 150Z" fill="url(#m-gold)" stroke="#5a3a08" stroke-width=".8"/>' +
+      '<path d="M84 128 Q80 200 82 296" stroke="#fff" stroke-opacity=".1" stroke-width="5" fill="none"/>' +
+      '<path d="M90 120 L112 116 L113 123 L91 128Z" fill="#0d1330"' + s + '/><path d="M93 121.6 L111 118.3 M93.6 125 L111.6 121.6" stroke="url(#m-gold)" stroke-width="1.6"/>' +
+      // head in profile
+      '<g class="sw-head">' +
+      '<path d="M100 48 Q122 46 126 64 L127 71 Q128 75 131 79 L134.5 84 Q134 87.5 128.5 87.5 L128 92 Q129.5 96 126 99.5 L124 103 Q118 109.5 108 108.5 Q98 107.5 94 100 Q86 96 85 80 Q84 56 100 48Z" fill="url(#c-skin)"' + INK + '/>' +
+      '<path d="M86 64 Q84 50 100 47 Q116 46 123 56 Q110 57 104 62 Q99 67 98.5 75 Q96 70 92.5 74 Q90.5 82 92.5 92 Q86 90 85.4 80Z" fill="url(#c-hair)"' + INK + '/>' +
+      '<ellipse cx="100" cy="80" rx="5" ry="7.6" fill="url(#c-skin)"' + INK + '/><path d="M101 76 Q98 80 101 84" stroke="#b97a5a" stroke-width="1.1" fill="none"/>' +
+      '<path d="M112 68.5 Q118 66 124 68.5" stroke="#e8ebf0" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M112 68.5 Q118 66 124 68.5" stroke="#8d95a3" stroke-width=".7" fill="none"/>' +
+      '<path d="M116 74 Q119.5 72 123 74 Q119.5 76 116 74Z" fill="#fff"/><circle cx="120.6" cy="74" r="1.5" fill="#4f6b84"/><circle cx="121" cy="74" r=".7" fill="#111"/>' +
+      '<path d="M115.5 73.6 Q119.5 71 123.5 73.6" stroke="#3a2a24" stroke-width=".9" fill="none"/>' +
+      '<path d="M117 89.5 Q124 85.5 131.5 88 Q131 93.5 124 93.6 Q118.6 93.6 117 89.5Z" fill="url(#c-hair)" stroke="#8d95a3" stroke-width=".7"/>' +
+      '<path d="M121.5 98 Q124.5 98.6 127 97.4" stroke="#9c5a45" stroke-width="1.1" fill="none" stroke-linecap="round"/>' +
+      '<path d="M104 96 Q110 104 118 104" stroke="#c48262" stroke-opacity=".45" stroke-width="2.2" fill="none" stroke-linecap="round"/>' +
+      // cap in profile
+      '<path d="M83 58 Q80 38 104 33 Q124 31 130 42 L127 61 L84 61Z" fill="url(#c-navy)"' + INK + '/>' +
+      '<path d="M84 53.5 L128 53.5 L127.4 61.5 L84.4 61.5Z" fill="#0d1330"' + INK + '/><path d="M85 57.5 L127.6 57.5" stroke="url(#m-gold)" stroke-width="2"/>' +
+      '<path d="M119 61 Q131 59.5 141 64.5 Q132 68.5 119 66Z" fill="#05070f"' + INK + '/>' +
+      '<g fill="url(#m-gold)" stroke="#5a3a08" stroke-width=".7"><path d="M124 42 L116 45 L119 47.5 L126 48Z"/><circle cx="125.5" cy="45" r="3"/></g>' +
+      '</g></g>' +
+      leg(106, 'near', '#26377a') + arm(108, 'near', '#26377a') +
+      '</g></svg>';
   }
 
   /* Head-and-shoulders crop of the walk-on figure, for the Captain cut-in. */
   function sullyBust() {
-    return sullyFigure().replace('class="sully-svg" viewBox="0 0 200 480"', 'class="sully-bust" viewBox="34 14 132 196"');
+    return sullyFigure().replace('class="sully-svg pose-front" viewBox="0 0 200 480"', 'class="sully-bust" viewBox="32 12 136 198"');
+  }
+
+  /* Hudson ferry in profile, nose right, about 124 x 80 around (0,0):
+   * the boat for the Ferry Run map. */
+  function ferryBoat() {
+    var k = ' stroke="' + O + '" stroke-width="1.6" stroke-linejoin="round"', win = '';
+    for (var x = -40; x <= 34; x += 9.5) win += '<rect x="' + x + '" y="-12" width="6.5" height="7" rx="1.4" fill="#1d3f74"/>';
+    for (x = -16; x <= 14; x += 8) win += '<rect x="' + x + '" y="-28" width="5.5" height="5.5" rx="1.2" fill="#1d3f74"/>';
+    return '<g class="ferry-boat">' +
+      '<path d="M-2 -46 L-2 -32 M-2 -46 L10 -42 L-2 -39" stroke="' + O + '" stroke-width="1.8" fill="#e8412f"/>' +
+      '<path d="M-22 -32 L16 -32 Q25 -32 27 -24 L28 -18 L-23 -18Z" fill="#f6f8fb"' + k + '/>' +
+      '<path d="M-46 -18 L36 -18 Q46 -18 49 -8 L51 4 L-47 4Z" fill="#f2f5f9"' + k + '/>' + win +
+      '<path d="M-62 4 L60 4 Q70 4 66 12 L55 30 L-54 30 Q-62 26 -62 4Z" fill="#ffffff"' + k + '/>' +
+      '<path d="M-61 13 L64 13 L60.5 19.5 L-59 19.5Z" fill="#1f5fbf"/>' +
+      '<path d="M-56 24 L58 24 L55 30 L-54 30Z" fill="#e8672a"/>' +
+      '<path d="M-58 9 L62 9" stroke="#9fb3cc" stroke-width="1.2"/>' +
+      '</g>';
+  }
+  /* Life ring, as the Rescue Wheel's rim: red and white bands between r0
+   * and r1 with a rope round the middle. */
+  function lifeRing(r0, r1, bands) {
+    var out = '', n = bands || 8;
+    for (var i = 0; i < n; i++) {
+      var a0 = (i / n) * 2 * Math.PI - Math.PI / 2, a1 = ((i + 1) / n) * 2 * Math.PI - Math.PI / 2;
+      var P = function (r, a) { return (r * Math.cos(a)).toFixed(2) + ' ' + (r * Math.sin(a)).toFixed(2); };
+      out += '<path d="M' + P(r0, a0) + ' L' + P(r1, a0) + ' A' + r1 + ' ' + r1 + ' 0 0 1 ' + P(r1, a1) + ' L' + P(r0, a1) + ' A' + r0 + ' ' + r0 + ' 0 0 0 ' + P(r0, a0) + 'Z" fill="' + (i % 2 ? '#f4efe6' : '#e2402f') + '" stroke="' + O + '" stroke-width="1.4"/>';
+    }
+    var rm = (r0 + r1) / 2;
+    return out + '<circle r="' + rm + '" fill="none" stroke="#caa66a" stroke-width="2.6" stroke-dasharray="7 4"/>' +
+      '<circle r="' + (r1 - 2) + '" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.6"/>';
   }
 
   /* Small airliner sprite (nose right) that carries a plane's value to the
@@ -2574,19 +2808,30 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     PENDING[key] = new Promise(function (done) {
       var im = new Image();
       im.onload = function () {
-        var url = svgUrl;
+        // Short blob: URLs keep reel strips cheap to build: a 120 KB data:
+        // URL in every cell made each spin's strip take ~100 ms to parse.
+        var finish = function (url) {
+          var out = new Image();
+          out.src = url;
+          var ready = function () { CACHE[key] = url; delete PENDING[key]; done(); };
+          if (out.decode) out.decode().then(ready, ready); else out.onload = ready;
+          CACHE['img:' + key] = out; // keep the decoded image alive
+        };
+        var cv;
         try {
-          var cv = document.createElement('canvas'); cv.width = cv.height = PX;
+          cv = document.createElement('canvas'); cv.width = cv.height = PX;
           var c2 = cv.getContext('2d');
           c2.shadowColor = 'rgba(0,0,0,.55)'; c2.shadowBlur = PX * 0.03; c2.shadowOffsetY = PX * 0.02;
           c2.drawImage(im, 0, 0, PX, PX);
-          url = cv.toDataURL('image/png');
-        } catch (e) { /* older Safari: keep the SVG image */ }
-        var out = new Image();
-        out.src = url;
-        var ready = function () { CACHE[key] = url; delete PENDING[key]; done(); };
-        if (out.decode) out.decode().then(ready, ready); else out.onload = ready;
-        CACHE['img:' + key] = out; // keep the decoded image alive
+        } catch (e) { return finish(svgUrl); /* older Safari: keep the SVG image */ }
+        var dataUrl = function () { try { return cv.toDataURL('image/png'); } catch (e) { return svgUrl; } };
+        if (cv.toBlob && window.URL && URL.createObjectURL) {
+          try {
+            cv.toBlob(function (b) { finish(b ? URL.createObjectURL(b) : dataUrl()); }, 'image/png');
+            return;
+          } catch (e) { /* tainted canvas: fall through */ }
+        }
+        finish(dataUrl());
       };
       im.onerror = function () { delete PENDING[key]; done(); };
       im.src = svgUrl;
@@ -2624,7 +2869,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     prepare: prepare,
     ready: function () { return Object.keys(CACHE).filter(function (k) { return k.indexOf('img:') !== 0; }).length; },
     symbol: function (sym, cell, fmt) { return (SYMBOL_ART[sym] || SYMBOL_ART.QRH)(cell, fmt || String); },
-    sullyFigure: sullyFigure, sullyBust: sullyBust, miniJet: miniJet,
+    sullyFigure: sullyFigure, sullyWalker: sullyWalker, ferryBoat: ferryBoat, lifeRing: lifeRing, sullyBust: sullyBust, miniJet: miniJet,
     portrait: function () { return '<svg viewBox="0 0 100 100" class="portrait-svg sym-svg illus"><g transform="translate(50 42) scale(1.05)">' + bust() + '</g></svg>'; },
     drawAirliner: drawAirliner,
     goose: goose,
@@ -2772,20 +3017,19 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
   function bells(notes, step, peak, dur) { notes.forEach(function (f, i) { bell(f, dur || 0.7, peak, i * step); }); }
   // Canada goose honk: a reedy voice through two formants, pitch scoop.
   function honk(f, dur, peak, when) {
-    // A goose honk is nasal and reedy rather than deep: a buzzy source a
-    // little higher, a quick upward "h-onk" break, strong nasal formants,
-    // and the low end trimmed so it doesn't sound like a horn.
+    // A goose honk is nasal and reedy: a buzzy source, a quick upward
+    // "h-onk" break and strong nasal formants, with a little low body.
     var t = when || 0, o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), m1 = c.createGain(), mx = c.createGain();
     var f1 = c.createBiquadFilter(), f2 = c.createBiquadFilter(), m2 = c.createGain(), lp = c.createBiquadFilter(), hp = c.createBiquadFilter();
-    f = f * 1.15;
+    f = f * 1.04;
     o.type = 'sawtooth'; o2.type = 'square';
     [o, o2].forEach(function (os) {
       os.frequency.setValueAtTime(f * 0.86, t); os.frequency.linearRampToValueAtTime(f * 1.1, t + dur * 0.18);
       os.frequency.linearRampToValueAtTime(f * 1.02, t + dur * 0.55); os.frequency.linearRampToValueAtTime(f * 0.9, t + dur);
     });
     o2.detune.value = 8; mx.gain.value = 0.35;
-    hp.type = 'highpass'; hp.frequency.value = 330; hp.Q.value = 0.7;
-    f1.type = 'bandpass'; f1.frequency.value = 1050; f1.Q.value = 4;
+    hp.type = 'highpass'; hp.frequency.value = 260; hp.Q.value = 0.7;
+    f1.type = 'bandpass'; f1.frequency.value = 920; f1.Q.value = 4;
     f2.type = 'bandpass'; f2.frequency.value = 2500; f2.Q.value = 6;
     lp.type = 'lowpass'; lp.frequency.value = 3800;
     o.connect(m1); o2.connect(mx); mx.connect(m1); m1.connect(hp);
@@ -3036,6 +3280,14 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     jetpass:   [0.75, 0.42, function () { whoosh(0.7, 260, 2200, 0.8); noiseSweep(500, 1400, 0.6, 0.25, 0.05); }],
     catch:     [0.70, 0.50, function () { thump(120, 0.6); bells([1319, 1760, 2637], 0.035, 0.35, 0.8); }],
     cutin:     [1.40, 0.80, function () { whoosh(0.45, 400, 3000, 0.9); kick(0.32, 0.8); crash(0.32, 0.35); brass([62, 66, 69, 74], 0.32, 0.8, 0.12); }],
+    // Cabin PA chime ("bing-bong") for the Captain's visits.
+    pa:        [1.90, 0.55, function () { bell(1175, 1.1, 0.7); tone(587, 0.9, 'sine', 0.25); bell(932, 1.4, 0.65, 0.42); tone(466, 1.2, 'sine', 0.22, 0.42); }],
+    // Mini games: ferry engine rev, heartbeat, riser, near-miss sputter.
+    rev:       [0.80, 0.50, function () { for (var i = 0; i < 6; i++) thump(60 + i * 9, 0.55 - i * 0.05, i * 0.085); sweep(55, 120, 0.6, 'sawtooth', 0.18); burst(0.5, 'lowpass', 420, 0.35, 0.05); }],
+    heart:     [0.60, 0.60, function () { kick(0, 0.9); kick(0.2, 0.6); }],
+    riser:     [0.90, 0.45, function () { sweep(220, 880, 0.85, 'triangle', 0.4); whoosh(0.85, 300, 3000, 0.45); }],
+    sputter:   [1.10, 0.55, function () { [0, 0.16, 0.38, 0.66].forEach(function (w, i) { thump(80 - i * 8, 0.6 - i * 0.1, w); }); sweep(140, 60, 0.9, 'sawtooth', 0.2); }],
+    reveal:    [1.20, 0.70, function () { whoosh(0.5, 400, 3500, 0.7); crash(0.3, 0.3); bells([784, 988, 1175, 1568], 0.07, 0.45, 0.9); }],
     captain:   [1.60, 0.75, function () { kick(0, 0.7); crash(0, 0.3); brass([55, 59, 62, 67], 0, 0.25, 0.1); brass([60, 64, 67, 72], 0.28, 0.9, 0.12); bells([1568, 2093], 0.1, 0.25, 0.9); }],
     miniWin:   [1.70, 0.70, function () { bells([523, 659, 784, 1047, 784, 1047, 1319], 0.1, 0.5, 0.9); }, true],
     // seamless loops
@@ -3170,11 +3422,12 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     b.getChannelData(0).set(src.getChannelData(0));
     return (wbuf[name] = b);
   }
-  function wplay(name) {
+  function wplay(name, rate) {
     if (!wctx) return;
     if (wctx.state !== 'running') logErr('web audio', { name: 'context ' + wctx.state });
     var b = webBuffer(name); if (!b) return;
     var s = wctx.createBufferSource(); s.buffer = b;
+    if (rate) s.playbackRate.value = rate;
     s.connect(CUES[name][3] ? wmusic : wsfx); s.start(0);
   }
   function wloop(name) {
@@ -3253,7 +3506,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     } catch (e) {}
   }
   function allEls() { return pool.concat([loopEl.engineLoop, loopEl.ambLoop, loopEl.music, keepEl]).filter(Boolean); }
-  function mplay(name) {
+  function mplay(name, rate) {
     var url = wavUrl(name); if (!url) return;
     var a = null, i;
     for (i = 0; i < pool.length; i++) { var cand = pool[(rr + i) % pool.length]; if (cand._unlocked && (cand.paused || cand.ended)) { a = cand; break; } }
@@ -3263,6 +3516,8 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     rr = (rr + 1) % pool.length;
     a._cue = name; a.loop = false; a.src = url;
     a.volume = volume; a.muted = muted;
+    a.preservesPitch = a.mozPreservesPitch = a.webkitPreservesPitch = false;
+    a.playbackRate = rate || 1;
     try { var p = a.play(); if (p && p.then) p.then(function () { a._unlocked = true; }, function (e) { logErr('audio element', e); }); } catch (e) { logErr('audio element', e); }
   }
   function mloop(name, on) {
@@ -3343,11 +3598,11 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     }
   });
 
-  function play(name) {
+  function play(name, rate) {
     if (muted || !CUES[name]) return;
     if (name === 'tick') { var now = Date.now(); if (now - lastTick < 70) return; lastTick = now; } // count-ups call this every frame
     if (CUES[name][3] && !musicOn) return;
-    if (mode === 'media') mplay(name); else if (mode === 'web') wplay(name);
+    if (mode === 'media') mplay(name, rate); else if (mode === 'web') wplay(name, rate);
   }
   function setEngine(level, sec) {
     engineLevel = level;
@@ -3401,7 +3656,9 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     coin: cue('coin'), clock: cue('clock'), bell: cue('bell'),
     chirp: cue('chirp'), flockFull: cue('flockFull'), flyby: cue('flyby'), scatter: cue('scatter'),
     wheelTick: cue('wheelTick'), cardFlip: cue('cardFlip'), ferryStep: cue('ferryStep'), miniWin: cue('miniWin'),
-    drumroll: cue('drumroll'), boom: cue('boom'), deflate: cue('deflate'), captain: cue('captain'), jetpass: cue('jetpass'), catchCoins: cue('catch'), cutin: cue('cutin'),
+    drumroll: cue('drumroll'), boom: cue('boom'), deflate: cue('deflate'), captain: cue('captain'), jetpass: cue('jetpass'), catchCoins: cue('catch'), cutin: cue('cutin'), pa: cue('pa'), rev: cue('rev'), heart: cue('heart'), riser: cue('riser'), sputter: cue('sputter'), reveal: cue('reveal'),
+    // A coin chime that climbs a semitone each step (Glide collect).
+    coinStep: function (n) { play('coin', Math.pow(2, Math.min(n, 18) / 12)); },
     land: function (n) { play(n >= 3 ? 'land3' : n === 2 ? 'land2' : 'land1'); },
     win: function (big) { play(big ? 'winBig' : 'win'); },
     // Bird strike: impact, compressor bangs, engines run down (baked into the cue).
@@ -3639,7 +3896,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
   function renderJackpots() {
     $('jackpots').innerHTML = C.jackpotOrder.map(function (k) {
       return '<div class="jp jp-t-' + k.toLowerCase() + '" id="jp-' + k + '"><div class="jp-name">' + C.jackpots[k].name + '</div>' +
-        '<div class="jp-val" id="jpv-' + k + '"></div><div class="jp-tier">' + C.jackpots[k].label.toUpperCase() + (C.jackpots[k].progressive ? ' · PROGRESSIVE' : '') + '</div></div>';
+        '<div class="jp-val" id="jpv-' + k + '"></div><div class="jp-tier">' + C.jackpots[k].label.toUpperCase() + '</div></div>';
     }).join('');
   }
   function updateMeters(pulse) {
@@ -3649,8 +3906,8 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     });
   }
   function updateHud() {
-    $('creditVal').innerHTML = fmt(S.credits) + '<small>' + fmtCr(S.credits) + ' CREDITS</small>';
-    $('betVal').innerHTML = fmt(bet()) + '<small>' + betCredits() + ' CREDITS</small>';
+    $('creditVal').textContent = fmt(S.credits);
+    $('betVal').textContent = fmt(bet());
     $('denomBtn').innerHTML = denom().label + '<small>DENOM</small>';
     updateSilenceMeter();
     $('winVal').textContent = fmt(cents(roundX));
@@ -3854,16 +4111,66 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
    * reel, waits two frames so every image is on screen, then drives the
    * reels frame by frame: a small wind-up kick, a steady spin, and a landing
    * with a bounce and a thud. Nothing is re-rendered when a reel stops. */
-  function cellHTML(cell, h) {
-    return '<div class="cell" data-sym="' + cell.sym + '" style="height:' + h + '%">' + ART.cell(cell.sym, cell, fmtX) + '</div>';
+  // Cells are cloned from parsed templates (one per symbol and value) rather
+  // than re-parsed from HTML, and the spinning filler cells for the next
+  // spin are built while the game is idle, so pressing Spin only has to
+  // make the handful of cells that show the result.
+  var TPL = {}, tplCount = 0, tplHost = document.createElement('div');
+  function cellNode(cell) {
+    var inner = ART.cell(cell.sym, cell, fmtX);
+    var key = cell.sym + '|' + inner, t = TPL[key];
+    if (!t) {
+      tplHost.innerHTML = '<div class="cell" data-sym="' + cell.sym + '">' + inner + '</div>';
+      t = tplHost.firstChild; tplHost.removeChild(t);
+      // Only bitmap cells are worth keeping (an SVG fallback is replaced
+      // once its bitmap is ready).
+      if (inner.indexOf('sym-img') >= 0) {
+        if (++tplCount > 400) { TPL = {}; tplCount = 1; }
+        TPL[key] = t;
+      } else return t;
+    }
+    return t.cloneNode(true);
   }
-  function setStrip(r, cells) {
+  function setStrip(r, cells, nodes) {
     var strip = reelsEl.children[r].querySelector('.strip');
     strip.style.height = (cells.length / 3 * 100) + '%';
     strip.style.transform = '';
-    var h = 100 / cells.length;
-    strip.innerHTML = cells.map(function (c) { return cellHTML(c, h); }).join('');
+    var h = (100 / cells.length) + '%', frag = document.createDocumentFragment();
+    for (var i = 0; i < cells.length; i++) {
+      var el = (nodes && nodes[i]) || cellNode(cells[i]);
+      el.style.height = h;
+      frag.appendChild(el);
+    }
+    strip.textContent = '';
+    strip.appendChild(frag);
     return strip;
+  }
+  // Filler cells for the next spin, made in idle time.
+  var spare = null, spareJob = 0;
+  function fillerCount(r, set) {
+    var speed = C.timing.reelSpeed * (S.settings.turbo ? 1.6 : 1);
+    return Math.ceil(speed * (T(C.timing.reelSpin) + r * T(C.timing.reelStagger)) / 1000) + 6;
+  }
+  function prepSpare(set) {
+    set = set || 'base';
+    if (spare && spare.set === set && spare.scale === fmtX(1)) return;
+    var job = ++spareJob, out = { set: set, scale: fmtX(1), reels: [] }, r = 0;
+    var idle = window.requestIdleCallback || function (f) { return setTimeout(function () { f({ timeRemaining: function () { return 8; } }); }, 30); };
+    function step(dl) {
+      if (job !== spareJob) return;
+      // one reel per idle slice keeps every slice short
+      do {
+        var n = fillerCount(r, set), cells = [], nodes = [];
+        for (var i = 0; i < n; i++) { var c = randomCell(set); cells.push(c); nodes.push(cellNode(c)); }
+        out.reels.push({ cells: cells, nodes: nodes }); r++;
+      } while (r < 5 && dl.timeRemaining() > 6);
+      if (r < 5) idle(step, { timeout: 400 }); else spare = out;
+    }
+    idle(step, { timeout: 400 });
+  }
+  function takeSpare(set) {
+    var s = spare; spare = null; spareJob++;
+    return s && s.set === set && s.scale === fmtX(1) ? s.reels : null;
   }
   function randomCell(set) {
     var s = E.randomSymbol(Math.random, set);
@@ -3918,14 +4225,16 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     if (anticipateFrom > 0) for (r = anticipateFrom; r < 5; r++) extra[r] = T(C.timing.anticipationExtra) * (r - anticipateFrom + 1);
 
     // Strip, top to bottom: one pad cell, the result, fillers, the old screen.
-    var reels = [];
+    var reels = [], pre = takeSpare(set);
     for (r = 0; r < 5; r++) {
       var shown = res.preExpand && res.preExpand[r] ? res.preExpand[r] : res.grid[r];
       var stopAt = dur + r * stag + extra[r];
-      var n = Math.ceil(speed * stopAt / 1000) + 6, fillers = [];
-      for (var i = 0; i < n; i++) fillers.push(randomCell(set));
+      var n = Math.ceil(speed * stopAt / 1000) + 6;
+      var fillers = pre ? pre[r].cells.slice() : [], fNodes = pre ? pre[r].nodes.slice() : [];
+      while (fillers.length < n) fillers.push(randomCell(set));
       var cells = [randomCell(set)].concat(shown, fillers, prev[r]);
-      var strip = setStrip(r, cells);
+      var nodes = [null, null, null, null].concat(fNodes);
+      var strip = setStrip(r, cells, nodes);
       var R = { strip: strip, L: cells.length, o: cells.length - 3, cur: cells.length - 3, stopAt: stopAt, phase: 'wait', ps: 0 };
       placeStrip(R);
       reels.push(R);
@@ -4040,6 +4349,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     }
     lastGrid = res.grid;
     reelsEl.classList.add('result');
+    prepSpare(set); // next spin's fillers, built while the win plays out
 
     // Free spins: wilds expand to cover the reel ("My aircraft").
     if (res.expanded && res.expanded.length) {
@@ -4237,7 +4547,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
    * Realistic, dignified, deadpan. Never the butt of the joke. */
   var sullyEl = $('sully');
   function sullyInit() {
-    sullyEl.innerHTML = '<div class="spot"></div><div class="halo"></div>' + ART.sullyFigure() + '<div class="bubble" id="bubble"></div>';
+    sullyEl.innerHTML = '<div class="spot"></div><div class="halo"></div>' + ART.sullyWalker() + ART.sullyFigure() + '<div class="bubble" id="bubble"></div>';
   }
   function sullyPlace(pct, ms) {
     sullyEl.style.transition = ms ? 'left ' + ms + 'ms linear, transform 0s' : 'none';
@@ -4247,10 +4557,16 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
   async function sullyWalk(toPct, ms, token) {
     var from = parseFloat(sullyEl.style.left) || -15;
     sullyEl.classList.toggle('flip', toPct < from);
+    sullyEl.classList.remove('wave', 'lookup', 'shrug');
+    // Match the stride to the pace so the feet don't skate: one stride
+    // (two steps) covers about half his height.
+    var px = Math.abs(toPct - from) / 100 * stage.clientWidth, speed = px / Math.max(1, ms) * 1000;
+    var stride = Math.max(0.42, Math.min(1.1, sullyEl.offsetHeight * 0.55 / Math.max(1, speed)));
+    sullyEl.style.setProperty('--wk', stride.toFixed(3) + 's');
     sullyEl.classList.add('walking');
     void sullyEl.offsetWidth;
     sullyPlace(toPct, ms);
-    var steps = setInterval(function () { if (token === sullyToken) SND.step(); }, 450);
+    var steps = setInterval(function () { if (token === sullyToken) SND.step(); }, stride * 500);
     await wait(ms, false);
     clearInterval(steps);
     if (token === sullyToken) sullyEl.classList.remove('walking');
@@ -4270,7 +4586,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
   // Walk on from the left or right edge to `pct`, optional line.
   async function sullyEnter(pct, lineCat, fromRight, hero) {
     var token = ++sullyToken;
-    sullyEl.classList.remove('nod', 'facing', 'flip', 'raise');
+    sullyEl.classList.remove('nod', 'facing', 'flip', 'raise', 'wave', 'lookup', 'shrug');
     sullyEl.classList.toggle('hero', !!hero);
     sullyPlace(fromRight ? 115 : -15, 0);
     void sullyEl.offsetWidth;
@@ -4283,17 +4599,22 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     var to = toRight === false ? -20 : 120;
     sullyWalk(to, 1600, token).then(function () { if (token === sullyToken) sullyEl.classList.remove('flip', 'facing', 'nod'); });
   }
-  // Random base-game tease. Non-blocking; any other Sully action cancels it.
+  // Random base-game visit, like a cabinet mascot: the cabin chime, he
+  // strolls in, waves (or tips in from the edge), says a line and goes.
+  // Non-blocking; any other Sully action cancels it.
   function sullyTease() {
     var token = ++sullyToken;
-    sullyEl.classList.remove('nod', 'facing', 'flip', 'hero', 'raise');
-    sullyPlace(-15, 0);
+    sullyEl.classList.remove('nod', 'facing', 'flip', 'hero', 'raise', 'wave', 'lookup', 'shrug');
+    SND.pa();
+    var fromRight = Math.random() < 0.5, spot = fromRight ? 91 : 9;
+    sullyPlace(fromRight ? 115 : -15, 0);
     void sullyEl.offsetWidth;
-    sullyWalk(9, 1200, token).then(function () {
+    wait(500, false).then(function () { if (token === sullyToken) return sullyWalk(spot, 1300, token); }).then(function () {
       if (token !== sullyToken) return;
-      sullyEl.classList.add('nod');
-      return sullySay(pickLine('tease'), 1400, token);
-    }).then(function () { if (token === sullyToken) sullyExit(token, false); });
+      sullyEl.classList.remove('flip');
+      sullyEl.classList.add('wave');
+      return sullySay(pickLine('tease'), 1500, token);
+    }).then(function () { if (token === sullyToken) sullyExit(token, fromRight); });
   }
 
   /* ============================================================ BIRD STRIKE */
@@ -4413,18 +4734,23 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
 
   // Sully walks across the reels, stops, faces the first officer's seat,
   // and asks. The line starts the Glide.
+  // Bird Strike: no spotlight (that is saved for Captain Collect). He
+  // hurries in, stops, looks up at the birds, turns to you and shrugs.
   async function sullyWalkOn() {
     var token = ++sullyToken;
-    sullyEl.classList.remove('nod', 'facing', 'flip', 'raise');
-    sullyEl.classList.add('hero');
+    sullyEl.classList.remove('nod', 'facing', 'flip', 'raise', 'hero', 'wave', 'lookup', 'shrug');
     sullyPlace(-15, 0);
     void sullyEl.offsetWidth;
     await sullyWalk(40, C.timing.sullyWalk, token); // measured pace: not turbo'd
-    sullyEl.classList.add('facing');
-    await wait(700, false); // the turn, then a breath
+    if (token !== sullyToken) return;
+    sullyEl.classList.add('lookup');
+    SND.goose();
+    await wait(800, false);
+    sullyEl.classList.remove('lookup');
+    sullyEl.classList.add('shrug');
     await sullySay(pickLine('birdStrike'), C.timing.sullyLineHold, token);
+    if (token === sullyToken) sullyEl.classList.remove('shrug');
     sullyExit(token);
-    setTimeout(function () { if (token === sullyToken) sullyEl.classList.remove('hero'); }, 1600);
   }
 
   /* ============================================================ GLIDE */
@@ -4507,6 +4833,8 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
       for (var i = 0; i < 15; i++) if (!st.cells[i]) { empty.push(i); startGSpin(i); }
       SND.respin();
       board.classList.toggle('last-respin', st.respins === 1);
+      board.classList.add('scan');
+      respinCall(st.respins);
       // Suspense: the last respin, or a board one or two spots from full.
       var near = empty.length <= 2, tense = st.respins === 1 || near;
       if (tense) {
@@ -4516,16 +4844,25 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
       }
       await wait(T(C.timing.glideRespin) + (tense ? T(1300) : 0));
       var ev = E.glideStep(st, ctx);
+      board.classList.remove('scan');
       // The empty positions stop one by one, reel by reel; whatever lands
-      // appears as its position stops.
-      for (var q = 0; q < empty.length; q++) {
-        var idx = empty[q], c = ev.before[idx];
+      // appears as its position stops. One or two positions, picked at
+      // random (landing or not), are held back to stop last and slowly.
+      var order = empty.slice(), teases = [], nTease = Math.min(order.length, tense ? 2 : (Math.random() < 0.7 ? 1 : 0));
+      for (var tq = 0; tq < nTease; tq++) teases.push(order.splice(Math.floor(Math.random() * order.length), 1)[0]);
+      order = order.concat(teases);
+      for (var q = 0; q < order.length; q++) {
+        var idx = order[q], c = ev.before[idx];
+        if (teases.indexOf(idx) >= 0) await teaseCell(idx, !!c);
         if (c) {
           setGCell(idx, c, 'landed'); updateGlideHud(st, ev.before);
+          if (teases.indexOf(idx) >= 0) { SND.boom(); sparks(14); }
+          if (!c.jp && c.type === 'PLANE') popText(board.children[idx], '+' + fmtX(c.value || 0), 'gold');
           if (c.type === 'HUDSON' || c.type === 'GOLD' || c.jp) await specialLanding(idx, c);
           else { SND.lock(); await wait(T(C.timing.glideLandHold * 0.55), false); }
         } else {
           setGCell(idx, null, 'thud'); SND.tick();
+          if (teases.indexOf(idx) >= 0) goAround(idx);
           if (ev.mayday.indexOf(idx) >= 0) {
             var el = board.children[idx];
             el.insertAdjacentHTML('beforeend', '<div class="mayday-ghost">' + ART.cell('MAYDAY') + '</div>');
@@ -4578,6 +4915,34 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     save();
     inFeature = Math.max(0, inFeature - 1);
     return fin.totalX;
+  }
+
+  // Respin countdown: a big numeral over the board as each respin starts.
+  function respinCall(left) {
+    var host = board.parentNode, el = document.createElement('div');
+    el.className = 'respin-call' + (left === 1 ? ' last' : '');
+    el.innerHTML = '<b>' + left + '</b><small>' + (left === 1 ? 'LAST RESPIN' : 'RESPINS LEFT') + '</small>';
+    host.appendChild(el);
+    if (left <= 2) SND.heart();
+    setTimeout(function () { el.remove(); }, 1100);
+  }
+  // A held-back position: it glows, its spin slows, a riser builds...
+  async function teaseCell(idx) {
+    var el = board.children[idx], strip = el.querySelector('.gstrip');
+    el.classList.add('tease');
+    if (strip) strip.style.animationDuration = (S.settings.turbo ? 0.5 : 0.8) + 's';
+    SND.riser();
+    await wait(T(auto ? 450 : 700), false);
+    el.classList.remove('tease');
+  }
+  // ...and when nothing lands there, a plane goes around: it sweeps across
+  // the position and climbs away.
+  function goAround(idx) {
+    var el = board.children[idx], g = document.createElement('div');
+    g.className = 'ga-jet'; g.innerHTML = ART.miniJet();
+    el.appendChild(g); el.classList.add('miss');
+    SND.jetpass();
+    setTimeout(function () { g.remove(); el.classList.remove('miss'); }, 950);
   }
 
   // A feature symbol lands on the Glide board: it gets its own hit, and a
@@ -4751,8 +5116,9 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
         var j = jpQueue.shift(); x = j ? j.x : 0;
         toast(C.jackpots[c.jp].name + ' JACKPOT · ' + fmt(cents(x)), '', 1800);
         SND.jackpot(); updateMeters(c.jp);
-      } else { x = c.value || 0; SND.coin(); }
-      flyCoins(centerOf(el), centerOf(amt), c.jp ? 10 : 4, '', T(480));
+      } else { x = c.value || 0; SND.coinStep(n); }
+      popText(el, '+' + (c.jp ? fmt(cents(x)) : fmtX(x)), 'gold');
+      flyCoins(centerOf(el), centerOf(amt), c.jp ? 10 : 5, '', T(480));
       var before = run;
       run += x; n++;
       glideCollected += x;
@@ -4777,7 +5143,8 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     }
     // The total, held big in the centre.
     lbl.textContent = fin.full ? 'FULL BOARD · FEATURE WIN' : 'FEATURE WIN';
-    ft.classList.add('final'); SND.win(true); sparks(40);
+    ft.classList.add('final'); SND.boom(); SND.win(true); sparks(40); flashShake();
+    board.querySelectorAll('.gcell').forEach(function (g, k) { if (g._cell) setTimeout(function () { g.classList.remove('collect'); void g.offsetWidth; g.classList.add('collect'); }, k * 30); });
     board.querySelectorAll('.collect-badge').forEach(function (b) { b.remove(); });
     await wait(T(2600), 'always');
     ft.classList.remove('show', 'final');
@@ -5211,14 +5578,14 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     host.innerHTML = '';
     // "Got any ideas?"
     var token = ++sullyToken;
-    sullyEl.classList.remove('nod', 'facing', 'flip', 'hero', 'raise');
+    sullyEl.classList.remove('nod', 'facing', 'flip', 'hero', 'raise', 'wave', 'lookup', 'shrug');
     sullyPlace(-15, 0);
     void sullyEl.offsetWidth;
     await sullyWalk(24, 1200, token);
-    sullyEl.classList.add('facing');
-    await wait(350, false);
-    await sullySay(pickLine('birdStrike'), 1400, token);
-    sullyExit(token);
+    sullyEl.classList.add('shrug');
+    await sullySay(pickLine('birdStrike'), 1300, token);
+    // back off the way he came, clear of the mini game panel
+    if (token === sullyToken) await sullyWalk(-20, T(900), token);
   }
 
   /* --------------------------------------------------------- MINI GAMES */
@@ -5233,108 +5600,269 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     miniEl.style.left = l + 'px'; miniEl.style.top = t + 'px'; miniEl.style.width = w + 'px'; miniEl.style.height = h + 'px';
   }
   window.addEventListener('resize', function () { if (!miniEl.hidden) placeMini(); });
-  function miniShell(color, title, idx, total, sub) {
-    miniEl.className = 'mini c-' + color.toLowerCase();
-    miniEl.innerHTML = '<div class="mhead">' + ART.gem(color, 22) + '<b>' + esc(title) + '</b><span>' + (total > 1 ? 'GAME ' + idx + ' OF ' + total : esc(sub || '')) + '</span></div>' +
+  // Frame-driven tween: fn(k) for k from 0 to 1 over ms.
+  function tween(ms, fn) {
+    return new Promise(function (done) {
+      var t0 = performance.now();
+      (function f(now) { var k = Math.min(1, (now - t0) / Math.max(1, ms)); fn(k); if (k < 1) requestAnimationFrame(f); else done(); })(t0);
+    });
+  }
+  function easeIO(k) { return k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; }
+  function easeOut(k) { return 1 - Math.pow(1 - k, 3); }
+  var LIFE_RING = function () { return '<svg viewBox="-60 -60 120 120">' + ART.lifeRing(30, 56, 8) + '</svg>'; };
+  var MINI_INFO = {
+    FERRY: { icon: function () { return ART.cell('FER', {}, fmtX); }, tag: 'Ten stops out to the wings. Every stop saves more people and pays more.', top: function () { return 'TOP PRIZE ' + fmtX(MG.FERRY.ladder[MG.FERRY.ladder.length - 1]); } },
+    WHEEL: { icon: LIFE_RING, tag: 'One spin of the life ring. Three jackpots are on it.', top: function () { return 'UP TO ' + jpName('MAXI') + ' JACKPOT'; } },
+    CHECKLIST: { icon: function () { return ART.cell('QRH', {}, fmtX); }, tag: 'Turn the cards. Three of a kind wins that jackpot.', top: function () { return 'UP TO ' + jpName('MAJOR') + ' JACKPOT'; } }
+  };
+  function miniShell(color, key, title, idx, total) {
+    miniEl.className = 'mini c-' + color.toLowerCase() + ' g-' + key.toLowerCase();
+    miniEl.innerHTML = '<div class="mhead">' + ART.gem(color, 22) + '<b>' + esc(title) + '</b>' + (total > 1 ? '<span>GAME ' + idx + ' OF ' + total + '</span>' : '') + '</div>' +
       '<div class="mbody"></div><div class="mfoot"><span class="msg"></span><b class="mwin">' + fmt(0) + '</b></div>';
     miniEl.hidden = false;
     placeMini();
     void miniEl.offsetWidth; miniEl.classList.add('show');
     return miniEl.querySelector('.mbody');
   }
+  // Each game opens with its emblem bursting in over turning rays, the
+  // name, one line on how it plays and the top prize.
+  async function miniIntro(key, title) {
+    var info = MINI_INFO[key], el = document.createElement('div');
+    el.className = 'mintro';
+    el.innerHTML = '<div class="mi-rays"></div><div class="mi-em">' + info.icon() + '</div><b class="mi-t">' + esc(title) + '</b>' +
+      '<span class="mi-s">' + esc(info.tag) + '</span><em class="mi-top">' + esc(info.top()) + '</em>';
+    miniEl.appendChild(el);
+    SND.reveal();
+    void el.offsetWidth; el.classList.add('show');
+    await wait(T(auto ? 1300 : 1900), false);
+    el.classList.add('out');
+    await wait(360, false);
+    el.remove();
+  }
   function miniMsg(t) { miniEl.querySelector('.msg').textContent = t; }
+  function miniWinTo(x, ms) {
+    var el = miniEl.querySelector('.mwin');
+    countUp(el, cents(x), ms || T(450), el._v || 0); el._v = cents(x);
+    pulse(el);
+  }
   function jpName(tier) { return C.jackpots[tier].name; }
+  function fitText(str, max, room) { return Math.min(max, room / Math.max(1, String(str).length) * 1.7); }
 
-  // FERRY RUN: ten stops out to the wings; each one rescues more people.
+  // FERRY RUN: a river map. The ferry leaves the pier and runs buoy to buoy
+  // out to the aircraft on the water; every buoy it reaches saves more
+  // people and pays more. When it is full it stalls short of the next buoy,
+  // sounds its horn and heads back.
   async function ferryRun(m, body) {
-    var L = m.ladder;
-    body.innerHTML = '<div class="ferry">' + L.map(function (x, i) {
-      return '<div class="stop" data-i="' + i + '"><small>STOP ' + (i + 1) + ' · ' + Math.round(155 * (i + 1) / L.length) + ' SAVED</small><b>' + fmtX(x) + '</b></div>';
-    }).join('') + '</div>';
-    var stops = body.querySelectorAll('.stop');
-    miniMsg('THE FERRY HEADS OUT…');
-    await wait(T(900), false);
-    for (var i = 0; i <= m.step; i++) {
-      if (i > 0) {
-        stops[i].classList.add('try');
-        for (var k = 0; k < 3; k++) { SND.tick(); await wait(T(220), false); }
-        stops[i].classList.remove('try');
-      }
-      stops.forEach(function (s) { s.classList.remove('cur'); });
-      stops[i].classList.add('on', 'cur');
-      SND.ferryStep();
-      miniEl.querySelector('.mwin').textContent = fmtX(L[i]);
-      miniMsg(i === L.length - 1 ? 'ALL 155 SAVED!' : 'STOP ' + (i + 1) + ' · ' + Math.round(155 * (i + 1) / L.length) + ' ABOARD');
-      await wait(T(650), false);
+    var L = m.ladder, n = L.length;
+    // Wide panels get one long run to the right; narrow ones (a phone held
+    // upright) a two-row route that doubles back to the aircraft.
+    var box = body.getBoundingClientRect(), tall = box.width / Math.max(1, box.height) < 1.75;
+    var W = tall ? 600 : 1000, H = tall ? 484 : 420;
+    var pts = L.map(function (x, i) {
+      if (!tall) return [140 + i * 74, Math.round(326 - 56 * Math.sin(Math.PI * i / (n - 1)))];
+      var r2 = i >= 5, k = r2 ? i - 5 : i;
+      return [r2 ? 500 - k * 95 : 120 + k * 95, (r2 ? 384 : 256) + (k % 2 ? 8 : -8)];
+    });
+    var pier = tall ? [44, 256] : [56, 326], sky = '', waves = '', route = 'M' + pier.join(' ');
+    var bx = [0, 38, 70, 118, 150, 200, 236, 290, 330, 382, 420, 470, 512, 560, 600, 650, 690, 742, 790, 840, 880, 930, 970], bh = [42, 70, 52, 96, 60, 120, 74, 58, 104, 66, 132, 80, 54, 92, 70, 116, 62, 88, 50, 76, 98, 58, 72];
+    bx.forEach(function (x, i) {
+      sky += '<rect x="' + x + '" y="' + (176 - bh[i]) + '" width="' + (i % 3 ? 34 : 28) + '" height="' + bh[i] + '" fill="' + (i % 2 ? '#16233f' : '#1c2c4d') + '"/>';
+      for (var wy = 182 - bh[i]; wy < 168; wy += 12) if ((i + wy) % 3) sky += '<rect x="' + (x + 7) + '" y="' + wy + '" width="4" height="4" fill="#ffd98a" fill-opacity=".5"/><rect x="' + (x + 18) + '" y="' + wy + '" width="4" height="4" fill="#ffd98a" fill-opacity=".35"/>';
+    });
+    for (var w = 0; w < (tall ? 12 : 9); w++) waves += '<path d="M' + (-60 + (w * 137) % 300) + ' ' + (200 + w * 24) + ' q30 -7 60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0" fill="none" stroke="#9fd6ff" stroke-opacity="' + (0.1 + (w % 3) * 0.05) + '" stroke-width="2"/>';
+    var segs = '', buoys = '', tags = '';
+    pts.forEach(function (p, i) {
+      route += ' L' + p.join(' ');
+      var a = i ? pts[i - 1] : pier;
+      segs += '<path class="fr-seg" d="M' + a.join(' ') + ' L' + p.join(' ') + '" pathLength="1"/>';
+      buoys += '<g class="fr-buoy" transform="translate(' + p.join(' ') + ') scale(1.35)"><g class="fb-b"><path d="M-7 4 L-4 -14 L4 -14 L7 4Z" fill="#e2402f" stroke="#141a30" stroke-width="1.4"/><path d="M-5.6 -4 L5.6 -4 L6.3 0 L-6.3 0Z" fill="#f4efe6"/><circle cy="-17" r="3.4" class="fb-l"/><ellipse cy="5" rx="11" ry="3.4" fill="#0b2448" fill-opacity=".6"/></g></g>';
+      var up = tall ? i < 5 : i % 2 === 0, ty = up ? p[1] - 88 : p[1] + 30, txt = fmtX(L[i]), fs = fitText(txt, 23, 76).toFixed(1);
+      tags += '<g class="fr-tag" transform="translate(' + p[0] + ' ' + ty + ')"><path d="M0 ' + (up ? 34 : -4) + ' L0 ' + (up ? 66 : -12) + '" stroke="#9fd6ff" stroke-opacity=".5" stroke-width="1.5"/>' +
+        '<rect x="-44" y="0" width="88" height="34" rx="9"/><text y="24" text-anchor="middle" font-size="' + fs + '">' + esc(txt) + '</text>' +
+        '</g>';
+    });
+    var people = '';
+    for (var q = 0; q < 9; q++) people += '<circle cx="' + (q * 7 - 30) + '" cy="-12" r="2.6" fill="#ffe2cb" stroke="#141a30" stroke-width=".6"/>';
+    body.innerHTML = '<div class="fr-wrap"><svg class="fr" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet">' +
+      '<defs><linearGradient id="fr-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1a36"/><stop offset="1" stop-color="#3a5f8f"/></linearGradient>' +
+      '<linearGradient id="fr-water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d4f86"/><stop offset="1" stop-color="#06203f"/></linearGradient></defs>' +
+      '<rect width="' + W + '" height="180" fill="url(#fr-sky)"/>' + sky +
+      '<rect y="174" width="' + W + '" height="' + (H - 174) + '" fill="url(#fr-water)"/><g class="fr-waves">' + waves + '</g>' +
+      '<g class="fr-pier" transform="translate(0 ' + (pier[1] - 8) + ')"><rect x="0" y="0" width="' + (pier[0] + 18) + '" height="12" fill="#7a5532" stroke="#141a30" stroke-width="1.4"/><path d="M10 12 L10 42 M34 12 L34 42 M58 12 L58 42" stroke="#4a321c" stroke-width="5"/></g>' +
+      '<g class="fr-plane"><g transform="' + (tall ? 'translate(58 392) scale(1.05)' : 'translate(905 246) scale(2.1)') + '">' + ART.miniJet().replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '') + '<g class="fr-ppl">' + people + '</g></g>' +
+      '<path d="' + (tall ? 'M0 399 Q58 393 116 399 L116 414 L0 414Z' : 'M800 260 Q905 248 1000 260 L1000 292 L800 292Z') + '" fill="#1d4f86" fill-opacity=".85"/></g>' +
+      '<path class="fr-route" d="' + route + '"/>' + segs + buoys + tags +
+      '<g class="fr-boat" transform="translate(' + pier.join(' ') + ')"><g class="fr-flip"><g class="fr-bob">' +
+      '<g class="fr-wake"><path d="M-70 26 Q-110 22 -150 30" /><path d="M-66 20 Q-96 12 -128 16"/><path d="M-72 30 Q-100 36 -134 40"/></g>' +
+      '<g transform="translate(4 -10) scale(.86)">' + ART.ferryBoat() + '</g></g></g>' +
+      '<g class="fr-full" transform="translate(0 52)"><rect x="-58" y="-18" width="116" height="34" rx="9"/><text y="7" text-anchor="middle" font-size="18">FERRY FULL</text></g></g>' +
+      '</svg><div class="fr-hud"><small>PASSENGERS SAVED</small><b class="fr-n">0</b><span>OF 155</span></div></div>';
+    var boat = body.querySelector('.fr-boat'), flipG = body.querySelector('.fr-flip');
+    var segEls = body.querySelectorAll('.fr-seg'), buoyEls = body.querySelectorAll('.fr-buoy'), tagEls = body.querySelectorAll('.fr-tag');
+    var savedEl = body.querySelector('.fr-n'), saved = 0, pos = pier.slice();
+    function put(p) { pos = p; boat.setAttribute('transform', 'translate(' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ')'); }
+    async function sail(i, frac, ms, ez) {
+      var a = pos.slice(), b = pts[i], seg = segEls[i];
+      boat.classList.add('moving');
+      await tween(ms, function (k) {
+        var e = ez(k) * frac;
+        put([a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e]);
+        seg.style.strokeDashoffset = String(1 - e);
+      });
+      boat.classList.remove('moving');
     }
-    if (m.step < L.length - 1) {
-      stops[m.step + 1].classList.add('try');
-      for (k = 0; k < 3; k++) { SND.tick(); await wait(T(240), false); }
-      stops[m.step + 1].classList.remove('try'); stops[m.step + 1].classList.add('miss');
-      SND.horn();
-      miniMsg('FERRY FULL · BACK TO THE PIER');
-      await wait(T(1000), false);
-    } else { sparks(50); SND.fanfare(); }
+    async function rev(hot) {
+      if (hot) { SND.heart(); boat.classList.add('rev'); await wait(T(auto ? 380 : 620), false); }
+      SND.rev(); boat.classList.add('rev');
+      await wait(T(380), false);
+      boat.classList.remove('rev');
+    }
+    function arrive(i) {
+      var to = Math.round(155 * (i + 1) / n), from = saved; saved = to;
+      buoyEls[i].classList.add('on'); tagEls[i].classList.remove('next'); tagEls[i].classList.add('on');
+      SND.ferryStep();
+      tween(T(420), function (k) { savedEl.textContent = Math.round(from + (to - from) * k); });
+      pulse(savedEl.parentNode);
+      miniWinTo(L[i]);
+      if (tagEls[i + 1]) tagEls[i + 1].classList.add('next');
+    }
+    tagEls[0].classList.add('next');
+    miniMsg('ALL ABOARD…');
+    await wait(T(500), false);
+    for (var i = 0; i <= m.step; i++) {
+      var hot = i >= n - 4;
+      if (i > 0) miniMsg('NEXT STOP · ' + fmtX(L[i]));
+      await rev(hot);
+      await sail(i, 1, T(hot ? 820 : 640), easeIO);
+      arrive(i);
+      miniMsg(i === n - 1 ? 'ALL 155 SAVED!' : 'STOP ' + (i + 1) + ' · ' + saved + ' SAVED');
+      await wait(T(hot ? 520 : 360), false);
+    }
+    if (m.step < n - 1) {
+      var j = m.step + 1;
+      miniMsg('ONE MORE STOP? · ' + fmtX(L[j]));
+      await rev(true);
+      // Pushes off, slows... and stalls short of the buoy.
+      await sail(j, 0.38 + Math.random() * 0.22, T(1100), easeOut);
+      boat.classList.add('stall'); SND.sputter();
+      await wait(T(650), false);
+      tagEls[j].classList.remove('next'); tagEls[j].classList.add('miss');
+      boat.classList.add('full'); SND.horn();
+      miniMsg('FERRY FULL · ' + saved + ' SAVED');
+      await wait(T(700), false);
+      boat.classList.remove('stall');
+      flipG.classList.add('back');
+      var a = pos.slice(), b = pts[m.step];
+      boat.classList.add('moving');
+      await tween(T(700), function (k) { var e = easeIO(k); put([a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e]); });
+      boat.classList.remove('moving');
+      await wait(T(400), false);
+    } else {
+      body.querySelector('.fr-plane').classList.add('saved');
+      sparks(50); SND.fanfare();
+      await wait(T(900), false);
+    }
   }
 
-  // RESCUE WHEEL: one spin of sixteen segments.
+  // RESCUE WHEEL: one spin of a life-ring wheel. Chasing lights, a pointer
+  // that flicks on every peg, a wind-up, and a long, slow finish.
   async function rescueWheel(m, body) {
-    var segs = MG.WHEEL.segments, n = segs.length, a = 360 / n, R = 100, svg = '';
+    var segs = MG.WHEEL.segments, n = segs.length, a = 360 / n, R = 100, svg = '', pegs = '', bulbs = '';
+    var JP = { MINI: '#2f7de0', MINOR: '#7b4fd0', MAXI: '#d23f6a' };
+    function wedge(i, r) {
+      var a0 = (i * a - 90) * Math.PI / 180, a1 = ((i + 1) * a - 90) * Math.PI / 180;
+      return 'M0 0 L' + (r * Math.cos(a0)).toFixed(2) + ' ' + (r * Math.sin(a0)).toFixed(2) + ' A' + r + ' ' + r + ' 0 0 1 ' + (r * Math.cos(a1)).toFixed(2) + ' ' + (r * Math.sin(a1)).toFixed(2) + 'Z';
+    }
     segs.forEach(function (s, i) {
-      var a0 = (i * a - 90) * Math.PI / 180, a1 = ((i + 1) * a - 90) * Math.PI / 180, mid = (i + 0.5) * a;
-      var fill = s.jp ? ({ MINI: '#3f7fd8', MINOR: '#7b4fd0', MAXI: '#d23f6a' }[s.jp]) : (i % 2 ? '#20304f' : '#2c4470');
-      svg += '<path d="M0 0 L' + (R * Math.cos(a0)).toFixed(2) + ' ' + (R * Math.sin(a0)).toFixed(2) + ' A' + R + ' ' + R + ' 0 0 1 ' + (R * Math.cos(a1)).toFixed(2) + ' ' + (R * Math.sin(a1)).toFixed(2) + 'Z" fill="' + fill + '" stroke="#c9d3e4" stroke-width="1"/>' +
-        '<text transform="rotate(' + mid + ') translate(0 -' + (R * 0.62) + ') rotate(90)" text-anchor="middle" dominant-baseline="middle" font-size="' + (s.jp ? 9 : 11) + '" font-weight="900" fill="' + (s.jp ? '#fff' : '#ffe08a') + '">' + (s.jp ? s.jp : esc(fmtX(s.x))) + '</text>';
+      var mid = (i + 0.5) * a, label = s.jp ? s.jp : fmtX(s.x);
+      svg += '<path d="' + wedge(i, R) + '" fill="' + (s.jp ? JP[s.jp] : (i % 2 ? 'url(#wh-a)' : 'url(#wh-b)')) + '" stroke="#0b1426" stroke-width="1.2"/>' +
+        '<text transform="rotate(' + mid + ') translate(0 -' + (R * 0.64) + ') rotate(90)" text-anchor="middle" dominant-baseline="middle" font-size="' + fitText(label, s.jp ? 11 : 12.5, 34).toFixed(1) + '" font-weight="900" fill="' + (s.jp ? '#fff' : '#ffe08a') + '" stroke="#0b1426" stroke-width=".6" paint-order="stroke">' + esc(label) + '</text>';
+      if (s.jp) svg += '<g transform="rotate(' + mid + ') translate(0 -' + (R * 0.34) + ')"><circle r="6" fill="#fff" fill-opacity=".9"/><circle r="3.4" fill="' + JP[s.jp] + '"/></g>';
+      var pa = (i * a - 90) * Math.PI / 180;
+      pegs += '<circle cx="' + (R * Math.cos(pa)).toFixed(2) + '" cy="' + (R * Math.sin(pa)).toFixed(2) + '" r="2.6" fill="#e8eef8" stroke="#0b1426" stroke-width=".8"/>';
     });
-    body.innerHTML = '<div class="wheel-wrap"><div class="wheel-ptr"></div><svg class="wheel" viewBox="-104 -104 208 208"><g class="wrot">' + svg + '</g><circle r="104" fill="none" stroke="#e8eef8" stroke-width="6"/><circle r="20" fill="#0b1426" stroke="#e8eef8" stroke-width="3"/></svg></div>' +
-      '<div class="wheel-side"><p>MINI ' + fmtX(C.jackpots.MINI.seed) + '<br>MINOR ' + fmtX(C.jackpots.MINOR.seed) + '<br>MAXI ' + fmt(cents(E.jackpotValue(S.meters, 'MAXI'))) + '</p><button class="btn gold" id="wheelGo">SPIN THE WHEEL</button></div>';
-    var rot = body.querySelector('.wrot'), btn = body.querySelector('#wheelGo');
+    for (var k = 0; k < 28; k++) { var ba = k / 28 * 2 * Math.PI; bulbs += '<circle class="bulb b' + (k % 2) + '" cx="' + (128 * Math.cos(ba)).toFixed(2) + '" cy="' + (128 * Math.sin(ba)).toFixed(2) + '" r="3.6"/>'; }
+    var side = ['MINI', 'MINOR', 'MAXI'].map(function (t) {
+      return '<div class="wj" style="--jc:' + JP[t] + '"><small>' + C.jackpots[t].label.toUpperCase() + '</small><b>' + esc(jpName(t)) + '</b><em>' + fmt(cents(E.jackpotValue(S.meters, t))) + '</em></div>';
+    }).join('');
+    body.innerHTML = '<div class="wheel-wrap"><div class="wheel-rays"></div><svg class="wheel" viewBox="-136 -136 272 272">' +
+      '<defs><radialGradient id="wh-a"><stop offset="0" stop-color="#2b4a7e"/><stop offset="1" stop-color="#15264a"/></radialGradient>' +
+      '<radialGradient id="wh-b"><stop offset="0" stop-color="#3f7aa6"/><stop offset="1" stop-color="#1d4166"/></radialGradient>' +
+      '<radialGradient id="wh-hub"><stop offset="0" stop-color="#fff4c2"/><stop offset=".6" stop-color="#e2b04a"/><stop offset="1" stop-color="#7c4e0c"/></radialGradient></defs>' +
+      '<circle r="134" fill="#0b1426" stroke="#c9d3e4" stroke-width="2"/>' + '<g class="bulbs">' + bulbs + '</g>' +
+      '<g class="wrot">' + svg + '<path class="wh-hit" d="' + wedge(m.seg, R) + '"/>' + pegs + ART.lifeRing(R, 120, 12) + '</g>' +
+      '<circle r="22" fill="url(#wh-hub)" stroke="#5a3a08" stroke-width="2"/><text y="4.5" text-anchor="middle" font-size="12" font-weight="900" fill="#3a2306">1549</text></svg>' +
+      '<div class="wheel-ptr"><svg viewBox="0 0 40 52"><path d="M20 50 L5 14 Q5 3 20 3 Q35 3 35 14Z" fill="#f2c75c" stroke="#5a3a08" stroke-width="2.4" stroke-linejoin="round"/><circle cx="20" cy="15" r="6" fill="#e2402f" stroke="#5a3a08" stroke-width="1.6"/></svg></div></div>' +
+      '<div class="wheel-side">' + side + '<button class="btn gold wheel-go" id="wheelGo">SPIN</button></div>';
+    var rot = body.querySelector('.wrot'), btn = body.querySelector('#wheelGo'), wheel = body.querySelector('.wheel'), ptr = body.querySelector('.wheel-ptr');
     miniMsg('TAP SPIN');
     await new Promise(function (go) {
       var t = setTimeout(fire, auto || S.settings.turbo ? 700 : 4000);
       function fire() { clearTimeout(t); btn.disabled = true; go(); }
       btn.onclick = function () { SND.click(); fire(); };
     });
+    wheel.classList.add('fast');
     miniMsg('ROUND AND ROUND…');
-    var target = 360 * 6 - (m.seg * a + a / 2) + rand(-a * 0.3, a * 0.3), dur = T(5200), t0 = performance.now(), lastSeg = 0;
-    while (true) {
-      var f = Math.min(1, (performance.now() - t0) / dur), e = 1 - Math.pow(1 - f, 3.2), ang = target * e;
+    await tween(T(320), function (k) { rot.setAttribute('transform', 'rotate(' + (-12 * easeOut(k)).toFixed(2) + ')'); });
+    var target = 360 * 6 - (m.seg * a + a / 2) + rand(-a * 0.32, a * 0.32), dur = T(5600), lastSeg = 0, rolled = false, slow = false;
+    await tween(dur, function (f) {
+      var e = 1 - Math.pow(1 - f, 3.4), ang = -12 + (target + 12) * e;
       rot.setAttribute('transform', 'rotate(' + ang.toFixed(2) + ')');
-      var segIdx = Math.floor((ang + a / 2) / a);
-      if (segIdx !== lastSeg) { lastSeg = segIdx; SND.wheelTick(); }
-      if (f >= 1) break;
-      await nextFrame();
-    }
-    body.querySelector('.wheel').classList.add('stopped');
-    miniEl.querySelector('.mwin').textContent = fmtX(m.x);
+      var segIdx = Math.floor(ang / a);
+      if (segIdx !== lastSeg) { lastSeg = segIdx; SND.wheelTick(); ptr.classList.remove('flick'); void ptr.offsetWidth; ptr.classList.add('flick'); }
+      if (!rolled && f > 0.5) { rolled = true; SND.drumroll(); }
+      if (!slow && f > 0.72) { slow = true; wheel.classList.remove('fast'); miniMsg('SLOWING…'); }
+    });
+    wheel.classList.add('stopped');
+    miniWinTo(m.x);
+    if (m.jackpot) SND.jackpot(); else SND.chime();
+    sparks(m.jackpot ? 50 : 24);
     miniMsg(m.jackpot ? jpName(m.jackpot) + ' JACKPOT!' : 'THE WHEEL PAYS ' + fmtX(m.x));
-    await wait(T(900), false);
+    await wait(T(1100), false);
   }
 
-  // CHECKLIST PICK: pick cards until three jackpots match.
+  // CHECKLIST PICK: twelve cards are dealt; turn them until three jackpots
+  // match. Once any jackpot has two, every card lifts and trembles before
+  // it turns.
   async function checklistPick(m, body) {
     var tiers = MG.CHECKLIST.tiers.map(function (t) { return t.jp; });
-    body.innerHTML = '<div class="pick-grid">' + new Array(13).join('<button class="pcard"><span>✓</span><small>CHECKLIST</small></button>') + '</div>' +
+    var clip = '<svg class="pc-ico" viewBox="0 0 40 50"><rect x="4" y="7" width="32" height="41" rx="4" fill="#f3e7c4" stroke="#5a3a08" stroke-width="2"/><rect x="13" y="2.5" width="14" height="9" rx="2.5" fill="#e2b04a" stroke="#5a3a08" stroke-width="1.6"/>' +
+      '<path d="M10 22 l3 3 l5 -6 M10 32 l3 3 l5 -6 M10 42 l3 3 l5 -6" stroke="#2a8a3a" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M22 23 L31 23 M22 33 L31 33 M22 43 L31 43" stroke="#7a6a4a" stroke-width="2" stroke-linecap="round"/></svg>';
+    var cardsHtml = '';
+    for (var i = 0; i < 12; i++) cardsHtml += '<button class="pcard deal" style="--d:' + (i * 55) + 'ms"><span class="pc-in"><span class="pc-back">' + clip + '<small>QRH</small></span><span class="pc-face"></span></span></button>';
+    body.innerHTML = '<div class="pick-grid">' + cardsHtml + '</div>' +
       '<div class="pick-tally">' + tiers.map(function (t) {
-        return '<div class="tl" data-t="' + t + '"><b>' + jpName(t) + '</b><span><i></i><i></i><i></i></span><em>' + fmt(cents(E.jackpotValue(S.meters, t))) + '</em></div>';
+        return '<div class="tl t-' + t.toLowerCase() + '" data-t="' + t + '"><b>' + jpName(t) + '</b><span><i></i><i></i><i></i></span><em>' + fmt(cents(E.jackpotValue(S.meters, t))) + '</em></div>';
       }).join('') + '</div>';
-    var cards = Array.prototype.slice.call(body.querySelectorAll('.pcard')), tally = {}, step = 0;
+    var cards = Array.prototype.slice.call(body.querySelectorAll('.pcard')), tally = {}, step = 0, busyFlip = false;
+    for (i = 0; i < 4; i++) { SND.cardFlip(); await wait(T(120), false); }
+    await wait(T(300), false);
+    cards.forEach(function (c) { c.classList.remove('deal'); });
     miniMsg('PICK A CARD · MATCH 3 TO WIN');
+    function face(c, t) { c.querySelector('.pc-face').innerHTML = '<i class="pc-gem"></i><b>' + jpName(t) + '</b><small>' + C.jackpots[t].label.toUpperCase() + '</small>'; c.classList.add('t-' + t.toLowerCase()); }
     await new Promise(function (finish) {
       var timer = null;
       function arm() { clearTimeout(timer); timer = setTimeout(function () { var left = cards.filter(function (c) { return !c.classList.contains('open'); }); flip(left[Math.floor(Math.random() * left.length)]); }, auto || S.settings.turbo ? 650 : 6000); }
-      function flip(card) {
-        if (!card || card.classList.contains('open') || step >= m.picks.length) return;
+      async function flip(card) {
+        if (busyFlip || !card || card.classList.contains('open') || step >= m.picks.length) return;
+        busyFlip = true; clearTimeout(timer);
+        var hot = tiers.some(function (k) { return tally[k] === 2; });
         var t = m.picks[step++];
+        if (hot) { card.classList.add('peek'); SND.heart(); await wait(T(auto ? 420 : 700), false); card.classList.remove('peek'); }
         tally[t] = (tally[t] || 0) + 1;
-        card.classList.add('open', 't-' + t.toLowerCase());
-        card.innerHTML = '<small>' + jpName(t) + '</small><b>' + C.jackpots[t].label.toUpperCase() + '</b>';
+        face(card, t);
+        card.classList.add('open');
         SND.cardFlip();
         var row = body.querySelector('.tl[data-t="' + t + '"]');
         row.querySelectorAll('i')[tally[t] - 1].classList.add('on');
         row.classList.remove('bump'); void row.offsetWidth; row.classList.add('bump');
-        if (tally[t] === 2) { row.classList.add('two'); SND.tension(); }
-        if (step >= m.picks.length) { clearTimeout(timer); setTimeout(finish, 500); }
+        if (tally[t] === 2) {
+          row.classList.add('two'); SND.tension();
+          cards.forEach(function (c) { if (c.classList.contains('t-' + t.toLowerCase())) c.classList.add('hot'); });
+          miniMsg('ONE MORE ' + jpName(t) + '!');
+        }
+        busyFlip = false;
+        if (step >= m.picks.length) setTimeout(finish, 650);
         else arm();
       }
       cards.forEach(function (c) { c.onclick = function () { flip(c); }; });
@@ -5342,18 +5870,17 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     });
     var row = body.querySelector('.tl[data-t="' + m.jackpot + '"]');
     row.classList.add('won');
-    cards.forEach(function (c) { if (c.classList.contains('t-' + m.jackpot.toLowerCase())) c.classList.add('win'); });
+    cards.forEach(function (c) { c.classList.remove('hot'); if (c.classList.contains('t-' + m.jackpot.toLowerCase())) c.classList.add('win'); else if (c.classList.contains('open')) c.classList.add('dim'); });
     SND.jackpot(); sparks(40);
-    miniEl.querySelector('.mwin').textContent = fmt(cents(m.x));
+    miniWinTo(m.x, T(700));
     miniMsg(jpName(m.jackpot) + ' JACKPOT!');
-    await wait(T(900), false);
+    await wait(T(1000), false);
     // Show the cards that were never picked.
     var rest = m.rest.slice();
     cards.forEach(function (c) {
       if (c.classList.contains('open')) return;
       var t = rest.shift(); if (!t) return;
-      c.classList.add('open', 'dim', 't-' + t.toLowerCase());
-      c.innerHTML = '<small>' + jpName(t) + '</small><b>' + C.jackpots[t].label.toUpperCase() + '</b>';
+      face(c, t); c.classList.add('open', 'dim');
     });
     await wait(T(1100), false);
   }
@@ -5361,7 +5888,8 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
   // Plays one mini game; returns its win (x bet).
   async function playMiniGame(color, idx, total) {
     var m = E.playMini(color, ctx), g = gameOf(color);
-    var body = miniShell(color, g.name, idx, total, FL.colors[color].name.toUpperCase());
+    var body = miniShell(color, m.game, g.name, idx, total);
+    await miniIntro(m.game, g.name);
     if (m.game === 'FERRY') await ferryRun(m, body);
     else if (m.game === 'WHEEL') await rescueWheel(m, body);
     else await checklistPick(m, body);
@@ -5384,7 +5912,8 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
 
   /* A round of mini games: events are [{color, games, why}] in order
    * ('trigger' = 3+ on screen, 'tip' = a full flock). One fly-through,
-   * then every game plays in turn. Returns the total (x bet). */
+   * then every game plays in turn, each with its own intro. Returns the
+   * total (x bet). */
   async function miniRound(events) {
     var queue = [];
     events.forEach(function (ev) { for (var i = 0; i < ev.games; i++) queue.push(ev.color); });
@@ -5395,10 +5924,12 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     var prevMusic = SND.musicNow();
     await flyThrough(colors);
     SND.music('free', 0.6);
-    var hide = titleCard(queue.length > 1 ? queue.length + ' MINI GAMES' : gameOf(queue[0]).name, events.map(function (e) { return (e.why === 'trigger' ? '3 × ' : 'FLOCK · ') + FL.colors[e.color].name.toUpperCase(); }).join(' + '), 'flock ' + queue[0].toLowerCase());
-    SND.fanfare();
-    await wait(T(1900), 'always');
-    hide();
+    if (queue.length > 1) {
+      var hide = titleCard(queue.length + ' MINI GAMES', events.map(function (e) { return (e.why === 'trigger' ? '3 × ' : 'FLOCK · ') + FL.colors[e.color].name.toUpperCase(); }).join(' + '), 'flock ' + queue[0].toLowerCase());
+      SND.fanfare();
+      await wait(T(1700), 'always');
+      hide();
+    }
     stage.classList.add('minigame');
     var total = 0;
     for (var i = 0; i < queue.length; i++) total += await playMiniGame(queue[i], i + 1, queue.length);
@@ -5956,13 +6487,13 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
 
   function openAutoplay() {
     if (busy) return;
-    var sel = { count: C.responsible.autoplayCounts[1], loss: C.responsible.autoplayLossLimitsX[1], single: 0, feature: true };
+    var sel = { count: C.responsible.autoplayCounts[1], loss: C.responsible.autoplayLossLimitsX[1], single: 0, feature: false };
     var row = function (key, list, label) { return '<div class="row"><label>' + label + '</label><div class="choice-row" data-k="' + key + '">' + list.map(function (v) { return '<button class="btn" data-v="' + v[0] + '">' + v[1] + '</button>'; }).join('') + '</div></div>'; };
-    var m = openModal('<h2>AUTOPLAY</h2><p class="note">Autoplay always stops at your loss limit, on any feature (unless you change it), when a time or loss limit is reached, or when you press STOP / Space.</p>' +
+    var m = openModal('<h2>AUTOPLAY</h2><p class="note">Features and mini games play out and autoplay carries on. It stops at your loss limit, when a time limit is reached, or when you press STOP / Space.</p>' +
       row('count', C.responsible.autoplayCounts.map(function (v) { return [v, v + ' spins']; }), 'Number of spins') +
       row('loss', C.responsible.autoplayLossLimitsX.map(function (v) { return [v, fmt(v * bet())]; }), 'Stop if credit falls by') +
       row('single', [[0, 'Off'], [25, fmt(25 * bet())], [100, fmt(100 * bet())]], 'Stop on a single win of') +
-      row('feature', [['true', 'Yes'], ['false', 'No']], 'Stop when a feature starts') +
+      row('feature', [['false', 'No'], ['true', 'Yes']], 'Stop after a feature') +
       '<div class="actions"><button class="btn" data-close>CANCEL</button><button class="btn gold" id="aGo">START AUTOPLAY</button></div>', { cls: 'sm' });
     function paint() { m.el.querySelectorAll('.choice-row').forEach(function (r) { var k = r.dataset.k; r.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', String(sel[k]) === b.dataset.v); }); }); }
     m.el.querySelectorAll('.choice-row button').forEach(function (b) { b.onclick = function () { var k = b.parentNode.dataset.k; sel[k] = k === 'feature' ? b.dataset.v === 'true' : +b.dataset.v; SND.click(); paint(); }; });
@@ -6147,7 +6678,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     $('bgSkyline').innerHTML = ART.skylineSvg();
     renderJackpots(); buildFlocks(); renderFlocks(); buildReels(); sullyInit(); buildHowto(); bind(); layout();
     // Pre-render every symbol to a bitmap during the loading screen.
-    var artReady = ART.prepare().then(function () { if (!busy && lastGrid) for (var r = 0; r < 5; r++) setStrip(r, lastGrid[r]); });
+    var artReady = ART.prepare().then(function () { if (!busy && lastGrid) for (var r = 0; r < 5; r++) setStrip(r, lastGrid[r]); prepSpare('base'); });
     setRehearsal(); setAltitude(0); setPhase('takeoff');
     $('rtpVal').textContent = C.rtp.total + '%';
     SND.setVolume(S.settings.volume); SND.setMuted(S.settings.muted); SND.setMusic(S.settings.music); SND.setPref(S.settings.soundMode);
@@ -6172,7 +6703,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
       // iPhone/iPad: point first-time players at the sound test.
       if (SND.info().ios && !S.settings.soundSetupDone) setTimeout(function () { if (!busy) toast('NO SOUND? ⚙ SETTINGS → SOUND SETUP', 'blue', 5000); }, 900);
     };
-    window.HH = { state: S, session: session, testRun: testRun, TESTS: TESTS, setTestIntro: function (v) { testIntro = v; }, artReady: function () { return ART.ready(); }, payScale: function () { return ctx.payScale; } };
+    window.HH = { state: S, session: session, testRun: testRun, TESTS: TESTS, setTestIntro: function (v) { testIntro = v; }, artReady: function () { return ART.ready(); }, payScale: function () { return ctx.payScale; }, tease: function () { sullyTease(); } };
   }
   boot();
 })();
