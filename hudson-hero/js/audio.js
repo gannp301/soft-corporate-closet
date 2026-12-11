@@ -538,6 +538,7 @@
     return (wbuf[name] = b);
   }
   function wplay(name, rate) {
+    if (away) return;
     if (!wctx) return;
     if (wctx.state !== 'running') logErr('web audio', { name: 'context ' + wctx.state });
     var b = webBuffer(name); if (!b) return;
@@ -606,7 +607,7 @@
   // ("playback") audio session, so Web Audio ignores the silent switch.
   var keepEl = null, KEEP_URL = wavData(new Float32Array(4000), 8000);
   function keepAlive() {
-    if (!keepEl || document.hidden || !keepEl.paused) return;
+    if (!keepEl || document.hidden || away || !keepEl.paused) return;
     try { var p = keepEl.play(); if (p && p.catch) p.catch(function (e) { if (e && e.name !== 'AbortError') logErr('keepalive', e); }); } catch (e) {}
   }
   function unlockEl(a) {
@@ -622,6 +623,7 @@
   }
   function allEls() { return pool.concat([loopEl.engineLoop, loopEl.ambLoop, loopEl.music, keepEl]).filter(Boolean); }
   function mplay(name, rate) {
+    if (away) return;
     var url = wavUrl(name); if (!url) return;
     var a = null, i, cand;
     // An idle element that already holds this cue just rewinds: no reload,
@@ -647,7 +649,7 @@
   }
   function mloop(name, on) {
     var a = loopEl[name]; if (!a) return;
-    if (on && !muted) {
+    if (on && !muted && !away) {
       var url = wavUrl(name); if (!url) return;
       if (a._cue !== name) { a._cue = name; a.src = url; a.loop = true; }
       a.volume = volume; a.muted = false;
@@ -657,7 +659,7 @@
 
   function mMusic(name) {
     var a = loopEl.music; if (!a) return;
-    if (name && buffers[name]) {
+    if (name && buffers[name] && !away) {
       var url = wavUrl(name); if (!url) return;
       if (a._cue !== name) { a._cue = name; a.src = url; a.loop = true; }
       a.volume = volume; a.muted = muted;
@@ -716,13 +718,31 @@
       if (pref === 'auto' && mode === 'web') setTimeout(function () { if (mode === 'web' && (!wctx || wctx.state !== 'running') && OAC) setMode('media'); }, 900);
     }
   }
-  document.addEventListener('visibilitychange', function () {
-    if (document.hidden) { allEls().forEach(function (a) { if (!a.paused) a.pause(); }); }
-    else {
-      if (wctx && wctx.state !== 'running') { try { wctx.resume(); } catch (e) {} }
-      keepAlive(); applyLoops(0.3); applyMusic(0.3);
+  // Page hidden (screen locked, app switched, tab changed) or closed: stop
+  // every sound. Web Audio is suspended, not just the <audio> elements, and
+  // the iPhone keep-alive loop is paused so the page leaves the audio session.
+  var away = false;
+  function goAway() {
+    if (away) return; away = true;
+    allEls().forEach(function (a) { if (!a.paused) { try { a.pause(); } catch (e) {} } });
+    if (wctx && wctx.state === 'running') { try { wctx.suspend(); } catch (e) {} }
+  }
+  function comeBack() {
+    if (!away || document.hidden) return; away = false;
+    if (wctx && wctx.state !== 'running') { try { var p = wctx.resume(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+    keepAlive(); applyLoops(0.3); applyMusic(0.3);
+  }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) goAway(); else comeBack(); });
+  root.addEventListener('pagehide', goAway);
+  document.addEventListener('freeze', goAway);
+  root.addEventListener('pageshow', comeBack);
+  document.addEventListener('resume', comeBack);
+  // A lock-screen play button must not restart the game's sound.
+  try {
+    if (navigator.mediaSession) {
+      ['play', 'pause', 'stop'].forEach(function (k) { try { navigator.mediaSession.setActionHandler(k, function () { goAway(); }); } catch (e) {} });
     }
-  });
+  } catch (e) {}
 
   function play(name, rate) {
     if (muted || !CUES[name]) return;
@@ -806,7 +826,8 @@
         webEngineGain: wloops.engineLoop ? +wloops.engineLoop.g.gain.value.toFixed(3) : null, webAmbGain: wloops.ambLoop ? +wloops.ambLoop.g.gain.value.toFixed(3) : null,
         mediaEngine: loopEl.engineLoop ? !loopEl.engineLoop.paused : null, mediaAmb: loopEl.ambLoop ? !loopEl.ambLoop.paused : null,
         musicWant: musicWant, musicCur: musicCur, mediaMusic: loopEl.music ? (loopEl.music.paused ? null : loopEl.music._cue) : null,
-        keepalive: keepEl ? !keepEl.paused : null };
+        keepalive: keepEl ? !keepEl.paused : null, away: away, ctx: wctx ? wctx.state : null,
+        playingEls: allEls().filter(function (a) { return !a.paused; }).length };
     }
   };
   root.HH_AUDIO = A;
