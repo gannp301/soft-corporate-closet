@@ -3214,8 +3214,6 @@
       layout();
       session.start = Date.now(); session.lastReality = Date.now();
       setInterval(tickSession, 1000);
-      // iPhone/iPad: point first-time players at the sound test.
-      if (SND.info().ios && !S.settings.soundSetupDone) setTimeout(function () { if (!busy) toast('NO SOUND? ⚙ SETTINGS → SOUND SETUP', 'blue', 5000); }, 900);
     };
     window.HH = { state: S, session: session, testRun: testRun, TESTS: TESTS, setTestIntro: function (v) { testIntro = v; }, artReady: function () { return ART.ready(); }, payScale: function () { return ctx.payScale; }, tease: function () { sullyTease(); } };
   }
