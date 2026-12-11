@@ -50,7 +50,9 @@
         if (raw.flocks && typeof raw.flocks === 'object') Object.keys(raw.flocks).forEach(function (k) {
           var j = E.newFlocks(), src = raw.flocks[k] || {};
           C.flock.order.forEach(function (c) { var v = src[c] | 0; if (v > 0 && v < C.flock.colors[c].size) j[c] = v; });
-          d.flocks[k] = j;
+          // A set still at zero was never played: leave it out so it gets a
+          // starting fill like any other new bet level.
+          if (C.flock.order.some(function (c) { return j[c] > 0; })) d.flocks[k] = j;
         });
         d.rehearsal = raw.rehearsal || 1;
         Object.keys(d.meters).forEach(function (k) { if (raw.meters && typeof raw.meters[k] === 'number') d.meters[k] = Math.max(C.jackpots[k].seed, raw.meters[k]); });
@@ -1741,14 +1743,26 @@
    * others fly up to their flock. A full flock takes off: 1-3 mini games
    * of its colour, stacked. One set of flocks per denomination and bet. */
   var FL = C.flock, MG = C.miniGames, FLOCK_GLYPHS = 17;
-  function flocksNow() { var k = meterKey(); if (!S.flocks[k]) S.flocks[k] = E.newFlocks(); return S.flocks[k]; }
+  // Like a persistent-state cabinet, a bet level's flocks are never found
+  // empty: the first time one is played it starts part-way, drawn evenly
+  // over 0..size-1, which is where a flock sits on average in long play, so
+  // the odds are unchanged. It is then kept and saved like any other.
+  function flocksNow() {
+    var k = meterKey();
+    if (!S.flocks[k]) {
+      var j = E.newFlocks();
+      FL.order.forEach(function (c) { j[c] = Math.floor(Math.random() * FL.colors[c].size); });
+      S.flocks[k] = j;
+    }
+    return S.flocks[k];
+  }
   function gameOf(color) { return MG[FL.colors[color].game]; }
   var flockView = null; // what the panels show while birds are in the air
   function buildFlocks() {
     $('flocks').innerHTML = FL.order.map(function (k) {
-      return '<div class="flk ' + k.toLowerCase() + '" id="flk-' + k + '" title="' + esc(FL.colors[k].name) + ': ' + FL.colors[k].size + ' birds play ' + esc(gameOf(k).name) + '">' +
-        '<div class="sky"><i class="cloud"></i><i class="cloud c2"></i><div class="birds">' + flockSlots(k) + '</div><u></u>' +
-        '<span class="badge">' + ART.gem(k, 22) + '</span><span class="cnt"></span></div>' +
+      return '<div class="flk ' + k.toLowerCase() + '" id="flk-' + k + '" title="' + esc(FL.colors[k].name) + ': a full flock plays ' + esc(gameOf(k).name) + '">' +
+        '<div class="sky"><i class="cloud"></i><i class="cloud c2"></i><div class="birds">' + flockSlots(k) + '</div>' +
+        '<span class="badge">' + ART.gem(k, 22) + '</span></div>' +
         '<div class="lbl"><b>' + esc(gameOf(k).name) + '</b></div></div>';
     }).join('');
   }
@@ -1762,19 +1776,25 @@
   function vPos(i) {
     if (!i) return [88, 50];
     var k = Math.ceil(i / 2), side = i % 2 ? -1 : 1;
-    return [90 - k * 8.4, 50 + side * k * 5.2];
+    return [90 - k * 8.4, 52 + side * k * 4.5];
   }
   function renderFlocks(view) {
     var jars = view || flockView || flocksNow();
     FL.order.forEach(function (k) {
       var el = $('flk-' + k); if (!el) return;
+      // No count is shown: the V fills in steps of about five birds, and
+      // the leader only joins as the flock takes off, so a nearly full
+      // flock never says how close it is.
       var n = Math.min(jars[k] || 0, FL.colors[k].size), size = FL.colors[k].size, f = n / size;
-      var g = n ? Math.max(1, Math.round(f * FLOCK_GLYPHS)) : 0, slots = el.querySelector('.birds').children;
-      for (var i = 0; i < slots.length; i++) slots[i].className = i < g ? 'on' : '';
-      el.querySelector('u').style.width = (f * 100) + '%';
-      el.querySelector('.cnt').innerHTML = '<b>' + n + '</b>/' + size;
-      el.classList.toggle('warm', f >= 0.75);
-      el.classList.toggle('hot', f >= 0.9);
+      var g = n >= size ? FLOCK_GLYPHS : n ? 1 + Math.floor(f * (FLOCK_GLYPHS - 2)) : 0, slots = el.querySelector('.birds').children;
+      var prev = el._g == null ? g : el._g;
+      for (var i = 0; i < slots.length; i++) {
+        var on = i < g, nw = on && i >= prev;
+        slots[slots.length - 1 - i].className = on ? (nw ? 'on new' : 'on') : '';
+      }
+      el._g = g;
+      el.classList.toggle('warm', f >= 0.6);
+      el.classList.toggle('hot', f >= 0.85);
     });
   }
   function pulseFlock(k) { var el = $('flk-' + k); el.classList.remove('gain'); void el.offsetWidth; el.classList.add('gain'); }
@@ -2505,7 +2525,7 @@
         '<div class="feat">' + sym('HUDSON', { value: 0, effect: 'DOUBLE' }) + '<div><b>HUDSON RIVER</b><p>Locks with its own value and applies one effect: <b>x2</b> (doubles every value on the board), <b>UPGRADE</b> (every value climbs a step: ' + C.upgradeLadder.slice(0, 7).join(' → ') + '… x bet), or <b>ADD & DOUBLE</b> (this river takes the sum of every value on the board). Values cap at ' + C.maxCellX + 'x bet per position.</p></div></div>' +
         '<div class="feat">' + sym('GOLD') + '<div><b>GOLDEN HUDSON · WIN ALL</b><p>Pays every credit value on the board immediately (they stay on the board and pay again at the end) and awards a jackpot: SILENCE BROKEN, MIRACLE or, rarely, HERO.</p></div></div>' +
         '<div class="feat">' + sym('GOOSE') + '<div><b>THE 23 SECONDS · SILENCE PAYS</b><p>After every Bird Strike the cockpit goes quiet for 23 seconds. Every second is a chance to win: a prize reel spins each second and lands on SILENCE or on a prize (' + sp.prizes.map(function (p) { return fmtX(p.x); }).join(', ') + '), paid at once. About 1 Bird Strike in 3 pays something during the silence.</p></div></div>' +
-        '<div class="feat">' + sym('GOOSE', { color: 'GOLD' }) + '<div><b>THE FLOCKS · MINI GAMES</b><p>Some geese land banded in <b>blue</b>, <b>silver</b> or <b>gold</b>. Every goose still counts toward the Bird Strike. <b>' + C.flock.sameColorTrigger + ' or more of one color</b> on screen plays that color\'s mini game at once. Otherwise each banded goose flies up to its flock at the top of the screen. When a flock is full (' + C.flock.order.map(function (k) { return C.flock.colors[k].size + ' ' + k.toLowerCase(); }).join(', ') + ') it takes off and pays <b>1 to 3 mini games</b>, which stack and play one after another. Flocks are kept per denomination and bet; free spins, Bird Strike screens and bonus buys do not add to them.</p>' +
+        '<div class="feat">' + sym('GOOSE', { color: 'GOLD' }) + '<div><b>THE FLOCKS · MINI GAMES</b><p>Some geese land banded in <b>blue</b>, <b>silver</b> or <b>gold</b>. Every goose still counts toward the Bird Strike. <b>' + C.flock.sameColorTrigger + ' or more of one color</b> on screen plays that color\'s mini game at once. Otherwise each banded goose flies up to its flock at the top of the screen, and the V formation grows. When a flock is full it takes off and pays <b>1 to 3 mini games</b>, which stack and play one after another. Flocks are kept per denomination and bet; free spins, Bird Strike screens and bonus buys do not add to them.</p>' +
         '<p><b>BLUE · ' + C.miniGames.FERRY.name + '</b>: the ferry heads out to the wings, stop by stop; each stop rescues more passengers and pays more (' + C.miniGames.FERRY.ladder.map(function (x) { return fmtX(x); }).join(' → ') + ').<br>' +
         '<b>SILVER · ' + C.miniGames.WHEEL.name + '</b>: one spin of a 16-segment wheel with credit prizes up to ' + fmtX(100) + ' and the CHECKLIST, INPUT RECEIVED and SILENCE BROKEN jackpots.<br>' +
         '<b>GOLD · ' + C.miniGames.CHECKLIST.name + '</b>: pick checklist cards until three jackpots match: CHECKLIST, INPUT RECEIVED, SILENCE BROKEN or MIRACLE.</p></div></div>' +
@@ -2669,7 +2689,7 @@
     { g: 'FREE SPINS', id: 'allwild', name: 'Full screen of wilds', d: 'First free spin: all 4 wild reels expand, x8', run: function () { return testScreen('medals', [tgrid(TGRID.allWild)]); } },
     { g: 'FREE SPINS', id: 'retrigger', name: 'Retrigger', d: 'First free spin lands 3 medallions: +5 spins', run: function () { return testScreen('medals', [tgrid(TGRID.medals)]); } },
     { g: 'FREE SPINS', id: 'fsstrike', name: 'Bird Strike inside free spins', d: 'First free spin lands 6 geese', run: function () { return testScreen('medals', [tgrid(TGRID.strike)]); } },
-    { g: 'FLOCKS & MINI GAMES', id: 'flock', name: 'Geese fly to the flocks', d: 'Two blue, one silver and one gold goose fly up', run: function () { return testScreen('flock'); } },
+    { g: 'FLOCKS & MINI GAMES', id: 'flock', name: 'Geese fly to the flocks', d: 'Two blue, one silver and one gold goose fly up', run: function () { var j = flocksNow(); FL.order.forEach(function (c) { j[c] = Math.min(j[c], FL.colors[c].size - 4); }); renderFlocks(); return testScreen('flock'); } },
     { g: 'FLOCKS & MINI GAMES', id: 'ferry', name: '3 blue: Ferry Run', d: 'Three blue geese, real odds', run: function () { return testScreen('triB'); } },
     { g: 'FLOCKS & MINI GAMES', id: 'wheel', name: '3 silver: Rescue Wheel', d: 'Three silver geese, real odds', run: function () { return testScreen('triS'); } },
     { g: 'FLOCKS & MINI GAMES', id: 'pick', name: '3 gold: Checklist Pick', d: 'Three gold geese: match 3 jackpots', run: function () { return testScreen('triG'); } },
