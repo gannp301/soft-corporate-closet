@@ -540,72 +540,99 @@
     if (anticipateFrom > 0) for (r = anticipateFrom; r < 5; r++) extra[r] = T(C.timing.anticipationExtra) * (r - anticipateFrom + 1);
 
     // Strip, top to bottom: one pad cell, the result, fillers, the old screen.
+    // Each reel's whole motion is planned here and handed to the browser as
+    // one Web Animation (transform only), so it runs on the compositor: the
+    // reels stay smooth even when the main thread is busy. Positions are in
+    // cells from the top of the strip; the result sits at 1.
+    var vNom = speed / 1000;                          // cells per ms at full speed
+    var accelDist = vNom * REEL.accelMs / 2;          // linear speed-up from 0
+    var endPos = 1 - REEL.over;                       // landing overshoot, then settle to 1
     var reels = [], pre = takeSpare(set);
     for (r = 0; r < 5; r++) {
       var shown = res.preExpand && res.preExpand[r] ? res.preExpand[r] : res.grid[r];
       var stopAt = dur + r * stag + extra[r];
-      var n = Math.ceil(speed * stopAt / 1000) + 6;
-      var fillers = pre ? pre[r].cells.slice() : [], fNodes = pre ? pre[r].nodes.slice() : [];
+      var t0r = r * 45, tA = t0r + REEL.kickMs + REEL.accelMs, landAt = stopAt - REEL.landMs;
+      var Tc = Math.max(60, landAt - tA);
+      var from = endPos + vNom * REEL.landMs / 2;      // ease-out from full speed covers v*D/2
+      // Enough fillers that the steady run is (about) full speed.
+      var n = Math.max(3, Math.round(vNom * Tc + accelDist + from - 4));
+      var fillers = pre ? pre[r].cells.slice(0, n) : [], fNodes = pre ? pre[r].nodes.slice(0, n) : [];
       while (fillers.length < n) fillers.push(randomCell(set));
       var cells = [randomCell(set)].concat(shown, fillers, prev[r]);
       var nodes = [null, null, null, null].concat(fNodes);
       var strip = setStrip(r, cells, nodes);
-      var R = { strip: strip, L: cells.length, o: cells.length - 3, cur: cells.length - 3, stopAt: stopAt, phase: 'wait', ps: 0 };
-      placeStrip(R);
+      var L = cells.length, o0 = L - 3;
+      var R = { strip: strip, L: L, o0: o0, t0r: t0r, tA: tA, vc: (o0 - accelDist - from) / Tc, from: from,
+        landStart: landAt, stopT: stopAt, doneT: stopAt + REEL.settleMs, stopped: false, done: false, slamAt: -1, anim: null };
+      R.frames = [
+        [0, o0, EASE.sineOut], [REEL.kickMs / 2, o0 + REEL.kick, EASE.sineIn], [REEL.kickMs, o0, EASE.quadIn],
+        [REEL.kickMs + REEL.accelMs, o0 - accelDist, 'linear'], [landAt - t0r, from, EASE.quadOut],
+        [stopAt - t0r, endPos, EASE.sineIn], [stopAt - t0r + REEL.settleMs, 1, 'linear']];
+      strip.style.transform = stripTf(o0, L);
       reels.push(R);
     }
     // Paint every symbol before anything moves.
     await nextFrame(); await nextFrame();
     SND.spinStart();
     reelsEl.classList.add('spinning');
+    document.body.classList.add('reels-moving');
 
-    var slam = false, slamT = 0;
-    var waiter = function () { if (!slam) { slam = true; slamT = performance.now() - t0; } };
+    var slam = false, slamT = -1;
+    var waiter = function () { slam = true; };
     skipWaiters.push(waiter);
-    var t0 = performance.now(), last = t0, stopped = 0;
+    for (r = 0; r < 5; r++) reels[r].anim = animStrip(reels[r].strip, reels[r].L, reels[r].frames, reels[r].t0r);
+    var base = null, stopped = 0;
+    // Where a reel is at time t (ms since the reels started), for a skip.
+    function posAt(R, t) {
+      var e = t - R.t0r;
+      if (e <= 0) return R.o0;
+      if (e < REEL.kickMs) return R.o0 + REEL.kick * Math.sin(Math.PI * e / REEL.kickMs);
+      e -= REEL.kickMs;
+      if (e < REEL.accelMs) return R.o0 - vNom * e * e / (2 * REEL.accelMs);
+      return Math.max(R.from, R.o0 - accelDist - R.vc * (t - R.tA));
+    }
+    // The loop below only reads the clock: it fires the stop sounds and the
+    // skip, and never writes a style on an ordinary frame.
     await new Promise(function (resolve) {
       function frame(now) {
-        var t = now - t0, dt = Math.min(48, now - last); last = now;
+        if (base === null) {
+          var st0 = reels[0].anim && reels[0].anim.startTime;
+          base = st0 != null ? st0 : now;
+        }
+        var t = now - base;
+        if (slam && slamT < 0) {
+          slamT = t;
+          for (var q = 0; q < 5; q++) if (!reels[q].stopped && t < reels[q].landStart) reels[q].slamAt = Math.max(t, Math.min(reels[q].landStart, t + q * 55));
+        }
         for (var r = 0; r < 5; r++) {
-          var R = reels[r], e = now - R.ps;
-          if (R.phase === 'wait') { if (t >= r * 45) { R.phase = 'kick'; R.ps = now; e = 0; } else continue; }
-          if (R.phase === 'kick') {
-            // a short lift against the spin direction, then it drops away
-            if (e < REEL.kickMs) R.cur = R.o + REEL.kick * Math.sin(Math.PI * e / REEL.kickMs);
-            else { R.phase = 'spin'; R.ps = now; R.cur = R.o; e = 0; }
+          var R = reels[r];
+          if (R.done) continue;
+          if (R.slamAt >= 0 && t >= R.slamAt) {
+            // Skip: land now, from the same sub-cell phase (the hand-over
+            // during the fast spin is invisible).
+            var pNow = posAt(R, t), start = endPos + vNom * REEL.slamMs / 2;
+            start += ((pNow - start) % 1 + 1) % 1;
+            var D = 2 * (start - endPos) / vNom;
+            R.strip.style.transform = stripTf(start, R.L);
+            if (R.anim) R.anim.cancel();
+            R.anim = animStrip(R.strip, R.L, [[0, start, EASE.quadOut], [D, endPos, EASE.sineIn], [D + REEL.settleMs, 1, 'linear']], 0);
+            R.landStart = t; R.stopT = t + D; R.doneT = R.stopT + REEL.settleMs; R.slamAt = -1;
           }
-          if (R.phase === 'spin') {
-            var v = speed * Math.min(1, e / REEL.accelMs);
-            R.o -= v * dt / 1000; R.cur = R.o;
-            var landAt = slam ? Math.min(R.stopAt - REEL.landMs, slamT + r * 55) : R.stopAt - REEL.landMs;
-            if (t >= landAt) {
-              // Land on the result: same sub-cell phase, so the hand-over
-              // during the fast spin is invisible.
-              var D = slam ? REEL.slamMs : REEL.landMs, end = 1 - REEL.over;
-              var dist = speed * D / 2000;
-              var start = end + dist;
-              start += ((R.o - start) % 1 + 1) % 1;
-              R.from = start; R.dist = start - end; R.D = 2000 * R.dist / speed;
-              R.phase = 'land'; R.ps = now; R.cur = R.o = start;
-              if (r > 0 && anticipateFrom > 0 && r >= anticipateFrom && !slam) reelsEl.children[r].classList.add('tension');
-            }
-          } else if (R.phase === 'land') {
-            var k = Math.min(1, e / R.D);
-            R.cur = R.from - R.dist * (1 - (1 - k) * (1 - k));
-            if (k >= 1) { R.phase = 'settle'; R.ps = now; onStop(r); }
-          } else if (R.phase === 'settle') {
-            var k2 = Math.min(1, e / REEL.settleMs);
-            R.cur = 1 - REEL.over * Math.cos(k2 * Math.PI / 2);
-            if (k2 >= 1) { R.cur = 1; R.phase = 'done'; stopped++; }
+          if (!R.tense && t >= R.landStart) {
+            R.tense = true;
+            if (r > 0 && anticipateFrom > 0 && r >= anticipateFrom && !slam) reelsEl.children[r].classList.add('tension');
           }
-          placeStrip(R);
+          if (!R.stopped && t >= R.stopT) { R.stopped = true; onStop(r); }
+          if (R.stopped && t >= R.doneT) { R.done = true; stopped++; }
         }
         if (stopped < 5) requestAnimationFrame(frame); else resolve();
       }
       requestAnimationFrame(frame);
     });
+    for (r = 0; r < 5; r++) { reels[r].strip.style.transform = stripTf(1, reels[r].L); if (reels[r].anim) reels[r].anim.cancel(); }
     skipWaiters = skipWaiters.filter(function (f) { return f !== waiter; });
     reelsEl.classList.remove('spinning');
+    document.body.classList.remove('reels-moving');
     if (suspenseOn) suspense(false);
 
     function onStop(r) {
@@ -683,7 +710,17 @@
       await stamp('x' + res.multiplier, 'MULTIPLIES EVERY WIN THIS SPIN', 'blue', T(1300));
     }
   }
-  function placeStrip(R) { R.strip.style.transform = 'translate3d(0,' + (-R.cur / R.L * 100).toFixed(4) + '%,0)'; }
+  function stripTf(cur, L) { return 'translate3d(0,' + (-cur / L * 100).toFixed(4) + '%,0)'; }
+  // Easings matching the old frame-by-frame curves.
+  var EASE = { sineOut: 'cubic-bezier(.61,1,.88,1)', sineIn: 'cubic-bezier(.12,0,.39,0)', quadIn: 'cubic-bezier(.3333,0,.6667,.3333)', quadOut: 'cubic-bezier(.3333,.6667,.6667,1)' };
+  // frames: [time ms, position, easing to the next frame]
+  function animStrip(strip, L, frames, delay) {
+    var total = frames[frames.length - 1][0];
+    if (!strip.animate || total <= 0) { strip.style.transform = stripTf(frames[frames.length - 1][1], L); return null; }
+    var kf = frames.map(function (f) { return { offset: Math.min(1, Math.max(0, f[0] / total)), transform: stripTf(f[1], L), easing: f[2] }; });
+    for (var i = 1; i < kf.length; i++) if (kf[i].offset < kf[i - 1].offset) kf[i].offset = kf[i - 1].offset;
+    return strip.animate(kf, { duration: total, delay: delay || 0, fill: 'both' });
+  }
 
   /* ============================================================ wins */
   function markWin(positions) {
