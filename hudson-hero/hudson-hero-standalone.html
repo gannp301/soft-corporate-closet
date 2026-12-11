@@ -3911,8 +3911,8 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
   function applyDenom() { ctx.payScale = denom().payScale; }
   applyDenom();
   function fmt(c) { return C.currency.symbol + (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
-  // A money amount without the cents when they are zero ($25, $2.50).
-  function fmtShort(x) { var c = cents(x); return c % 100 ? fmt(c) : C.currency.symbol + (c / 100).toLocaleString('en-US'); }
+  // A bet multiple as money, without the cents when they are zero ($25, $2.50).
+  function fmtWhole(x) { var c = cents(x); return c % 100 ? fmt(c) : C.currency.symbol + (c / 100).toLocaleString('en-US'); }
   function fmtShort(c) {
     var d = c / 100;
     if (d >= 1e6) return C.currency.symbol + (d / 1e6).toFixed(2) + 'M';
@@ -5280,7 +5280,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     UPG_FACES.forEach(function (x, i) {
       var a0 = (i * seg - 90 - seg / 2) * Math.PI / 180, a1 = ((i + 1) * seg - 90 - seg / 2) * Math.PI / 180;
       var big = x >= 10;
-      var lbl = '+' + fmtShort(x);
+      var lbl = '+' + fmtWhole(x);
       faces += '<path d="M0 0 L' + (R * Math.cos(a0)).toFixed(2) + ' ' + (R * Math.sin(a0)).toFixed(2) + ' A' + R + ' ' + R + ' 0 0 1 ' + (R * Math.cos(a1)).toFixed(2) + ' ' + (R * Math.sin(a1)).toFixed(2) + 'Z" fill="' + (big ? 'url(#uw-g)' : i % 2 ? 'url(#uw-a)' : 'url(#uw-b)') + '" stroke="#2b3446" stroke-width="1.2"/>' +
         // Labels run along the wedge, from the rim toward the hub.
         '<text transform="rotate(' + (i * seg) + ') translate(0 -' + (R * 0.62) + ') rotate(90)" text-anchor="middle" dominant-baseline="middle" font-size="' + fitText(lbl, 17, 52).toFixed(1) + '" font-weight="900" fill="' + (big ? '#3a2205' : '#1b2233') + '">' + esc(lbl) + '</text>';
