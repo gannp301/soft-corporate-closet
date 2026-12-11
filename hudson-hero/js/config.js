@@ -236,10 +236,13 @@
      * priceX is x total bet. Prices come from simulated feature value / target
      * RTP. Enhanced: starts with more planes, Hudson odds multiplied. */
     bonusBuy: [
-      { id: 'GLIDE',    name: 'Bird Strike',          desc: 'Glide feature with 6 planes locked.', startPlanes: 6, hudsonBoost: 1, priceX: 47 },
-      { id: 'ENHANCED', name: 'Bird Strike: Enhanced', desc: 'Glide with 8 planes locked and 3x Hudson River odds.', startPlanes: 8, hudsonBoost: 3, priceX: 93 },
-      { id: 'FREE',     name: 'Cleared for Takeoff',   desc: '8 free spins with expanding x2 wilds.', priceX: 26 }
+      { id: 'FREE',     name: 'Cleared for Takeoff',   desc: '8 free spins with expanding x2 wilds.', priceX: 25 },
+      { id: 'GLIDE',    name: 'Bird Strike',          desc: 'Glide feature with 7 planes locked.', startPlanes: 7, hudsonBoost: 1.1, priceX: 50 },
+      { id: 'ENHANCED', name: 'Bird Strike: Enhanced', desc: 'Glide with 8 planes locked and 3.3x Hudson River odds.', startPlanes: 8, hudsonBoost: 3.3, priceX: 100 }
     ],
+    // Buy stakes: the bought feature plays at this many times your bet, so
+    // at a $1 bet the prices read $25 / $50 / $100, then x2, x3...
+    buyStakes: [1, 2, 3, 5, 10],
 
     /* ------------------------------------------------------------ gamble */
     gamble: { enabledByDefault: true, maxRounds: 5, maxWinX: 250, threshold: 2800 },
@@ -261,7 +264,7 @@
       // Reels: wind-up kick, steady spin, then each reel lands with a bounce.
       // First reel stops at reelSpin, each next one reelStagger later.
       reelSpin: 1500, reelStagger: 300, reelSpeed: 19, turboFactor: 0.45, // reelSpeed: symbols/s
-      anticipationExtra: 1500,      // geese / medallion tension on the last reels
+      anticipationExtra: 2400,      // geese / medallion tension on the last reels (drum roll)
       winShow: 1400,                // total win banner; each way then cycles
       wayShow: 850,                 // per winning way when several pay
       birdStrike: 2600,
@@ -306,7 +309,7 @@
       jackpots: 12.1, hitFrequency: 26.8, glideEvery: 143, freeEvery: 272, meterEvery: 951, miniEvery: 171,
       fullBoardEvery: 160000, spins: 20000000,
       miniDetail: { BLUE: { every: 231, avg: 4.2 }, SILVER: { every: 401, avg: 9.1 }, GOLD: { every: 1200, avg: 33.5 } },
-      buys: { GLIDE: 95.4, ENHANCED: 95.1, FREE: 95.2 }
+      buys: { GLIDE: 95.4, ENHANCED: 95.6, FREE: 98.6 }
     },
     volatility: 'Medium-High'
   };

@@ -338,6 +338,31 @@
     wheelTick: [0.05, 0.26, function () { burst(0.02, 'bandpass', 3200, 0.9, 0, 5); }],
     cardFlip:  [0.30, 0.45, function () { noiseSweep(1200, 4200, 0.12, 0.7, 0, 1.5); tone(1047, 0.12, 'triangle', 0.4, 0.08); }],
     ferryStep: [0.80, 0.50, function () { shipHorn(0.35, 0.6); bells([784, 988, 1175], 0.06, 0.4, 0.5); }],
+    // Suspense: a snare roll that speeds up and swells over a timpani rumble.
+    drumroll:  [3.00, 0.70, function () {
+      var t = 0, gap = 0.13;
+      while (t < 2.85) { var k = t / 2.85; snare(t, 0.12 + 0.5 * k * k); t += gap; gap = Math.max(0.035, gap * 0.93); }
+      var o = c.createOscillator(), g = c.createGain(), lp = lowpass(160);
+      o.type = 'sine'; o.frequency.setValueAtTime(58, 0); o.frequency.linearRampToValueAtTime(74, 2.9);
+      o.connect(lp); lp.connect(g); g.connect(out);
+      g.gain.setValueAtTime(0.0001, 0); g.gain.exponentialRampToValueAtTime(0.7, 2.8); g.gain.exponentialRampToValueAtTime(0.0001, 3);
+      o.start(0); o.stop(3);
+      whoosh(2.9, 200, 1600, 0.15);
+    }],
+    // The payoff hit: kick + timpani + crash + a brass stab.
+    boom:      [2.20, 0.85, function () {
+      kick(0, 1); kick(0.02, 0.7); crash(0.01, 0.55);
+      thump(90, 0.9); brass([60, 64, 67, 72], 0.02, 0.5, 0.12); brass([48, 55], 0.02, 0.7, 0.1);
+      bells([1047, 1319, 1568, 2093], 0.06, 0.28, 1.2);
+    }],
+    // A feature-symbol landing, rising with each one: 1st, 2nd, 3rd.
+    land1:     [0.90, 0.55, function () { thump(130, 0.8); bell(784, 0.8, 0.55); }],
+    land2:     [1.00, 0.62, function () { thump(140, 0.8); bell(988, 0.9, 0.55); bell(1319, 0.8, 0.3, 0.06); }],
+    land3:     [1.30, 0.72, function () { thump(150, 0.9); crash(0, 0.25); bells([1175, 1568, 2093], 0.05, 0.5, 1.0); }],
+    // So close: the roll gives way.
+    deflate:   [0.80, 0.40, function () { sweep(392, 196, 0.6, 'triangle', 0.45); thump(80, 0.5, 0.05); }],
+    // Captain Collect: a short brass fanfare.
+    captain:   [1.60, 0.75, function () { kick(0, 0.7); crash(0, 0.3); brass([55, 59, 62, 67], 0, 0.25, 0.1); brass([60, 64, 67, 72], 0.28, 0.9, 0.12); bells([1568, 2093], 0.1, 0.25, 0.9); }],
     miniWin:   [1.70, 0.70, function () { bells([523, 659, 784, 1047, 784, 1047, 1319], 0.1, 0.5, 0.9); }, true],
     // seamless loops
     engineLoop:[6.00, 0.17, function () { steady(function (g, d) {
@@ -702,6 +727,8 @@
     coin: cue('coin'), clock: cue('clock'), bell: cue('bell'),
     chirp: cue('chirp'), flockFull: cue('flockFull'), flyby: cue('flyby'), scatter: cue('scatter'),
     wheelTick: cue('wheelTick'), cardFlip: cue('cardFlip'), ferryStep: cue('ferryStep'), miniWin: cue('miniWin'),
+    drumroll: cue('drumroll'), boom: cue('boom'), deflate: cue('deflate'), captain: cue('captain'),
+    land: function (n) { play(n >= 3 ? 'land3' : n === 2 ? 'land2' : 'land1'); },
     win: function (big) { play(big ? 'winBig' : 'win'); },
     // Bird strike: impact, compressor bangs, engines run down (baked into the cue).
     birdStrike: function () { play('birdStrike'); setEngine(0, 3.5); },

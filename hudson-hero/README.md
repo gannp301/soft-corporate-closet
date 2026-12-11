@@ -126,7 +126,7 @@ The simulator plays the real engine with a seeded RNG and live progressive meter
 | Denominations and their paytables | `denoms`, `creditBets` |
 | Reel speed and feel | `timing.reelSpin`, `reelStagger`, `reelSpeed`, `anticipationExtra` |
 | Sully's walk and lines | `timing.sullyWalk`, `timing.sullyLineHold`, `sullyLines` |
-| Buy prices | `bonusBuy[*].priceX` |
+| Buy prices and stakes | `bonusBuy[*].priceX` (25x / 50x / 100x bet), `buyStakes` (1x, 2x, 3x, 5x, 10x) |
 
 There is no near-miss weighting. Reel "tension" only shows when the real result already has 4+ geese and 6 is still possible.
 
@@ -137,6 +137,15 @@ There is no near-miss weighting. Reel "tension" only shows when the real result 
 - **Flocks**: each panel shows a sky with the whole V formation drawn faintly; birds light up as they arrive, with a color badge and a count.
 - **How to win**: a small rotating card box in the corner beside the reels (arrows to browse, PAYTABLE opens the full rules). On narrow screens it becomes a one-line tip under the meter (tap for the next tip), and on the smallest phones it is hidden to keep the reels big.
 - **Phone on its side**: the flocks move into a column right of the reels and the flight path and How to win go to the left, so the reels stay as large as possible.
+
+## Feature presentation
+
+- **Suspense**: when a feature can still be won on the last reel(s) (two medallions on reels 1 and 3, or 4+ geese), the finished reels dim, the remaining reel burns gold and spins longer, the cabinet trembles, a snare roll builds over a timpani rumble, and a sign says how many more are needed. A win lands with a drum hit, cymbal and brass stab; a miss deflates. Anticipation only ever follows the real result (no fake near misses).
+- **Feature symbols** (medallions, the Captain, planes with values, wilds, banded geese) land with a jump, a ring of light and their own sound; medallions rise in pitch 1-2-3.
+- **Feature won**: the symbols that won it blaze and jump while the rest sinks, the screen shakes, and the feature's name is stamped on screen (FREE SPINS!, BIRD STRIKE!, 3 GOLD GEESE!). Free-spin multipliers are stamped too.
+- **Captain Collect**: CAPTAIN COLLECT! is stamped, the board darkens except the Captain and the planes (which glow with their values), and each plane in turn sends a stream of coins to the Captain while a running total counts up; the total lands with a drum hit.
+- **Glide drops**: every Hudson River, Golden Hudson and jackpot plane lands with a hit and a line saying what it is and what it will do. Golden Hudson (Win All) collects each value on the board into a counter on the river, stamps the total, then brings in its jackpot from the meter. Add & Double counts the board into the river the same way. Each river finishes with the board total before and after. MAYDAY is stamped with "respins reset to 3". The last respin, or a board one or two spots from full, gets a drum roll and slower stops.
+- **Buy feature**: pick a stake (1x, 2x, 3x, 5x or 10x your bet), then a feature: Cleared for Takeoff 25x, Bird Strike 50x, Enhanced 100x the bet, so a $1 bet reads $25 / $50 / $100. The feature plays at the stake and every prize scales with it. RTP (simulated): 98.6% / 95.4% / 95.6%.
 
 ## Responsible play (built in)
 

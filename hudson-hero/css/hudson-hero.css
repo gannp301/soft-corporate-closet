@@ -801,3 +801,93 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
   .betbox .btn.round { width: 28px; height: 28px; }
   .betbox { gap: 2px; }
 }
+
+/* ===================================================== FEATURE EMPHASIS */
+/* Suspense: the cabinet trembles, finished reels dim, the last reel burns. */
+.stage.rumble { animation: rumble .11s linear infinite; }
+@keyframes rumble { 25% { transform: translate(1.5px, -1px); } 50% { transform: translate(-1.5px, 1px); } 75% { transform: translate(1px, 1.5px); } }
+.reels.anticipate .reel:not(.tension) .cell:not(.lp-medal):not(.lp-sully) { filter: brightness(.45) saturate(.6); transition: filter .3s; }
+.reels.anticipate .reel:not(.tension) .cell.lp-medal, .reels.anticipate .reel:not(.tension) .cell[class*="lp-"] { filter: none; }
+.reel.tension { box-shadow: inset 0 0 0 4px var(--gold-2), 0 0 34px var(--gold), 0 0 70px rgba(255,150,40,.6); animation: tension .22s linear infinite; z-index: 3; }
+.reel.tension::before { content: ""; position: absolute; inset: -6px; border-radius: 16px; pointer-events: none; z-index: 5; background: linear-gradient(180deg, rgba(255,240,180,.0), rgba(255,240,180,.25) 50%, rgba(255,240,180,0)); background-size: 100% 300%; animation: tensionSweep .6s linear infinite; }
+@keyframes tensionSweep { from { background-position: 0 0; } to { background-position: 0 100%; } }
+.suspense { position: absolute; left: 50%; top: 3%; z-index: 9; transform: translate(-50%, 0) scale(.6); opacity: 0; pointer-events: none; text-align: center; white-space: nowrap; transition: opacity .2s, transform .35s cubic-bezier(.2,1.6,.4,1); }
+.suspense.show { opacity: 1; transform: translate(-50%, 0) scale(1); animation: suspenseBeat .45s ease-in-out .35s infinite alternate; }
+.suspense b { display: inline-block; padding: 3px 16px; border-radius: 14px 14px 0 0; background: linear-gradient(180deg, #ff8a3d, #c1440e); color: #fff; font-weight: 900; letter-spacing: .14em; font-size: clamp(12px, 2vw, 20px); text-shadow: 0 2px 0 #5a1a00; }
+.suspense small { display: block; padding: 5px 18px; border-radius: 12px; background: rgba(3,8,18,.92); border: 2px solid #ff9a3d; color: var(--gold-2); font-weight: 900; letter-spacing: .1em; font-size: clamp(13px, 2.4vw, 26px); box-shadow: 0 0 24px rgba(255,140,40,.7); }
+@keyframes suspenseBeat { to { transform: translate(-50%, 0) scale(1.06); } }
+
+/* Feature symbols land with a jump and a ring of light. */
+.cell.land-pop { z-index: 3; }
+.cell.land-pop > .sym-svg { animation: landPop .55s cubic-bezier(.2,1.7,.4,1); }
+.cell.land-pop::before { content: ""; position: absolute; inset: 6%; border-radius: 50%; pointer-events: none; z-index: 3; border: 3px solid var(--ring, #ffe08a); animation: landRing .8s ease-out forwards; }
+.cell.lp-medal { --ring: #ffe08a; } .cell.lp-sully { --ring: #fff3c4; } .cell.lp-plane { --ring: #7fd1ff; } .cell.lp-wild { --ring: #b18cff; } .cell.lp-band { --ring: #9fd6ff; }
+.cell.lp-medal::after, .cell.lp-sully::after, .cell.lp-plane::after { content: ""; position: absolute; inset: 4%; border-radius: 14px; pointer-events: none; box-shadow: 0 0 0 2px var(--ring), 0 0 16px var(--ring); opacity: .85; }
+.cell.lp-sully::after { box-shadow: 0 0 0 3px var(--gold-2), 0 0 30px var(--gold); animation: winPulse .8s ease-in-out infinite; }
+@keyframes landPop { 0% { transform: scale(.6); } 55% { transform: scale(1.18); } 100% { transform: scale(1); } }
+@keyframes landRing { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+
+/* A feature is won: its symbols jump in a gold blaze; everything else sinks. */
+.reels.trigger-show .cell:not(.trigger) { filter: brightness(.35) saturate(.5); transition: filter .3s; }
+.cell.trigger { z-index: 4; animation: triggerJump .6s cubic-bezier(.3,1.6,.5,1) infinite alternate; }
+.cell.trigger::after { content: ""; position: absolute; inset: 2%; border-radius: 14px; pointer-events: none; box-shadow: 0 0 0 4px var(--gold-2), 0 0 30px var(--gold), 0 0 60px rgba(255,170,40,.8); }
+@keyframes triggerJump { from { transform: scale(1); } to { transform: scale(1.12); } }
+
+/* Stamp: a big word slammed onto the screen. */
+.stamp { position: absolute; left: 50%; top: 44%; z-index: 26; transform: translate(-50%, -50%); text-align: center; pointer-events: none; animation: stampIn .5s cubic-bezier(.2,1.4,.4,1) both; white-space: nowrap; }
+.stamp b { display: block; font-size: clamp(34px, 8.5vw, 104px); font-weight: 900; line-height: 1; color: #ffe08a; -webkit-text-stroke: 2px #3a2205; text-shadow: 0 6px 0 #3a2205, 0 0 40px rgba(255,190,60,.9); letter-spacing: .02em; }
+.stamp small { display: inline-block; margin-top: 10px; padding: 5px 16px; border-radius: 20px; background: rgba(3,8,18,.9); border: 2px solid var(--gold); color: #fff; font-weight: 800; letter-spacing: .1em; font-size: clamp(11px, 1.8vw, 18px); white-space: normal; max-width: 86vw; }
+.stamp.red b { color: #fff; -webkit-text-stroke: 2px #5a0c08; text-shadow: 0 6px 0 #5a0c08, 0 0 40px rgba(255,81,72,.9); }
+.stamp.red small { border-color: var(--red); }
+.stamp.blue b { color: #e8f8ff; -webkit-text-stroke: 2px #06313d; text-shadow: 0 6px 0 #06313d, 0 0 40px #7fd1ff; }
+.stamp.blue small { border-color: #7fd1ff; }
+.stamp.silver b { color: #fff; -webkit-text-stroke: 2px #4d5a70; text-shadow: 0 6px 0 #4d5a70, 0 0 40px #e8eef8; }
+.stamp.gold b { color: #ffe58a; }
+.stamp.out { animation: stampOut .4s ease-in forwards; }
+@keyframes stampIn { 0% { transform: translate(-50%, -50%) scale(3); opacity: 0; } 60% { transform: translate(-50%, -50%) scale(.92); opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1); } }
+@keyframes stampOut { to { transform: translate(-50%, -50%) scale(1.25); opacity: 0; } }
+.pulse-hit { animation: pulseHit .5s ease; }
+@keyframes pulseHit { 40% { transform: scale(1.18); box-shadow: 0 0 24px var(--gold); } }
+
+/* Captain Collect: the board darkens except the Captain and his planes. */
+.reels.collecting .cell:not(.captain):not(.plane-glow):not(.zap):not(.collected) { filter: brightness(.3) saturate(.4); transition: filter .35s; }
+.cell.plane-glow { z-index: 3; animation: planeGlow .7s ease-in-out infinite alternate; }
+.cell.plane-glow::after, .cell.zap::after { content: ""; position: absolute; inset: 3%; border-radius: 14px; pointer-events: none; box-shadow: 0 0 0 3px #7fd1ff, 0 0 26px #7fd1ff; }
+@keyframes planeGlow { to { transform: scale(1.07); } }
+.cell.zap { z-index: 4; transform: scale(1.14); transition: transform .2s; }
+.cell.zap::after { box-shadow: 0 0 0 4px var(--gold-2), 0 0 36px var(--gold); }
+.cell.collected { filter: brightness(.55) saturate(.6); transition: filter .4s; }
+.cell.captain { z-index: 4; }
+.collect-badge { position: absolute; left: 50%; bottom: 4%; z-index: 6; transform: translateX(-50%); min-width: 78%; padding: 2px 6px 3px; border-radius: 10px; text-align: center; pointer-events: none; background: linear-gradient(180deg, rgba(20,12,0,.95), rgba(60,38,4,.95)); border: 2px solid var(--gold-2); box-shadow: 0 0 16px rgba(255,200,80,.8); }
+.collect-badge small { display: block; font-size: clamp(7px, 1vw, 11px); font-weight: 900; letter-spacing: .12em; color: var(--gold-2); white-space: nowrap; }
+.collect-badge b { display: block; font-family: var(--mono); font-size: clamp(11px, 1.9vw, 22px); color: #fff; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.collect-badge.pulse-hit { animation: badgeHit .35s ease; }
+@keyframes badgeHit { 40% { transform: translateX(-50%) scale(1.2); } }
+.collect-badge.done { animation: badgeDone .6s ease-in-out infinite alternate; }
+@keyframes badgeDone { to { box-shadow: 0 0 34px rgba(255,220,110,1); transform: translateX(-50%) scale(1.08); } }
+.collect-badge.blue { background: linear-gradient(180deg, rgba(2,14,30,.95), rgba(8,40,74,.95)); border-color: #9fe0ff; box-shadow: 0 0 16px rgba(127,209,255,.8); }
+.collect-badge.blue small { color: #bfeaff; }
+
+/* Glide: a feature symbol lands. */
+.gcell.special-land { z-index: 3; animation: specialLand .7s cubic-bezier(.2,1.6,.4,1); box-shadow: 0 0 0 3px var(--gold-2), 0 0 40px var(--gold); }
+@keyframes specialLand { 0% { transform: scale(.5); } 50% { transform: scale(1.22); } 100% { transform: scale(1); } }
+.glide-board.dim-mod .gcell.gold-src { filter: none; }
+.callout.gold b { color: #ffe58a; text-shadow: 0 6px 0 #6a3d00, 0 0 50px #ffb21e; }
+.callout.gold small { border-color: var(--gold); }
+
+/* Buy: stake chips and prices */
+.stake-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 8px 0 12px; }
+.stake-row span { font-weight: 900; letter-spacing: .16em; color: var(--gold-2); font-size: 12px; margin-right: 4px; }
+.stake { display: flex; flex-direction: column; align-items: center; min-width: 62px; padding: 6px 10px; border-radius: 12px; border: 1px solid #45608f; background: linear-gradient(180deg, #2f4a7c, #132242); color: #fff; font-weight: 900; font-size: 18px; line-height: 1.1; }
+.stake small { font-size: 9px; font-weight: 700; color: #9fb4d2; letter-spacing: .06em; }
+.stake.on { border-color: var(--gold-2); background: linear-gradient(180deg, #f2c75c, #9a6510); color: #2a1b03; box-shadow: 0 0 14px rgba(242,199,92,.6); }
+.stake.on small { color: #3a2205; }
+.btn.price { min-width: 96px; font-size: 16px; }
+.btn.price small { display: block; font-size: 9px; letter-spacing: .08em; }
+@media (prefers-reduced-motion: reduce) { .stage.rumble, .cell.trigger, .suspense.show, .collect-badge.done, .cell.plane-glow { animation: none !important; } }
+.win-banner.collect-meter { border-color: var(--gold-2); box-shadow: 0 0 26px rgba(255,200,80,.8); font-variant-numeric: tabular-nums; }
+.win-banner.pulse-hit { animation: bannerHit .4s ease; }
+@keyframes bannerHit { 40% { scale: 1.1; } }
+
+.win-banner.top { top: 0; bottom: auto; transform: translate(-50%, -55%); z-index: 9; }
+.stage.banner-top .machine { z-index: 4; }
