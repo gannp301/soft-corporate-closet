@@ -17,7 +17,7 @@ cd hudson-hero && python3 -m http.server 8000
 # http://localhost:8000/            normal play
 ```
 
-**Test Lab (test only):** Settings → OPEN TEST LAB. One button per outcome, each played on its own: Big / Mega / Miracle win, Captain Collect, Bird Strike from a spin, free spins (trigger, full screen of x8 wilds, retrigger, Bird Strike inside), the Glide (real odds, water landing, each Hudson River effect, Mayday), the flocks (geese flying up, each mini game from 3 of a colour, a flock taking off with 3 stacked games, the gold flock), the 23 seconds (silence pays, silence meter free games), jackpot planes, each Golden Hudson jackpot, the full-board fly-away, and "Everything at once". Base-game tests use fixed screens and Glide tests use a scripted board, all played through the normal presentation code. Nothing is charged or paid: credits, jackpot meters and session stats are restored afterwards. The Bird Strike intro can be short, the full Rehearsal silence, or skipped.
+**Test Lab (test only):** Settings → OPEN TEST LAB. One button per outcome, each played on its own: Big / Mega / Miracle win, Captain Collect, Bird Strike from a spin, free spins (trigger, full screen of x8 wilds, retrigger, Bird Strike inside), the Glide (real odds, water landing, each Hudson River (blue, silver, gold), Mayday), the flocks (geese flying up, each mini game from 3 of a colour, a flock taking off with 3 stacked games, the gold flock), the 23 seconds (silence pays, silence meter free games), jackpot planes, each Jackpot Hudson jackpot, the full-board fly-away, and "Everything at once". Base-game tests use fixed screens and Glide tests use a scripted board, all played through the normal presentation code. Nothing is charged or paid: credits, jackpot meters and session stats are restored afterwards. The Bird Strike intro can be short, the full Rehearsal silence, or skipped.
 
 There is no build step and nothing is downloaded: art is inline SVG/Canvas (reel symbols are pre-rendered to bitmaps at load so they paint instantly and move with their reels) and audio is synthesised with Web Audio.
 
@@ -65,8 +65,8 @@ There is no build step and nothing is downloaded: art is inline SVG/Canvas (reel
 | Symbol | Role |
 | --- | --- |
 | Descending airliner | **Value symbol.** Carries a credit amount or a jackpot label. Locks in the Glide. |
-| Hudson River | Glide modifier: **x2** all values, **Upgrade** all values one step, or **Add & Double** (takes the sum of the board) |
-| Golden Hudson | **Win All**: pays every value on the board at once, plus a SILENCE BROKEN, MIRACLE or (rarely) HERO jackpot |
+| Hudson River | Glide modifier in three colours. **Blue Hudson**: fires a bolt at each plane and doubles its value. **Silver Hudson**: spins a small upgrade wheel (+1x to +25x the bet) and the landed amount flies onto every plane value. **Gold Hudson**: every plane on the board flies straight to the win meter and is paid at once (Collect All); the planes stay and still pay at the end |
+| Jackpot Hudson (ruby) | **Win All**: pays every value on the board at once, plus a SILENCE BROKEN, MIRACLE or (rarely) HERO jackpot |
 | "My Aircraft" yoke | Wild, reels 2–5. Expands with x2 in free spins |
 | Canada goose | 6 or more trigger the **Bird Strike** |
 | Miracle Medallion | Reels 1, 3 and 5: **Cleared for Takeoff** free spins |
@@ -97,7 +97,9 @@ HERO (Grand, progressive) · MIRACLE (Major, progressive) · SILENCE BROKEN (Max
 ## The Rehearsal beat (and its guardrails)
 
 - **The silence.** After the impact, the game holds cockpit ambience and a running clock for exactly **23 seconds** (`config.timing.silence`), with a row of 23 lights, one per second; any second can pay. The default "Rehearsal" mode holds them in real time. Settings offer a compressed version (the same 23-second clock in about 7 s) and can stop the silence from being skipped; skipping races the clock but still shows and pays every second.
-- **The walk-on.** Sully walks across the reels at a measured pace (not sped up by turbo), stops, looks up at the birds, turns to the player with a small shrug and asks "Got any ideas?". That line starts the Glide. He walks in profile (jointed hips, knees, ankles, shoulders and elbows, stride matched to his pace so the feet don't skate) and turns to face the player when he stops. The spotlight and halo are kept for Captain Collect.
+- **The walk-on.** Sully walks across the reels at a measured pace (not sped up by turbo), stops, looks up at the birds, turns to the player with a small shrug and asks "Got any ideas?". That line starts the Glide. He walks in profile (jointed hips, knees, ankles, shoulders and elbows, stride matched to his pace so the feet don't skate) and turns to face the player when he stops. The spotlight and halo are kept for Captain Collect. He walks off before the Glide board builds, so nothing pauses mid-walk.
+- **Never over the words.** When Sully comes out after a win, free games or a mini game, the game measures the text on screen and stands him on the wider free side, a little smaller if needed; if there is no room he stands behind the text.
+- **Smooth on tablets.** Sully moves on the GPU (transform, not left), the wheels rotate as layers, idle glows and ripples animate only opacity and transform, and on iPhone/iPad every sound is encoded ahead of time and each `<audio>` element is reused for the same cue, so win tallies don't stall when coins ring.
 - **Accuracy note, also in the help screen.** In the real cockpit voice recording the captain asks "Got any ideas?" late in the glide, and First Officer Skiles answers "Actually not." The game moves the question for timing. It does not claim the real crew sat in silence for that long.
 - **Tone.** The humour comes from timing and from a slot machine rehearsing the moment over and over (the HUD counts "REHEARSAL 1, 2, 3…"). Sully is never the butt of the joke. His lines are calm and professional. The fly-away is the only fiction, and its subtitle says so.
 
@@ -116,7 +118,7 @@ The simulator plays the real engine with a seeded RNG and live progressive meter
 | How often the Bird Strike hits | `reels.base[*].GOOSE` |
 | Glide length and generosity | `glide.land`, `glide.respins` |
 | How often the board fills | `glide.land.PLANE` (very sensitive) |
-| Hudson effects | `glide.hudsonEffects`, `upgradeLadder`, `maxCellX` |
+| Hudson effects | `glide.hudsonEffects`, `upgradeWheel`, `maxCellX` |
 | Jackpot sizes and growth | `jackpots` |
 | Length of the silence | `timing.silence` (the clock always shows 23 s) |
 | Silence pays | `silencePays` |
@@ -145,7 +147,7 @@ There is no near-miss weighting. Reel "tension" only shows when the real result 
 - **Feature symbols** (medallions, the Captain, planes with values, wilds, banded geese) land with a jump, a ring of light and their own sound; medallions rise in pitch 1-2-3.
 - **Feature won**: the symbols that won it blaze and jump while the rest sinks, the screen shakes, and the feature's name is stamped on screen (FREE SPINS!, BIRD STRIKE!, 3 GOLD GEESE!). Free-spin multipliers are stamped too.
 - **Captain Collect**: a full-screen cut-in (a gold-edged band slams across with the Captain's portrait, light rays and speed lines), then the board darkens except the Captain's symbol (gold halo) and the planes. The Captain walks on in a spotlight with a turning halo, standing beside the reels when there is room (on phones, in front of the reel with the fewest planes). Each plane takes off from its cell as a small jet carrying its value and flies to him; he flashes as he catches it while a running total counts up at the top. For the total he raises an arm, the drums hit and the coins pour into the WIN meter. Only Captain Collect gets the spotlight; the Bird Strike and flock walk-ons are plain.
-- **Glide drops**: every Hudson River, Golden Hudson and jackpot plane lands with a hit and a line saying what it is and what it will do. Golden Hudson (Win All) collects each value on the board into a counter on the river, stamps the total, then brings in its jackpot from the meter. Add & Double counts the board into the river the same way. Each river finishes with the board total before and after. MAYDAY is stamped with "respins reset to 3". The last respin, or a board one or two spots from full, gets a drum roll and slower stops.
+- **Glide drops**: every Hudson River, Jackpot Hudson and jackpot plane lands with a hit and a line saying what it is and what it will do. Each Hudson colour has its own tile and its own short animation: blue fires a bolt at each plane in turn (nearest first) and each value doubles as it is hit; silver opens a mini wheel over the board, spins it with ticks and a riser, and the landed amount flies as a chip onto each plane; gold sends every plane flying to the win meter, which counts up as each one lands. Jackpot Hudson (Win All) collects each value on the board into a counter on the river, stamps the total, then brings in its jackpot from the meter. Blue and silver finish with the board total before and after. MAYDAY is stamped with "respins reset to 3". The last respin, or a board one or two spots from full, gets a drum roll and slower stops.
 - **Buy feature**: pick a stake (1x, 2x, 3x, 5x or 10x your bet), then a feature: Cleared for Takeoff 25x, Bird Strike 50x, Enhanced 100x the bet, so a $1 bet reads $25 / $50 / $100. The feature plays at the stake and every prize scales with it. RTP (simulated over 4-8M buys each): 95.7% / 96.0% / 95.5%, the same at every denomination because bought features always pay on the $1 pay table. The bought free spins use their own reel set with slightly fewer wilds (`reels.freeBuy`), and the Glide buys use their own Hudson River odds (`hudsonBoost`), so the round prices stay fair.
 
 - **Mini games**: each opens with its own intro (the emblem bursts in over turning rays, with the name, one line on how it plays and the top prize). **Ferry Run** is a river map: the ferry leaves the pier and runs buoy to buoy toward the aircraft on the water while a passengers-saved counter climbs; each push-off revs the engine (with a heartbeat on the last four stops), and when it is full it stalls short of the next buoy, sounds its horn, shows FERRY FULL and turns back. Wide panels get one long run; a phone held upright gets a two-row route. **Rescue Wheel** is a life ring with chasing lights, a pointer that flicks on every peg, a wind-up, a drum roll and a long slow finish, and the winning segment lights up. **Checklist Pick** deals twelve cards that turn over in 3D; once any jackpot has two, every card lifts and trembles before it turns and the pair glows.
@@ -186,7 +188,7 @@ Everything in `js/art.js` is marked `[ART PLACEHOLDER]`. Swap a placeholder by r
 **Hudson River and rescue**
 - River-level views toward midtown Manhattan from the Weehawken / W. 48th St area, on a cold, clear mid-afternoon in January.
 - Ferries: generic commuter catamarans with no operator branding unless licensed. Passengers on the wings and slide-rafts, in life vests and coats.
-- Golden Hudson: the same plate, graded to sunset gold with rising light particles.
+- Jackpot Hudson: the same plate, graded to a deep ruby sunset with rising light particles.
 
 **Cinematics**
 - Landing (about 8 s): glide over the river corridor, flare, a long spray plume, settle, ferries converge, passengers on the wings, "155 / 155 SAVED". Hold on the calm aftermath, not the impact.

@@ -86,7 +86,7 @@
       SULLY: { name: 'Captain Collect',      kind: 'sully' },
       // Glide-board-only symbols
       HUDSON:{ name: 'Hudson River',         kind: 'hudson' },
-      GOLD:  { name: 'Golden Hudson',        kind: 'gold' },
+      GOLD:  { name: 'Jackpot Hudson',       kind: 'gold' },
       MAYDAY:{ name: 'Mayday Call',          kind: 'mayday' }
     },
 
@@ -135,8 +135,6 @@
         { jp: 'MINI', w: 1.2 }, { jp: 'MINOR', w: 0.35 }, { jp: 'MAXI', w: 0.07 }, { jp: 'MAJOR', w: 0.012 }
       ]
     },
-    // Huff-n-Puff-style upgrade ladder used by the Hudson "Upgrade" effect.
-    upgradeLadder: [1, 2, 3, 4, 5, 8, 10, 15, 25, 50, 100],
     maxCellX: 250, // cap on any single plane value after doubling
 
     /* -------------------------------------------------------- the Glide
@@ -147,12 +145,16 @@
       respins: 3,            // reset to this whenever anything lands
       land: { GOLD: 0.0004, HUDSON: 0.006, PLANE: 0.036, MAYDAY: 0.003 },
       maxMaydayPerRespin: 1,
-      hudsonEffects: [       // Hudson River lands -> one effect
-        { id: 'DOUBLE',  w: 45 }, // x2 every credit value on the board
-        { id: 'UPGRADE', w: 35 }, // every value climbs one rung of the ladder
-        { id: 'ADD',     w: 20 }  // Add & Double: this cell = sum of all values
+      // A Hudson River lands as one of three kinds (its colour shows which):
+      hudsonEffects: [
+        { id: 'DOUBLE',  w: 33 }, // BLUE Hudson: x2 every credit value on the board
+        { id: 'UPGRADE', w: 52 }, // SILVER Hudson: spins a wheel; the amount is added to every value
+        { id: 'COLLECT', w: 15 }  // GOLD Hudson: collects every value on the board now (they stay)
       ],
-      goldJackpot: [         // Golden Hudson: WIN ALL + one jackpot
+      upgradeWheel: [        // Silver Hudson wheel: x bet added to every credit value
+        { x: 1, w: 44 }, { x: 2, w: 31 }, { x: 3, w: 12 }, { x: 5, w: 8 }, { x: 10, w: 4 }, { x: 25, w: 1 }
+      ],
+      goldJackpot: [         // Jackpot Hudson: WIN ALL + one jackpot
         { jp: 'MAXI', w: 72 }, { jp: 'MAJOR', w: 27 }, { jp: 'GRAND', w: 1 }
       ],
       fullBoardJackpot: 'GRAND', // full board = HERO + engines restart, fly-away
@@ -246,8 +248,8 @@
      * RTP. Enhanced: starts with more planes, Hudson odds multiplied. */
     bonusBuy: [
       { id: 'FREE',     name: 'Cleared for Takeoff',   desc: '8 free spins with expanding x2 wilds.', reelSet: 'freeBuy', priceX: 25 },
-      { id: 'GLIDE',    name: 'Bird Strike',          desc: 'Glide feature with 7 planes locked.', startPlanes: 7, hudsonBoost: 1.07, priceX: 50 },
-      { id: 'ENHANCED', name: 'Bird Strike: Enhanced', desc: 'Glide with 8 planes locked and 3.3x Hudson River odds.', startPlanes: 8, hudsonBoost: 3.28, priceX: 100 }
+      { id: 'GLIDE',    name: 'Bird Strike',          desc: 'Glide feature with 7 planes locked.', startPlanes: 7, hudsonBoost: 1.05, priceX: 50 },
+      { id: 'ENHANCED', name: 'Bird Strike: Enhanced', desc: 'Glide with 8 planes locked and 3.4x Hudson River odds.', startPlanes: 8, hudsonBoost: 3.36, priceX: 100 }
     ],
     // Buy stakes: the bought feature plays at this many times your bet, so
     // at a $1 bet the prices read $25 / $50 / $100, then x2, x3...

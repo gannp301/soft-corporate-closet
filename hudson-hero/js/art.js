@@ -52,6 +52,8 @@
     lg('c-sky-glass', [[0, '#7cc6ff'], [1, '#2d6fc0']]) +
     lg('c-ground', [[0, '#b0703a'], [1, '#6a3c19']]) +
     lg('c-dark', [[0, '#3a4256'], [1, '#0e1220']]) +
+    lg('c-silverw', [[0, '#ffffff'], [0.4, '#b9c5d6'], [1, '#3c4659']]) +
+    lg('c-ruby', [[0, '#ff9ab8'], [0.45, '#c4234f'], [1, '#4a0618']]) +
     // Panels (jewel tones, lit from above)
     rg('p-sapphire', [[0, '#2f63b4'], [0.6, '#132d66'], [1, '#071431']]) +
     rg('p-crimson', [[0, '#b8442f'], [0.6, '#5c1820'], [1, '#26080e']]) +
@@ -64,6 +66,8 @@
     rg('p-red', [[0, '#dc4f3d'], [0.6, '#6e1515'], [1, '#2b0505']]) +
     rg('p-alert', [[0, '#ff7a3d'], [0.6, '#a3201a'], [1, '#3a0606']]) +
     rg('p-green', [[0, '#48cb7c'], [0.6, '#14603a'], [1, '#05291a']]) +
+    rg('p-silver', [[0, '#f2f6fb'], [0.55, '#8693a9'], [1, '#262e3e']]) +
+    rg('p-blue', [[0, '#4f9bff'], [0.6, '#123f8f'], [1, '#04153a']]) +
     rg('vignette', [[0.55, '#000', 0], [1, '#000', 0.5]], 0.5, 0.5, 0.72) +
     rg('glint', [[0, '#fff', 0.95], [1, '#fff', 0]], 0.5, 0.5, 0.5) +
     rg('shadow', [[0, '#000', 0.5], [1, '#000', 0]], 0.5, 0.5, 0.5) +
@@ -79,7 +83,16 @@
   var TILES = {
     low: ['p-sapphire', 'm-silver'], high: ['p-crimson', 'm-gold'], wild: ['p-violet', 'm-gold'], sky: ['p-sky', 'm-silver'],
     navy: ['p-navy', 'm-silver'], rose: ['p-rose', 'm-gold'], teal: ['p-teal', 'm-silver'], gold: ['p-gold', 'm-gold'],
-    red: ['p-red', 'm-gold'], green: ['p-green', 'm-silver'], alert: ['p-alert', 'm-silver']
+    red: ['p-red', 'm-gold'], green: ['p-green', 'm-silver'], alert: ['p-alert', 'm-silver'],
+    blue: ['p-blue', 'm-silver'], silver: ['p-silver', 'm-silver']
+  };
+  // The three Hudson Rivers: each kind has its own colours, so you can tell
+  // them apart the moment one lands.
+  var HUD_LOOK = {
+    DOUBLE:  { tile: 'blue',   sky: 'url(#c-dusk)', city: '#14254a', water: 'url(#c-water)',   label: 'x2',      size: 13,  pill: '#0b3d8a', pillEdge: 'm-silver', ink: '#ffffff' },
+    UPGRADE: { tile: 'silver', sky: '#8a98b0',      city: '#3a4560', water: 'url(#c-silverw)', label: 'UPGRADE', size: 9.6, pill: '#2b3446', pillEdge: 'm-silver', ink: '#ffffff' },
+    COLLECT: { tile: 'gold',   sky: '#ffe7a0',      city: '#6a3a08', water: 'url(#c-gold)',    label: 'COLLECT', size: 9.6, pill: '#4a2a04', pillEdge: 'm-gold',   ink: '#ffe58a' },
+    '':      { tile: 'teal',   sky: 'url(#c-dusk)', city: '#1d2a4a', water: 'url(#c-water)',   label: 'HUDSON',  size: 9.6, pill: '#06091a', pillEdge: 'm-silver', ink: '#e9f7ff' }
   };
   function tile(kind) {
     var t = TILES[kind];
@@ -403,27 +416,29 @@
         '<g clip-path="url(#c-tile)"><g transform="translate(50 42) scale(.86)">' + bust() + '</g></g>' +
         plaque(74, 66, 15) + txt('COLLECT', 85.5, 11), 'sym-sully');
     },
-    // [ART PLACEHOLDER] The Hudson at dusk: skyline, river, rescue boat.
+    // [ART PLACEHOLDER] The Hudson: skyline, river, rescue boat. Blue x2,
+    // Silver UPGRADE, Gold COLLECT (cell.effect).
     HUDSON: function (cell, fmt) {
-      var eff = cell && cell.effect ? { DOUBLE: 'x2', UPGRADE: 'UPGRADE', ADD: 'ADD' }[cell.effect] : 'HUDSON';
+      var L = HUD_LOOK[(cell && cell.effect) || ''] || HUD_LOOK[''], lab = L.label, pw = lab.length * (L.size * 0.72) + 12;
       var val = cell && cell.value && !cell.bare ? fmt(cell.value) : '';
-      return svg(tile('teal') +
-        '<g clip-path="url(#c-tile)"><rect x="5" y="5" width="90" height="50" fill="url(#c-dusk)" fill-opacity=".6"/></g>' +
-        skyline('#1d2a4a', 52) + water(52, 'url(#c-water)') +
+      return svg(tile(L.tile) +
+        '<g clip-path="url(#c-tile)"><rect x="5" y="5" width="90" height="50" fill="' + L.sky + '" fill-opacity=".6"/></g>' +
+        skyline(L.city, 52) + water(52, L.water) +
         '<path d="M58 60 L80 60 L76 66 L62 66Z" fill="url(#c-white)"' + INK + '/><rect x="64" y="54" width="9" height="6" rx="1" fill="url(#c-white)"' + INK + '/>' +
         '<path d="M60 63 H78" stroke="#c8282f" stroke-width="1.4"/>' +
-        '<rect x="' + (50 - eff.length * 3.6 - 6) + '" y="10" width="' + (eff.length * 7.2 + 12) + '" height="13" rx="6.5" fill="#06091a" fill-opacity=".7" stroke="url(#m-silver)" stroke-width=".9"/>' +
-        '<text x="50" y="19.8" text-anchor="middle" font-size="9.6" font-weight="800" letter-spacing=".04em" fill="#e9f7ff">' + eff + '</text>' +
+        '<rect x="' + (50 - pw / 2).toFixed(1) + '" y="' + (L.size > 10 ? 8 : 10) + '" width="' + pw.toFixed(1) + '" height="' + (L.size > 10 ? 16 : 13) + '" rx="' + (L.size > 10 ? 8 : 6.5) + '" fill="' + L.pill + '" fill-opacity=".85" stroke="url(#' + L.pillEdge + ')" stroke-width="1.1"/>' +
+        '<text x="50" y="' + (L.size > 10 ? 20.6 : 19.8) + '" text-anchor="middle" font-size="' + L.size + '" font-weight="900" letter-spacing=".04em" fill="' + L.ink + '">' + lab + '</text>' +
         (cell && cell.bare ? '' : val ? txt(val, 88, val.length > 7 ? 13 : 16, 'url(#t-gold)') : txt('RIVER', 88, 12, 'url(#t-white)', 50, '#06313d')), 'sym-hudson');
     },
-    // [ART PLACEHOLDER] The river turned gold at sunset. WIN ALL.
+    // [ART PLACEHOLDER] The river turned ruby: WIN ALL plus a jackpot.
     GOLD: function () {
-      return svg(tile('gold') +
-        '<circle cx="50" cy="44" r="16" fill="url(#glow-gold)"/>' +
-        skyline('#6a3a08', 50) + water(50, 'url(#c-gold)') +
-        glint(18, 22, 5) + glint(82, 24, 6) + glint(66, 14, 3.5) +
+      return svg(tile('rose') +
+        '<circle cx="50" cy="44" r="17" fill="url(#glow-gold)" opacity=".8"/>' +
+        skyline('#4a0a22', 50) + water(50, 'url(#c-ruby)') +
+        '<path d="M50 30 L58 38 L50 50 L42 38Z" fill="#ff5f8f" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><path d="M42 38 H58 M50 30 L47 38 L50 50 L53 38Z" stroke="#fff" stroke-opacity=".7" stroke-width=".8" fill="none"/>' +
+        glint(18, 22, 5) + glint(82, 24, 6) +
         plaque(62, 72, 20) + txt('WIN ALL', 77, 15) +
-        txt('GOLDEN', 24, 9.5, 'url(#t-white)', 50, '#5a3304'), 'sym-gold');
+        txt('JACKPOT', 22, 9.5, 'url(#t-white)', 50, '#4a0a22'), 'sym-gold');
     },
     // [ART PLACEHOLDER] Pilot headset keying the radio: "Mayday, mayday,
     // mayday" (15:27:32). Resets Glide respins.
@@ -710,7 +725,7 @@
     jobs.push(rasterize('PLANE', 'PLANE', { bare: true }));
     Object.keys(BAND).forEach(function (k) { jobs.push(rasterize('GOOSE:' + k, 'GOOSE', { color: k })); });
     Object.keys(root.HH_CONFIG.jackpots).forEach(function (j) { jobs.push(rasterize('PLANE:' + j, 'PLANE', { jp: j })); });
-    ['DOUBLE', 'UPGRADE', 'ADD', ''].forEach(function (e) {
+    ['DOUBLE', 'UPGRADE', 'COLLECT', ''].forEach(function (e) {
       jobs.push(rasterize('HUDSON:' + e, 'HUDSON', { effect: e || undefined }));
       jobs.push(rasterize('HUDSON:' + e + ':v', 'HUDSON', { effect: e || undefined, value: 1, bare: true }));
     });

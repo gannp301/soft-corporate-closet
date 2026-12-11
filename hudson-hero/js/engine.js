@@ -78,6 +78,7 @@
   var SILENCE_TABLE = tableFromList(CONFIG.silencePays.prizes, function (e) { return e.x; });
   var HUDSON_TABLE = tableFromList(CONFIG.glide.hudsonEffects, function (e) { return e.id; });
   var GOLD_TABLE = tableFromList(CONFIG.glide.goldJackpot, function (e) { return e.jp; });
+  var UPGRADE_TABLE = tableFromList(CONFIG.glide.upgradeWheel, function (e) { return e.x; });
   var FL = CONFIG.flock, MG = CONFIG.miniGames;
   var COLOR_TABLE = table(FL.order.reduce(function (o, k) { o[k] = FL.colors[k].w; return o; }, {}));
   var TIP_TABLE = tableFromList(FL.tipGames, function (e) { return e.n; });
@@ -281,6 +282,7 @@
       landBoost: 1,        // debug/test only; always 1 in play
       script: null,        // TEST LAB ONLY: forced landings per respin (see glideStep)
       winAllX: 0,
+      collectX: 0,         // Gold Hudson collects, paid as they happen
       jackpots: [],        // jackpots awarded during the feature [{tier, x}]
       respinCount: 0,
       done: false,
@@ -293,11 +295,6 @@
     return st.cells.reduce(function (s, c) { return s + (c && !c.jp ? c.value : 0); }, 0);
   }
   function capX(x) { return Math.min(x, CONFIG.maxCellX); }
-  function upgrade(x) {
-    var L = CONFIG.upgradeLadder;
-    for (var i = 0; i < L.length; i++) if (L[i] > x) return L[i];
-    return capX(x * 2);
-  }
 
   // One respin. Returns the events, in order, for the UI to animate.
   function glideStep(st, ctx) {
@@ -317,14 +314,14 @@
         if (f.type === 'PLANE') {
           st.cells[f.idx] = { type: 'PLANE', value: f.jp ? 0 : f.value, jp: f.jp || null };
           ev.landed.push(f.idx);
-        } else st.cells[f.idx] = { type: f.type, value: 0, jp: null, pending: true, forceEffect: f.effect, forceValue: f.value, forceTier: f.tier };
+        } else st.cells[f.idx] = { type: f.type, value: 0, jp: null, pending: true, effect: f.type === 'HUDSON' ? f.effect : undefined, forceValue: f.value, forceTier: f.tier, forceAdd: f.add };
       });
     }
     for (var i = 0; i < CELLS && !st.script; i++) {
       if (st.cells[i]) continue;
       var r = rng();
       if (r < pg) st.cells[i] = { type: 'GOLD', value: 0, jp: null, pending: true };
-      else if (r < pg + ph) st.cells[i] = { type: 'HUDSON', value: 0, jp: null, pending: true };
+      else if (r < pg + ph) st.cells[i] = { type: 'HUDSON', value: 0, jp: null, pending: true, effect: pick(HUDSON_TABLE, rng) }; // its colour shows the kind as it lands
       else if (r < pg + ph + L.PLANE * st.landBoost) {
         var p = newPlane(PLANE_TABLES.glide, rng);
         st.cells[i] = { type: 'PLANE', value: p.value, jp: p.jp };
@@ -347,17 +344,20 @@
       ev.landed.push(i);
       if (c.type === 'HUDSON') {
         c.value = c.forceValue != null ? c.forceValue : newPlane(PLANE_TABLES.glideNoJp, rng).value; // a rescue boat carries a value
-        var eff = c.forceEffect || pick(HUDSON_TABLE, rng);
+        var eff = c.effect || pick(HUDSON_TABLE, rng), extra = {};
         c.effect = eff;
-        if (eff === 'DOUBLE') {
+        if (eff === 'DOUBLE') {          // Blue: x2 every other credit value
           st.cells.forEach(function (o, j) { if (o && !o.jp && j !== i) o.value = capX(o.value * 2); });
-        } else if (eff === 'UPGRADE') {
-          st.cells.forEach(function (o, j) { if (o && !o.jp && j !== i) o.value = upgrade(o.value); });
-        } else if (eff === 'ADD') {
-          c.value = capX(creditSum(st)); // Add & Double: this river holds the whole board again
+        } else if (eff === 'UPGRADE') {  // Silver: the wheel's amount onto every other credit value
+          var add = c.forceAdd != null ? c.forceAdd : pick(UPGRADE_TABLE, rng);
+          extra.add = add;
+          st.cells.forEach(function (o, j) { if (o && !o.jp && j !== i) o.value = capX(o.value + add); });
+        } else if (eff === 'COLLECT') {  // Gold: every credit value on the board (its own too) pays now
+          extra.x = creditSum(st);
+          st.collectX += extra.x;
         }
         ev.effects.push({ idx: i, effect: eff });
-        ev.mods.push({ kind: 'hudson', idx: i, effect: eff, after: snapshot(st) });
+        ev.mods.push({ kind: 'hudson', idx: i, effect: eff, add: extra.add, x: extra.x, after: snapshot(st) });
       } else if (c.type === 'GOLD') {
         // WIN ALL: pays every visible credit value now, plus a jackpot.
         var all = creditSum(st);
@@ -394,8 +394,8 @@
     }
     var jpX = jps.reduce(function (s, j) { return s + j.x; }, 0);
     return {
-      creditsX: creditsX, winAllX: st.winAllX, jackpots: jps, jackpotX: jpX,
-      totalX: creditsX + st.winAllX + jpX, full: st.full, locked: lockedCount(st)
+      creditsX: creditsX, winAllX: st.winAllX, collectX: st.collectX, jackpots: jps, jackpotX: jpX,
+      totalX: creditsX + st.winAllX + st.collectX + jpX, full: st.full, locked: lockedCount(st)
     };
   }
 

@@ -383,6 +383,9 @@
     heart:     [0.60, 0.60, function () { kick(0, 0.9); kick(0.2, 0.6); }],
     riser:     [0.90, 0.45, function () { sweep(220, 880, 0.85, 'triangle', 0.4); whoosh(0.85, 300, 3000, 0.45); }],
     sputter:   [1.10, 0.55, function () { [0, 0.16, 0.38, 0.66].forEach(function (w, i) { thump(80 - i * 8, 0.6 - i * 0.1, w); }); sweep(140, 60, 0.9, 'sawtooth', 0.2); }],
+    // Hudson Rivers: a bright shot (blue x2), a silver spin-up, a gold rush.
+    zap:       [0.40, 0.50, function () { sweep(600, 2400, 0.12, 'triangle', 0.35); whoosh(0.25, 2000, 6000, 0.35); bell(1568, 0.3, 0.3, 0.06); }],
+    upgrade:   [0.90, 0.60, function () { bells([659, 880, 1047, 1319, 1760], 0.06, 0.45, 0.6); whoosh(0.4, 500, 3000, 0.3); }],
     reveal:    [1.20, 0.70, function () { whoosh(0.5, 400, 3500, 0.7); crash(0.3, 0.3); bells([784, 988, 1175, 1568], 0.07, 0.45, 0.9); }],
     captain:   [1.60, 0.75, function () { kick(0, 0.7); crash(0, 0.3); brass([55, 59, 62, 67], 0, 0.25, 0.1); brass([60, 64, 67, 72], 0.28, 0.9, 0.12); bells([1568, 2093], 0.1, 0.25, 0.9); }],
     miniWin:   [1.70, 0.70, function () { bells([523, 659, 784, 1047, 784, 1047, 1319], 0.1, 0.5, 0.9); }, true],
@@ -407,7 +410,7 @@
   var LOOP_NAMES = { engineLoop: 1, ambLoop: 1 };
   var MUSIC_LOOPS = { mBase: 1, mFree: 1, mGlide: 1, mBig: 1 };
   var MUSIC_KEYS = { base: 'mBase', free: 'mFree', glide: 'mGlide', big: 'mBig' };
-  var buffers = {}, wavUrls = {}, renderedCount = 0, renderFailed = false;
+  var buffers = {}, wavUrls = {}, renderedCount = 0, renderFailed = false, renderDone = false;
   var errors = [];   // last few playback errors, shown in Sound Check
   function logErr(where, e) {
     var m = where + ': ' + (e && (e.name || e.message) ? (e.name || '') + (e.message ? ' ' + e.message : '') : String(e));
@@ -468,11 +471,11 @@
   function renderAll() {
     if (!OAC) { renderFailed = true; return; }
     var names = Object.keys(CUES), i = 0;
-    (function next() { if (i < names.length) renderCue(names[i++]).then(next); })();
+    (function next() { if (i < names.length) renderCue(names[i++]).then(next); else renderDone = true; })();
   }
 
   // 16-bit mono WAV as a data: URI. Media copies run at 22.05 kHz to keep
-  // them small; built lazily the first time each cue plays.
+  // them small; built ahead of time in idle slices (prepMedia).
   function wavData(samples, rate) {
     var n = samples.length, ab = new ArrayBuffer(44 + n * 2), v = new DataView(ab);
     function w(o, str) { for (var i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); }
@@ -481,9 +484,25 @@
     v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
     w(36, 'data'); v.setUint32(40, n * 2, true);
     for (var i = 0; i < n; i++) { var x = Math.max(-1, Math.min(1, samples[i])); v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true); }
+    // data: URI, not blob: (sandboxed viewers refuse blob media). The cost
+    // of building it is paid ahead of time by prepMedia().
     var bytes = new Uint8Array(ab), bin = '', CH = 0x8000;
     for (var k = 0; k < bytes.length; k += CH) bin += String.fromCharCode.apply(null, bytes.subarray(k, k + CH));
     return 'data:audio/wav;base64,' + btoa(bin);
+  }
+  // Media mode: build every cue's WAV while the game is idle, one cue per
+  // idle slice, so no sound has to be encoded at the moment it plays.
+  var prepping = false;
+  function prepMedia() {
+    if (prepping) return; prepping = true;
+    var idle = root.requestIdleCallback || function (f) { return setTimeout(function () { f({ timeRemaining: function () { return 8; } }); }, 60); };
+    var names = Object.keys(CUES).sort(function (a, b) { return CUES[a][0] - CUES[b][0]; }); // short cues first
+    (function next() {
+      idle(function () {
+        while (names.length && (buffers[names[0]] || renderFailed || renderDone)) { var n = names.shift(); if (buffers[n]) { wavUrl(n); break; } }
+        if (names.length) next(); else prepping = false;
+      }, { timeout: 400 });
+    })();
   }
   function wavUrl(name) {
     if (wavUrls[name]) return wavUrls[name];
@@ -570,7 +589,7 @@
   }
 
   /* ------------------------------------------------ 'media' playback */
-  var pool = [], POOL = 10, loopEl = {}, rr = 0;
+  var pool = [], POOL = 14, loopEl = {}, rr = 0;
   function makeEl() {
     var a = document.createElement('audio');
     a.preload = 'auto'; a.setAttribute('playsinline', ''); a.setAttribute('x-webkit-airplay', 'deny');
@@ -604,13 +623,23 @@
   function allEls() { return pool.concat([loopEl.engineLoop, loopEl.ambLoop, loopEl.music, keepEl]).filter(Boolean); }
   function mplay(name, rate) {
     var url = wavUrl(name); if (!url) return;
-    var a = null, i;
-    for (i = 0; i < pool.length; i++) { var cand = pool[(rr + i) % pool.length]; if (cand._unlocked && (cand.paused || cand.ended)) { a = cand; break; } }
+    var a = null, i, cand;
+    // An idle element that already holds this cue just rewinds: no reload,
+    // so fast repeats (coin ticks under a count-up) cost almost nothing.
+    for (i = 0; i < pool.length; i++) { cand = pool[i]; if (cand._unlocked && cand._cue === name && (cand.paused || cand.ended)) { a = cand; break; } }
+    if (a) {
+      a.volume = volume; a.muted = muted; a.playbackRate = rate || 1;
+      try { a.currentTime = 0; } catch (e) {}
+      try { var p0 = a.play(); if (p0 && p0.catch) p0.catch(function (e) { logErr('audio element', e); }); } catch (e) { logErr('audio element', e); }
+      return;
+    }
+    for (i = 0; i < pool.length; i++) { cand = pool[(rr + i) % pool.length]; if (cand._unlocked && (cand.paused || cand.ended)) { a = cand; break; } }
     if (!a) { // all busy: cut off the shortest cue, never a long one if avoidable
       a = pool.reduce(function (best, el) { return (CUES[el._cue] ? CUES[el._cue][0] : 0) < (CUES[best._cue] ? CUES[best._cue][0] : 0) ? el : best; }, pool[0]);
     }
     rr = (rr + 1) % pool.length;
-    a._cue = name; a.loop = false; a.src = url;
+    a.loop = false;
+    if (a._cue !== name || a.src !== url) { a._cue = name; a.src = url; } else { try { a.currentTime = 0; } catch (e) {} }
     a.volume = volume; a.muted = muted;
     a.preservesPitch = a.mozPreservesPitch = a.webkitPreservesPitch = false;
     a.playbackRate = rate || 1;
@@ -650,6 +679,7 @@
     if (mode === 'media') { mloop('engineLoop', false); mloop('ambLoop', false); }
     if (mode === 'media') mMusic(null);
     mode = m;
+    if (m === 'media') prepMedia();
     applyLoops(0.3); applyMusic(0.3);
   }
   function decideMode() {
@@ -752,7 +782,7 @@
     coin: cue('coin'), clock: cue('clock'), bell: cue('bell'),
     chirp: cue('chirp'), flockFull: cue('flockFull'), flyby: cue('flyby'), scatter: cue('scatter'),
     wheelTick: cue('wheelTick'), cardFlip: cue('cardFlip'), ferryStep: cue('ferryStep'), miniWin: cue('miniWin'),
-    drumroll: cue('drumroll'), boom: cue('boom'), deflate: cue('deflate'), captain: cue('captain'), jetpass: cue('jetpass'), catchCoins: cue('catch'), cutin: cue('cutin'), pa: cue('pa'), rev: cue('rev'), heart: cue('heart'), riser: cue('riser'), sputter: cue('sputter'), reveal: cue('reveal'),
+    drumroll: cue('drumroll'), boom: cue('boom'), deflate: cue('deflate'), captain: cue('captain'), jetpass: cue('jetpass'), catchCoins: cue('catch'), cutin: cue('cutin'), pa: cue('pa'), rev: cue('rev'), heart: cue('heart'), riser: cue('riser'), sputter: cue('sputter'), reveal: cue('reveal'), zap: cue('zap'), upgrade: cue('upgrade'),
     // A coin chime that climbs a semitone each step (Glide collect).
     coinStep: function (n) { play('coin', Math.pow(2, Math.min(n, 18) / 12)); },
     land: function (n) { play(n >= 3 ? 'land3' : n === 2 ? 'land2' : 'land1'); },

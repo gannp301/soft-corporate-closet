@@ -74,10 +74,10 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 @keyframes cloudDrift { from { transform: translateX(-30vw); } to { transform: translateX(110vw); } }
 .bg-skyline { position: absolute; left: 0; right: 0; bottom: 30%; height: 22%; opacity: .9; transition: transform 1.2s ease; }
 .bg-skyline-svg { width: 100%; height: 100%; display: block; }
-.bg-river { position: absolute; left: 0; right: 0; bottom: 0; height: 30%; background: linear-gradient(180deg, #557d97 0%, #1c4a66 40%, #0c2233 100%); transition: height 1.2s ease; }
-.bg-river::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(180deg, rgba(255,255,255,.07) 0 2px, transparent 2px 14px); animation: ripple 5s linear infinite; }
+.bg-river { position: absolute; left: 0; right: 0; bottom: 0; height: 30%; overflow: hidden; background: linear-gradient(180deg, #557d97 0%, #1c4a66 40%, #0c2233 100%); transition: height 1.2s ease; }
+.bg-river::after { content: ""; position: absolute; inset: -28px 0 0 0; will-change: transform; background: repeating-linear-gradient(180deg, rgba(255,255,255,.07) 0 2px, transparent 2px 14px); animation: ripple 5s linear infinite; }
 .bg-shade { position: absolute; inset: 0; background: radial-gradient(80% 70% at 50% 50%, rgba(4,8,18,.15), rgba(4,8,18,.75)); }
-@keyframes ripple { to { background-position: 0 28px; } }
+@keyframes ripple { to { transform: translateY(28px); } }
 .stage.glide .bg-river { height: 48%; }
 .stage.glide .bg-skyline { transform: translateY(18%); }
 .stage.silent .bg { filter: saturate(.3) brightness(.55); }
@@ -105,9 +105,10 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .phase span.on .pi { background: #2a1b03; border-color: #fff3c4; color: var(--gold-2); box-shadow: 0 0 10px rgba(255,224,138,.8); animation: piPulse 1.6s ease-in-out infinite; }
 @keyframes phOn { 0% { transform: scale(1.3); box-shadow: 0 0 30px #fff3c4; } }
 @keyframes piPulse { 50% { transform: scale(1.12); } }
-.phase span.alert { background: linear-gradient(180deg, #ff8a80, #e0362c 55%, #8e1610); color: #fff; box-shadow: 0 0 18px rgba(255,81,72,.8); animation: phAlert .5s ease-in-out infinite alternate; }
+.phase span.alert { position: relative; background: linear-gradient(180deg, #ff8a80, #e0362c 55%, #8e1610); color: #fff; box-shadow: 0 0 6px rgba(255,81,72,.5); }
+.phase span.alert::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 18px rgba(255,81,72,.85); pointer-events: none; animation: phAlert .5s ease-in-out infinite alternate; }
 .phase span.alert .pi { background: #3a0604; border-color: #ffd1cc; color: #fff; }
-@keyframes phAlert { to { box-shadow: 0 0 4px rgba(255,81,72,.4); } }
+@keyframes phAlert { to { opacity: .2; } }
 .readouts { display: flex; gap: 8px; font-family: var(--mono); }
 .readout { padding: 3px 9px; border-radius: 8px; background: linear-gradient(180deg, rgba(0,0,0,.78), rgba(6,16,30,.78)); border: 1px solid #2f4a72; color: var(--green); white-space: nowrap; text-shadow: 0 0 6px rgba(111,227,154,.55); box-shadow: inset 0 1px 6px rgba(0,0,0,.8); }
 .readout b { color: var(--mute); font-weight: 400; margin-right: 4px; }
@@ -117,7 +118,7 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .machine { position: relative; z-index: 2; width: var(--machine-w, 90%); aspect-ratio: 5 / 3; border-radius: 22px; padding: 1.4%; background: linear-gradient(180deg, #2a3a5a, #0c1426); border: 3px solid #b8892a; box-shadow: 0 0 0 2px #3a2a0c, 0 18px 60px rgba(0,0,0,.7), inset 0 0 30px rgba(0,0,0,.8); }
 .machine::after { content: ""; position: absolute; inset: 0; border-radius: 20px; pointer-events: none; background: linear-gradient(180deg, rgba(255,255,255,.10), transparent 18%, transparent 85%, rgba(255,255,255,.04)); }
 .machine::before { content: ""; position: absolute; inset: -11px; border-radius: 32px; border: 4px dotted #ffe08a; pointer-events: none; opacity: .75; filter: drop-shadow(0 0 3px rgba(255,200,80,.9)); animation: bulbs 1.4s ease-in-out infinite alternate; }
-@keyframes bulbs { to { opacity: .3; border-color: #fff6d0; } }
+@keyframes bulbs { to { opacity: .3; } }
 .stage.free .machine::before, .stage.glide .machine::before { animation-duration: .45s; }
 .reels, .glide-board { position: absolute; inset: 1.4%; display: grid; grid-template-columns: repeat(5, 1fr); gap: 1%; }
 .reel { position: relative; overflow: hidden; border-radius: 14px; background: linear-gradient(180deg, rgba(40,52,120,.92), rgba(22,28,78,.92)); box-shadow: inset 0 8px 14px rgba(0,0,0,.7), inset 0 -8px 14px rgba(0,0,0,.7); }
@@ -221,7 +222,12 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .silence .skip { pointer-events: auto; position: absolute; right: 16px; bottom: 16px; padding: 8px 16px; border-radius: 20px; border: 1px solid #3b4f73; background: rgba(5,10,20,.8); color: var(--mute); font-size: 13px; letter-spacing: .1em; }
 
 .sully { position: absolute; z-index: 31; bottom: 2%; left: 0; width: clamp(110px, 17vw, 220px); pointer-events: none; transform: translateX(-120%); }
-.sully .sully-svg { width: 100%; display: block; filter: drop-shadow(0 12px 18px rgba(0,0,0,.6)); }
+.sully { will-change: transform; }
+/* A soft shadow under his feet instead of a drop-shadow filter: a filter
+   on the animated figure would be repainted on every frame of the walk. */
+.sully .sully-svg { width: 100%; display: block; }
+.sully::after { content: ""; position: absolute; left: 18%; right: 18%; bottom: -1%; height: 4%; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.55), rgba(0,0,0,0)); z-index: -1; pointer-events: none; }
+.sully:not(.hero) .halo { animation: none !important; }
 /* Two poses: in profile while walking, facing the player when stopped
    (a quick squash on the turn). --wk is one stride, set from the pace. */
 .sully .pose-walk { display: none; }
@@ -262,6 +268,13 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .bubble { position: absolute; bottom: 92%; left: 60%; min-width: 150px; max-width: 260px; padding: 10px 14px; border-radius: 14px; background: #f7f9fc; color: #10192b; font-size: clamp(13px, 1.7vw, 18px); font-weight: 700; box-shadow: 0 8px 24px rgba(0,0,0,.5); opacity: 0; transform: translateY(8px); transition: opacity .3s, transform .3s; }
 .bubble::after { content: ""; position: absolute; left: 18px; bottom: -9px; border: 10px solid transparent; border-top-color: #f7f9fc; border-bottom: 0; }
 .bubble.show { opacity: 1; transform: none; }
+.bubble.left { left: auto; right: 60%; }
+.bubble.left::after { left: auto; right: 18px; }
+.bubble.mid { left: 50%; transform: translate(-50%, 8px); }
+.bubble.mid.show { transform: translate(-50%, 0); }
+.bubble.mid::after { left: 50%; margin-left: -10px; }
+/* No room beside a celebration: he stands behind its panel. */
+.sully.behind { z-index: 29; }
 .bubble .who { display: block; font-size: 10px; letter-spacing: .18em; color: #6a7a90; font-weight: 800; margin-bottom: 2px; }
 
 .title-card { --tc: #ffe08a; --tc-glow: rgba(242,199,92,.55); position: absolute; z-index: 27; left: 0; right: 0; top: 42%; transform: translateY(-50%); text-align: center; pointer-events: none; padding: clamp(12px, 2.4vh, 24px) 3% clamp(14px, 2.8vh, 28px); overflow: hidden;
@@ -347,8 +360,8 @@ table.kv tr.on td { color: var(--gold-2); font-weight: 800; }
 .smeter b { color: #9fd8ff; font-weight: 700; font-size: .85em; }
 .smeter .track { position: relative; flex: 1; height: 14px; border-radius: 8px; background: #0a1224; border: 1px solid #2c3d5c; overflow: visible; min-width: 60px; }
 .smeter u { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 8px; overflow: hidden; background: linear-gradient(90deg, #2a6fb8, #7fd1ff 60%, #f2c75c); box-shadow: 0 0 10px rgba(127,209,255,.6); }
-.smeter u::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,.65) 45%, transparent 70%); background-size: 200% 100%; animation: shimmer 2.2s linear infinite; }
-@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.smeter u::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,.65) 45%, transparent 70%); animation: shimmer 2.2s linear infinite; }
+@keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 .smeter .ticks { position: absolute; inset: 0; border-radius: 8px; background: repeating-linear-gradient(90deg, transparent 0, transparent calc(100% / 23 - 1px), rgba(3,8,18,.85) calc(100% / 23 - 1px), rgba(3,8,18,.85) calc(100% / 23)); pointer-events: none; }
 .smeter .jet { position: absolute; top: 50%; left: 0; width: 26px; height: 12px; transform: translate(-50%, -50%); filter: drop-shadow(0 0 4px #7fd1ff); }
 .smeter .jet svg { width: 100%; height: 100%; display: block; }
@@ -380,8 +393,11 @@ table.kv tr.on td { color: var(--gold-2); font-weight: 800; }
 .btn.gold { background: linear-gradient(180deg, #f2c75c, #b9821f); color: #2a1b03; border-color: #ffe08a; }
 .btn.on { border-color: var(--green); color: var(--green); }
 .spin-btn { width: clamp(74px, 8.6vw, 100px); height: clamp(74px, 8.6vw, 100px); border-radius: 50%; border: 3px solid #fff0b8; background: radial-gradient(circle at 38% 30%, #fffbe6 0%, #ffe9a3 18%, #f2c75c 46%, #b07a16 78%, #6e4508 100%); color: #2a1b03; font-weight: 900; font-size: clamp(15px, 1.7vw, 20px); letter-spacing: .12em; text-shadow: 0 1px 0 rgba(255,255,255,.55); box-shadow: inset 0 -6px 12px rgba(90,55,5,.55), inset 0 4px 8px rgba(255,255,255,.6), 0 6px 18px rgba(0,0,0,.6); transition: transform .1s; }
-.spin-btn:not(.busy):not(.auto):not(:disabled) { animation: spinIdle 2.6s ease-in-out infinite; }
-@keyframes spinIdle { 50% { box-shadow: inset 0 -6px 12px rgba(90,55,5,.55), inset 0 4px 8px rgba(255,255,255,.6), 0 6px 18px rgba(0,0,0,.6), 0 0 34px rgba(255,214,110,.75); } }
+/* Idle glow: an opacity pulse on a halo (a box-shadow animation would
+   repaint the button on every frame). */
+.spin-btn::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; box-shadow: 0 0 34px rgba(255,214,110,.75); opacity: 0; pointer-events: none; }
+.spin-btn:not(.busy):not(.auto):not(:disabled)::after { animation: spinGlow 2.6s ease-in-out infinite; }
+@keyframes spinGlow { 50% { opacity: 1; } }
 .spin-btn:active:not(:disabled) { transform: scale(.95); }
 .spin-btn.busy { background: radial-gradient(circle at 38% 30%, #d9e6f7, #8aa3c4 30%, #4b6a8f 60%, #1b2847 100%); color: #f2f6fc; border-color: #c4d3e6; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
 .spin-btn.auto { background: radial-gradient(circle at 38% 30%, #e6fff0, #a6f0c3 25%, #3cba6e 55%, #145a32 100%); }
@@ -573,18 +589,21 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
 .flk.gold { --c: #f2b93a; --c2: #ffe58a; }
 .flk .birds { position: absolute; inset: 0 10px 4px 30px; }
 .flk .birds i { position: absolute; transform: translate(-50%, -50%); opacity: .22; filter: brightness(.15) saturate(0); transition: opacity .35s, filter .35s; }
-.flk .birds i.on { opacity: 1; filter: drop-shadow(0 0 3px var(--c2)) drop-shadow(0 1px 1px rgba(0,0,0,.7)); animation: fbBob 1.6s ease-in-out infinite alternate; }
+.flk .birds i.on { opacity: 1; filter: drop-shadow(0 0 3px var(--c2)) drop-shadow(0 1px 1px rgba(0,0,0,.7)); animation: fbBob 1.6s ease-in-out infinite alternate; will-change: translate; }
 .flk .birds i:not(.on) .w { animation: none; }
 .flk .fb { display: block; width: clamp(13px, 2.7vh, 23px); height: auto; filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
+/* Wings: flying birds always flap; in the flock panels they glide and
+   only flap as the flock warms up (a flapping SVG repaints every frame). */
 .fb .w { transform-origin: 0 0; transform-box: fill-box; animation: fbFlap .36s ease-in-out infinite alternate; }
+.flk .birds i .w { animation: none; }
+.flk.warm .birds i.on .w, .flk .birds i.on.new .w { animation: fbFlap .36s ease-in-out infinite alternate; }
 @keyframes fbFlap { to { transform: scaleY(-.55); } }
-@keyframes fbBob { to { margin-top: -2px; } }
+@keyframes fbBob { to { translate: 0 -2px; } }
 .flk .lbl { display: flex; align-items: center; justify-content: center; margin-top: 3px; font-size: clamp(8px, 1.3vh, 11px); letter-spacing: .14em; color: var(--c2); white-space: nowrap; overflow: hidden; }
 .flk .lbl b { padding: 1px 9px; border-radius: 9px; background: rgba(3,8,18,.7); border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); text-shadow: 0 0 6px var(--c); overflow: hidden; text-overflow: ellipsis; }
 .flk .lbl svg { flex: none; }
 .flk.warm .sky { box-shadow: inset 0 0 12px rgba(0,0,0,.5), 0 0 10px var(--c); }
-.flk.hot .sky { animation: flkHot .8s ease-in-out infinite alternate; }
-@keyframes flkHot { to { box-shadow: inset 0 0 14px var(--c), 0 0 18px var(--c2); } }
+.flk.hot .sky { box-shadow: inset 0 0 14px var(--c), 0 0 16px var(--c2); }
 .flk.gain .sky { animation: flkGain .45s ease; }
 @keyframes flkGain { 40% { transform: scale(1.06); box-shadow: 0 0 18px var(--c2); } }
 .flk.full .sky { animation: flkFull .3s ease-in-out infinite alternate; }
@@ -602,7 +621,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
 .flythru.on { opacity: 1; background: radial-gradient(ellipse at 50% 45%, rgba(10,20,40,.15), rgba(4,8,16,.6)); }
 .fb-bird { position: absolute; transform: translate(-50%, -50%); animation: fbDrift 2.6s ease-in-out infinite alternate; }
 .fb-bird.scatter { animation: fbScatter .9s ease-in forwards; }
-@keyframes fbDrift { to { margin-left: -18px; margin-top: 6px; } }
+@keyframes fbDrift { to { translate: -18px 6px; } }
 @keyframes fbScatter { to { transform: translate(calc(-50% + var(--sx)), calc(-50% + var(--sy))) rotate(-25deg) scale(.6); opacity: 0; } }
 .fb-plane { position: absolute; left: 0; z-index: 2; filter: drop-shadow(0 12px 14px rgba(0,0,0,.5)); }
 .fb-plane svg { display: block; }
@@ -740,13 +759,17 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
 /* ---- Rescue Wheel: life ring with chasing lights */
 .wheel-wrap { position: relative; height: 100%; aspect-ratio: 1; flex: none; }
 .wheel-rays { position: absolute; inset: -12%; border-radius: 50%; background: repeating-conic-gradient(rgba(212,220,234,.16) 0 9deg, transparent 9deg 24deg); -webkit-mask: radial-gradient(circle, #000 35%, transparent 70%); mask: radial-gradient(circle, #000 35%, transparent 70%); animation: haloSpin 14s linear infinite; }
-.wheel { position: relative; width: 100%; height: 100%; display: block; filter: drop-shadow(0 10px 18px rgba(0,0,0,.65)); }
-.wheel .bulb { fill: #ffe08a; animation: bulbA 1s steps(1) infinite; }
+.wheel { position: relative; width: 100%; height: 100%; display: block; border-radius: 50%; box-shadow: 0 10px 22px rgba(0,0,0,.6); }
+.wheel > svg, .wh-rot { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.wh-rot { will-change: transform; }
+.wh-rot svg { width: 100%; height: 100%; display: block; }
+.wh-hub { pointer-events: none; }
+.wheel .bulb { fill: #ffe08a; stroke: #fff6d0; stroke-width: 1; animation: bulbA 1s steps(1) infinite; }
 .wheel .bulb.b1 { animation-name: bulbB; }
 .wheel.fast .bulb { animation-duration: .22s; }
 .wheel.stopped .bulb { animation: bulbWin .3s steps(1) infinite; }
-@keyframes bulbA { 0% { fill: #ffe08a; filter: drop-shadow(0 0 4px #ffd24d); } 50% { fill: #5a4a20; filter: none; } }
-@keyframes bulbB { 0% { fill: #5a4a20; filter: none; } 50% { fill: #ffe08a; filter: drop-shadow(0 0 4px #ffd24d); } }
+@keyframes bulbA { 0% { opacity: 1; } 50% { opacity: .22; } }
+@keyframes bulbB { 0% { opacity: .22; } 50% { opacity: 1; } }
 @keyframes bulbWin { 0% { fill: #fff; } 50% { fill: #ffd24d; } }
 .wh-hit { fill: #fff; fill-opacity: 0; stroke: #fff; stroke-width: 0; }
 .wheel.stopped .wh-hit { animation: whHit .5s ease-in-out 5 alternate; stroke-width: 3; }
@@ -781,15 +804,16 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
 .pcard.peek { animation: pcPeek .12s ease-in-out infinite alternate; z-index: 2; }
 @keyframes pcPeek { from { transform: translateY(-6px) rotate(-2.5deg) scale(1.06); } to { transform: translateY(-6px) rotate(2.5deg) scale(1.06); } }
 .pc-face { transform: rotateY(180deg); border: 2px solid #fff; color: #fff; text-align: center; padding: 4%; }
-.pc-face b { font-size: clamp(8px, min(4.4cqh, 2.6cqw), 19px); font-weight: 900; line-height: 1.05; letter-spacing: .03em; text-shadow: 0 2px 0 rgba(0,0,0,.4); }
+.pc-face b { max-width: 100%; overflow-wrap: normal; word-break: keep-all; font-size: clamp(8px, min(4.4cqh, 2.6cqw), 19px); font-weight: 900; line-height: 1.05; letter-spacing: .03em; text-shadow: 0 2px 0 rgba(0,0,0,.4); }
 .pc-face small { font-size: clamp(6px, min(2.4cqh, 1.8cqw), 11px); font-weight: 800; letter-spacing: .16em; opacity: .85; }
 .pc-gem { width: 22%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, rgba(255,255,255,.2) 60%); box-shadow: 0 0 10px rgba(255,255,255,.7); }
 .pcard.t-mini .pc-face { background: linear-gradient(160deg, #3f7fd8, #12306a); border-color: #9fd6ff; }
 .pcard.t-minor .pc-face { background: linear-gradient(160deg, #7b4fd0, #2c1660); border-color: #cdb6ff; }
 .pcard.t-maxi .pc-face { background: linear-gradient(160deg, #d23f6a, #5a0d24); border-color: #ffb3c8; }
 .pcard.t-major .pc-face { background: linear-gradient(160deg, #f6d264, #8a5c10); border-color: #fff0b8; color: #2a1b03; }
-.pcard.hot .pc-face { animation: pcHot .55s ease-in-out infinite alternate; }
-@keyframes pcHot { to { box-shadow: 0 0 18px 2px #fff; filter: brightness(1.25); } }
+.pcard.hot .pc-face { box-shadow: 0 0 14px 2px rgba(255,255,255,.8); }
+.pcard.hot .pc-face::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 18px 5px #fff; pointer-events: none; animation: pcHot .55s ease-in-out infinite alternate; }
+@keyframes pcHot { from { opacity: .1; } to { opacity: 1; } }
 .pcard.win { z-index: 2; animation: winPulse .9s ease-in-out infinite; }
 .pcard.win .pc-face { box-shadow: 0 0 24px 4px var(--gold-2); }
 .pcard.dim { opacity: .38; }
@@ -840,12 +864,16 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
 .howto .hflock { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .howto .hflock svg { width: 34px; height: auto; }
 .howto .hflock svg:nth-child(2) { margin-left: 26px; }
+.howto .htri { display: flex; align-items: center; justify-content: center; }
+.howto .htri svg { width: 38px; height: 38px; margin: 0 -5px; }
+.howto .htri svg:nth-child(2) { width: 46px; height: 46px; position: relative; z-index: 1; }
+.howto.ticker .htri svg { width: 16px; height: 16px; margin: 0 -3px; } .howto.ticker .htri svg:nth-child(2) { width: 19px; height: 19px; }
 .howto .hclock { position: relative; display: grid; place-items: center; width: 62px; height: 62px; border-radius: 50%; border: 3px solid #7fd1ff; background: radial-gradient(circle at 40% 35%, #1d3a66, #050b18); color: #fff; font-family: var(--mono); font-weight: 800; font-size: 18px; box-shadow: 0 0 14px rgba(127,209,255,.55); }
 .howto .hclock.m { border-color: var(--gold); color: var(--gold-2); font-size: 24px; box-shadow: 0 0 14px rgba(242,199,92,.55); }
 .howto .hclock.m::after { content: "FREE GAMES"; position: absolute; left: -10px; right: -10px; bottom: -14px; text-align: center; font-size: 8px; letter-spacing: .2em; color: var(--gold-2); }
-.howto .htxt b { display: block; font-size: 13px; font-weight: 900; letter-spacing: .12em; color: #fff; }
+.howto .htxt > b { display: block; font-size: 13px; font-weight: 900; letter-spacing: .12em; color: #fff; }
 .howto .htxt p { margin: 3px 0 0; font-size: 12px; line-height: 1.35; color: #c8d5e6; }
-.howto .htxt p b { display: inline; font-size: inherit; letter-spacing: 0; color: var(--gold-2); }
+.howto .htxt p b { display: inline; font-size: inherit; font-weight: 800; letter-spacing: 0; margin: 0; color: var(--gold-2); }
 .howto .hfoot { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .howto .hdots { display: flex; gap: 3px; flex-wrap: wrap; }
 .howto .hdots i { width: 6px; height: 6px; border-radius: 50%; background: #34496e; }
@@ -861,7 +889,9 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
 .howto.ticker .hclock { width: 26px; height: 26px; font-size: 8px; border-width: 2px; }
 .howto.ticker .hclock.m { font-size: 11px; } .howto.ticker .hclock.m::after { display: none; }
 .howto.ticker .htxt { min-width: 0; }
-.howto.ticker .htxt b { display: inline; font-size: 10px; margin-right: 5px; color: var(--gold-2); }
+/* Only the title (the direct child) gets the separator gap; bold words
+   inside the sentence sit flush with their punctuation. */
+.howto.ticker .htxt > b { display: inline; font-size: 10px; letter-spacing: .08em; margin-right: .4em; color: var(--gold-2); }
 .howto.ticker .htxt p { display: inline; font-size: 10.5px; }
 .howto.ticker .htxt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.25; }
 /* Fixed height whatever the tip (one or two lines), so the screen never shifts. */
@@ -1146,7 +1176,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
 .respin-call.last b { color: #ffd27a; text-shadow: 0 0 44px #ff9a3c, 0 8px 0 rgba(0,0,0,.4); }
 @keyframes rcall { 0% { opacity: 0; transform: scale(1.8); } 18% { opacity: 1; transform: scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: scale(.9); } }
 .glide-board.scan::after { content: ""; position: absolute; top: -2%; bottom: -2%; width: 22%; left: -22%; pointer-events: none; z-index: 3; background: linear-gradient(90deg, transparent, rgba(127,209,255,.22) 60%, rgba(200,240,255,.5) 96%, transparent); border-right: 2px solid rgba(200,240,255,.7); animation: gscan 1.1s linear infinite; }
-@keyframes gscan { to { left: 100%; } }
+@keyframes gscan { to { transform: translateX(554.5%); } }
 .gcell.tease { z-index: 2; animation: gtease .16s ease-in-out infinite alternate; box-shadow: 0 0 0 3px var(--gold-2), 0 0 30px var(--gold) !important; }
 @keyframes gtease { to { transform: scale(1.06); filter: brightness(1.3); } }
 .gcell.miss { animation: gmiss .5s ease; }
@@ -1166,6 +1196,41 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
 .flk.hot .birds i.on .w { animation-duration: .28s !important; }
 .flk.hot .sky::before { content: ""; position: absolute; inset: 0; z-index: 0; background: radial-gradient(ellipse at 60% 50%, color-mix(in srgb, var(--c2) 35%, transparent), transparent 70%); animation: flkWash 1.6s ease-in-out infinite alternate; pointer-events: none; }
 @keyframes flkWash { from { opacity: .35; } to { opacity: 1; } }
+/* ---- Hudson Rivers: Blue x2, Silver Upgrade, Gold Collect, ruby Jackpot */
+.gcell[data-fx="UPGRADE"].hudson-src { box-shadow: 0 0 0 3px #eef3fa, 0 0 26px #c9d3e4; }
+.gcell[data-fx="COLLECT"].hudson-src { box-shadow: 0 0 0 3px var(--gold-2), 0 0 30px var(--gold); }
+.gcell[data-fx="JACKPOT"].gold-src { box-shadow: 0 0 0 3px #ff8fb2, 0 0 30px #e0336a; }
+.callout.silver b { color: #fff; -webkit-text-stroke: 2px #4d5a70; text-shadow: 0 6px 0 #4d5a70, 0 0 40px #e8eef8; }
+.callout.silver small { border-color: #e8eef8; }
+.callout.ruby b { color: #ffe1ea; -webkit-text-stroke: 2px #4a0a22; text-shadow: 0 6px 0 #4a0a22, 0 0 44px #ff4f86; }
+.callout.ruby small { border-color: #ff8fb2; }
+.stamp.silver small { border-color: #e8eef8; }
+/* Blue shot: a bright bolt that draws out from the river and fades. */
+.beam { position: absolute; left: 0; top: 0; z-index: 9; height: 8px; margin-top: -4px; border-radius: 4px; transform-origin: 0 50%; pointer-events: none;
+  background: linear-gradient(90deg, rgba(127,209,255,.2), #bfe9ff 40%, #fff); box-shadow: 0 0 12px #7fd1ff, 0 0 24px #2f8cff; animation: beamOut .5s ease-out forwards; }
+.beam::after { content: ""; position: absolute; right: -10px; top: 50%; width: 22px; height: 22px; margin-top: -11px; border-radius: 50%; background: radial-gradient(circle, #fff, rgba(127,209,255,.6) 50%, transparent 70%); }
+@keyframes beamOut { 0% { scale: 0 1; opacity: 1; } 35% { scale: 1 1; opacity: 1; } 100% { scale: 1 .3; opacity: 0; } }
+.gcell.zapped { animation: zapped .45s ease-out; }
+.gcell.zapped::after { content: ""; position: absolute; inset: 0; border-radius: 12px; pointer-events: none; box-shadow: inset 0 0 0 3px #bfe9ff, 0 0 26px #7fd1ff; animation: zapRing .6s ease-out forwards; }
+@keyframes zapped { 30% { transform: scale(1.12); } }
+@keyframes zapRing { from { opacity: 1; } to { opacity: 0; } }
+/* Silver: the upgrade wheel over the board. */
+.uwheel { position: absolute; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center; pointer-events: none; background: radial-gradient(circle, rgba(10,16,30,.55), rgba(10,16,30,.25)); animation: ccFade .3s ease both; }
+.uw-panel { display: flex; flex-direction: column; align-items: center; gap: 1.6vh; padding: 2vh 3vw 2.4vh; border-radius: 22px; background: linear-gradient(180deg, rgba(43,52,70,.96), rgba(16,22,36,.96)); border: 3px solid #e8eef8; box-shadow: 0 0 40px rgba(232,238,248,.45), 0 20px 50px rgba(0,0,0,.7); animation: uwIn .45s cubic-bezier(.2,1.4,.4,1) both; }
+.uw-title { font-weight: 900; letter-spacing: .14em; font-size: clamp(13px, 2vw, 22px); color: #fff; text-shadow: 0 2px 0 #4d5a70, 0 0 16px #e8eef8; white-space: nowrap; }
+.uw-wheel { position: relative; width: min(46vh, 36vw, 340px); aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 0 4px #c9d3e4, 0 10px 24px rgba(0,0,0,.6); }
+.uw-rot { position: absolute; inset: 0; will-change: transform; }
+.uw-rot svg { width: 100%; height: 100%; display: block; }
+.uw-hub { position: absolute; left: 50%; top: 50%; width: 18%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(circle at 40% 35%, #ffffff, #b9c5d6 60%, #4d5a70); border: 2px solid #2b3446; }
+.uw-ptr { position: absolute; left: 50%; top: -6%; width: 10%; aspect-ratio: 3 / 4; transform: translateX(-50%); background: linear-gradient(180deg, #fff, #c9d3e4); clip-path: polygon(0 0, 100% 0, 50% 100%); filter: drop-shadow(0 2px 2px rgba(0,0,0,.6)); }
+.uw-msg { font-weight: 800; letter-spacing: .1em; font-size: clamp(10px, 1.5vw, 15px); color: #dfe7f2; text-align: center; max-width: 40ch; }
+.uw-msg b { display: block; font-size: clamp(28px, 6vw, 64px); line-height: 1; color: #fff; -webkit-text-stroke: 2px #4d5a70; text-shadow: 0 5px 0 #4d5a70, 0 0 30px #e8eef8; letter-spacing: .02em; animation: uwPop .5s cubic-bezier(.2,1.6,.4,1) both; }
+.uwheel.landed .uw-wheel { animation: winPulse .9s ease-in-out infinite; }
+.uwheel.out { animation: ccFade .35s ease reverse forwards; }
+@keyframes uwIn { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes uwPop { from { transform: scale(2.4); opacity: 0; } to { transform: none; opacity: 1; } }
+.value-chip { position: absolute; left: 0; top: 0; z-index: 10; padding: 4px 12px; border-radius: 16px; background: linear-gradient(180deg, #ffffff, #b9c5d6); border: 2px solid #4d5a70; color: #1b2233; font-weight: 900; font-size: clamp(13px, 2vw, 20px); white-space: nowrap; pointer-events: none; box-shadow: 0 0 14px rgba(232,238,248,.9); }
+@media (prefers-reduced-motion: reduce) { .beam, .uw-panel, .uwheel.landed .uw-wheel { animation-duration: .01s !important; } }
 
 </style>
 </head>
@@ -1406,7 +1471,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
       SULLY: { name: 'Captain Collect',      kind: 'sully' },
       // Glide-board-only symbols
       HUDSON:{ name: 'Hudson River',         kind: 'hudson' },
-      GOLD:  { name: 'Golden Hudson',        kind: 'gold' },
+      GOLD:  { name: 'Jackpot Hudson',       kind: 'gold' },
       MAYDAY:{ name: 'Mayday Call',          kind: 'mayday' }
     },
 
@@ -1455,8 +1520,6 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
         { jp: 'MINI', w: 1.2 }, { jp: 'MINOR', w: 0.35 }, { jp: 'MAXI', w: 0.07 }, { jp: 'MAJOR', w: 0.012 }
       ]
     },
-    // Huff-n-Puff-style upgrade ladder used by the Hudson "Upgrade" effect.
-    upgradeLadder: [1, 2, 3, 4, 5, 8, 10, 15, 25, 50, 100],
     maxCellX: 250, // cap on any single plane value after doubling
 
     /* -------------------------------------------------------- the Glide
@@ -1467,12 +1530,16 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
       respins: 3,            // reset to this whenever anything lands
       land: { GOLD: 0.0004, HUDSON: 0.006, PLANE: 0.036, MAYDAY: 0.003 },
       maxMaydayPerRespin: 1,
-      hudsonEffects: [       // Hudson River lands -> one effect
-        { id: 'DOUBLE',  w: 45 }, // x2 every credit value on the board
-        { id: 'UPGRADE', w: 35 }, // every value climbs one rung of the ladder
-        { id: 'ADD',     w: 20 }  // Add & Double: this cell = sum of all values
+      // A Hudson River lands as one of three kinds (its colour shows which):
+      hudsonEffects: [
+        { id: 'DOUBLE',  w: 33 }, // BLUE Hudson: x2 every credit value on the board
+        { id: 'UPGRADE', w: 52 }, // SILVER Hudson: spins a wheel; the amount is added to every value
+        { id: 'COLLECT', w: 15 }  // GOLD Hudson: collects every value on the board now (they stay)
       ],
-      goldJackpot: [         // Golden Hudson: WIN ALL + one jackpot
+      upgradeWheel: [        // Silver Hudson wheel: x bet added to every credit value
+        { x: 1, w: 44 }, { x: 2, w: 31 }, { x: 3, w: 12 }, { x: 5, w: 8 }, { x: 10, w: 4 }, { x: 25, w: 1 }
+      ],
+      goldJackpot: [         // Jackpot Hudson: WIN ALL + one jackpot
         { jp: 'MAXI', w: 72 }, { jp: 'MAJOR', w: 27 }, { jp: 'GRAND', w: 1 }
       ],
       fullBoardJackpot: 'GRAND', // full board = HERO + engines restart, fly-away
@@ -1566,8 +1633,8 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
      * RTP. Enhanced: starts with more planes, Hudson odds multiplied. */
     bonusBuy: [
       { id: 'FREE',     name: 'Cleared for Takeoff',   desc: '8 free spins with expanding x2 wilds.', reelSet: 'freeBuy', priceX: 25 },
-      { id: 'GLIDE',    name: 'Bird Strike',          desc: 'Glide feature with 7 planes locked.', startPlanes: 7, hudsonBoost: 1.07, priceX: 50 },
-      { id: 'ENHANCED', name: 'Bird Strike: Enhanced', desc: 'Glide with 8 planes locked and 3.3x Hudson River odds.', startPlanes: 8, hudsonBoost: 3.28, priceX: 100 }
+      { id: 'GLIDE',    name: 'Bird Strike',          desc: 'Glide feature with 7 planes locked.', startPlanes: 7, hudsonBoost: 1.05, priceX: 50 },
+      { id: 'ENHANCED', name: 'Bird Strike: Enhanced', desc: 'Glide with 8 planes locked and 3.4x Hudson River odds.', startPlanes: 8, hudsonBoost: 3.36, priceX: 100 }
     ],
     // Buy stakes: the bought feature plays at this many times your bet, so
     // at a $1 bet the prices read $25 / $50 / $100, then x2, x3...
@@ -1729,6 +1796,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
   var SILENCE_TABLE = tableFromList(CONFIG.silencePays.prizes, function (e) { return e.x; });
   var HUDSON_TABLE = tableFromList(CONFIG.glide.hudsonEffects, function (e) { return e.id; });
   var GOLD_TABLE = tableFromList(CONFIG.glide.goldJackpot, function (e) { return e.jp; });
+  var UPGRADE_TABLE = tableFromList(CONFIG.glide.upgradeWheel, function (e) { return e.x; });
   var FL = CONFIG.flock, MG = CONFIG.miniGames;
   var COLOR_TABLE = table(FL.order.reduce(function (o, k) { o[k] = FL.colors[k].w; return o; }, {}));
   var TIP_TABLE = tableFromList(FL.tipGames, function (e) { return e.n; });
@@ -1932,6 +2000,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
       landBoost: 1,        // debug/test only; always 1 in play
       script: null,        // TEST LAB ONLY: forced landings per respin (see glideStep)
       winAllX: 0,
+      collectX: 0,         // Gold Hudson collects, paid as they happen
       jackpots: [],        // jackpots awarded during the feature [{tier, x}]
       respinCount: 0,
       done: false,
@@ -1944,11 +2013,6 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     return st.cells.reduce(function (s, c) { return s + (c && !c.jp ? c.value : 0); }, 0);
   }
   function capX(x) { return Math.min(x, CONFIG.maxCellX); }
-  function upgrade(x) {
-    var L = CONFIG.upgradeLadder;
-    for (var i = 0; i < L.length; i++) if (L[i] > x) return L[i];
-    return capX(x * 2);
-  }
 
   // One respin. Returns the events, in order, for the UI to animate.
   function glideStep(st, ctx) {
@@ -1968,14 +2032,14 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
         if (f.type === 'PLANE') {
           st.cells[f.idx] = { type: 'PLANE', value: f.jp ? 0 : f.value, jp: f.jp || null };
           ev.landed.push(f.idx);
-        } else st.cells[f.idx] = { type: f.type, value: 0, jp: null, pending: true, forceEffect: f.effect, forceValue: f.value, forceTier: f.tier };
+        } else st.cells[f.idx] = { type: f.type, value: 0, jp: null, pending: true, effect: f.type === 'HUDSON' ? f.effect : undefined, forceValue: f.value, forceTier: f.tier, forceAdd: f.add };
       });
     }
     for (var i = 0; i < CELLS && !st.script; i++) {
       if (st.cells[i]) continue;
       var r = rng();
       if (r < pg) st.cells[i] = { type: 'GOLD', value: 0, jp: null, pending: true };
-      else if (r < pg + ph) st.cells[i] = { type: 'HUDSON', value: 0, jp: null, pending: true };
+      else if (r < pg + ph) st.cells[i] = { type: 'HUDSON', value: 0, jp: null, pending: true, effect: pick(HUDSON_TABLE, rng) }; // its colour shows the kind as it lands
       else if (r < pg + ph + L.PLANE * st.landBoost) {
         var p = newPlane(PLANE_TABLES.glide, rng);
         st.cells[i] = { type: 'PLANE', value: p.value, jp: p.jp };
@@ -1998,17 +2062,20 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
       ev.landed.push(i);
       if (c.type === 'HUDSON') {
         c.value = c.forceValue != null ? c.forceValue : newPlane(PLANE_TABLES.glideNoJp, rng).value; // a rescue boat carries a value
-        var eff = c.forceEffect || pick(HUDSON_TABLE, rng);
+        var eff = c.effect || pick(HUDSON_TABLE, rng), extra = {};
         c.effect = eff;
-        if (eff === 'DOUBLE') {
+        if (eff === 'DOUBLE') {          // Blue: x2 every other credit value
           st.cells.forEach(function (o, j) { if (o && !o.jp && j !== i) o.value = capX(o.value * 2); });
-        } else if (eff === 'UPGRADE') {
-          st.cells.forEach(function (o, j) { if (o && !o.jp && j !== i) o.value = upgrade(o.value); });
-        } else if (eff === 'ADD') {
-          c.value = capX(creditSum(st)); // Add & Double: this river holds the whole board again
+        } else if (eff === 'UPGRADE') {  // Silver: the wheel's amount onto every other credit value
+          var add = c.forceAdd != null ? c.forceAdd : pick(UPGRADE_TABLE, rng);
+          extra.add = add;
+          st.cells.forEach(function (o, j) { if (o && !o.jp && j !== i) o.value = capX(o.value + add); });
+        } else if (eff === 'COLLECT') {  // Gold: every credit value on the board (its own too) pays now
+          extra.x = creditSum(st);
+          st.collectX += extra.x;
         }
         ev.effects.push({ idx: i, effect: eff });
-        ev.mods.push({ kind: 'hudson', idx: i, effect: eff, after: snapshot(st) });
+        ev.mods.push({ kind: 'hudson', idx: i, effect: eff, add: extra.add, x: extra.x, after: snapshot(st) });
       } else if (c.type === 'GOLD') {
         // WIN ALL: pays every visible credit value now, plus a jackpot.
         var all = creditSum(st);
@@ -2045,8 +2112,8 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     }
     var jpX = jps.reduce(function (s, j) { return s + j.x; }, 0);
     return {
-      creditsX: creditsX, winAllX: st.winAllX, jackpots: jps, jackpotX: jpX,
-      totalX: creditsX + st.winAllX + jpX, full: st.full, locked: lockedCount(st)
+      creditsX: creditsX, winAllX: st.winAllX, collectX: st.collectX, jackpots: jps, jackpotX: jpX,
+      totalX: creditsX + st.winAllX + st.collectX + jpX, full: st.full, locked: lockedCount(st)
     };
   }
 
@@ -2204,6 +2271,8 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     lg('c-sky-glass', [[0, '#7cc6ff'], [1, '#2d6fc0']]) +
     lg('c-ground', [[0, '#b0703a'], [1, '#6a3c19']]) +
     lg('c-dark', [[0, '#3a4256'], [1, '#0e1220']]) +
+    lg('c-silverw', [[0, '#ffffff'], [0.4, '#b9c5d6'], [1, '#3c4659']]) +
+    lg('c-ruby', [[0, '#ff9ab8'], [0.45, '#c4234f'], [1, '#4a0618']]) +
     // Panels (jewel tones, lit from above)
     rg('p-sapphire', [[0, '#2f63b4'], [0.6, '#132d66'], [1, '#071431']]) +
     rg('p-crimson', [[0, '#b8442f'], [0.6, '#5c1820'], [1, '#26080e']]) +
@@ -2216,6 +2285,8 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     rg('p-red', [[0, '#dc4f3d'], [0.6, '#6e1515'], [1, '#2b0505']]) +
     rg('p-alert', [[0, '#ff7a3d'], [0.6, '#a3201a'], [1, '#3a0606']]) +
     rg('p-green', [[0, '#48cb7c'], [0.6, '#14603a'], [1, '#05291a']]) +
+    rg('p-silver', [[0, '#f2f6fb'], [0.55, '#8693a9'], [1, '#262e3e']]) +
+    rg('p-blue', [[0, '#4f9bff'], [0.6, '#123f8f'], [1, '#04153a']]) +
     rg('vignette', [[0.55, '#000', 0], [1, '#000', 0.5]], 0.5, 0.5, 0.72) +
     rg('glint', [[0, '#fff', 0.95], [1, '#fff', 0]], 0.5, 0.5, 0.5) +
     rg('shadow', [[0, '#000', 0.5], [1, '#000', 0]], 0.5, 0.5, 0.5) +
@@ -2231,7 +2302,16 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
   var TILES = {
     low: ['p-sapphire', 'm-silver'], high: ['p-crimson', 'm-gold'], wild: ['p-violet', 'm-gold'], sky: ['p-sky', 'm-silver'],
     navy: ['p-navy', 'm-silver'], rose: ['p-rose', 'm-gold'], teal: ['p-teal', 'm-silver'], gold: ['p-gold', 'm-gold'],
-    red: ['p-red', 'm-gold'], green: ['p-green', 'm-silver'], alert: ['p-alert', 'm-silver']
+    red: ['p-red', 'm-gold'], green: ['p-green', 'm-silver'], alert: ['p-alert', 'm-silver'],
+    blue: ['p-blue', 'm-silver'], silver: ['p-silver', 'm-silver']
+  };
+  // The three Hudson Rivers: each kind has its own colours, so you can tell
+  // them apart the moment one lands.
+  var HUD_LOOK = {
+    DOUBLE:  { tile: 'blue',   sky: 'url(#c-dusk)', city: '#14254a', water: 'url(#c-water)',   label: 'x2',      size: 13,  pill: '#0b3d8a', pillEdge: 'm-silver', ink: '#ffffff' },
+    UPGRADE: { tile: 'silver', sky: '#8a98b0',      city: '#3a4560', water: 'url(#c-silverw)', label: 'UPGRADE', size: 9.6, pill: '#2b3446', pillEdge: 'm-silver', ink: '#ffffff' },
+    COLLECT: { tile: 'gold',   sky: '#ffe7a0',      city: '#6a3a08', water: 'url(#c-gold)',    label: 'COLLECT', size: 9.6, pill: '#4a2a04', pillEdge: 'm-gold',   ink: '#ffe58a' },
+    '':      { tile: 'teal',   sky: 'url(#c-dusk)', city: '#1d2a4a', water: 'url(#c-water)',   label: 'HUDSON',  size: 9.6, pill: '#06091a', pillEdge: 'm-silver', ink: '#e9f7ff' }
   };
   function tile(kind) {
     var t = TILES[kind];
@@ -2555,27 +2635,29 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
         '<g clip-path="url(#c-tile)"><g transform="translate(50 42) scale(.86)">' + bust() + '</g></g>' +
         plaque(74, 66, 15) + txt('COLLECT', 85.5, 11), 'sym-sully');
     },
-    // [ART PLACEHOLDER] The Hudson at dusk: skyline, river, rescue boat.
+    // [ART PLACEHOLDER] The Hudson: skyline, river, rescue boat. Blue x2,
+    // Silver UPGRADE, Gold COLLECT (cell.effect).
     HUDSON: function (cell, fmt) {
-      var eff = cell && cell.effect ? { DOUBLE: 'x2', UPGRADE: 'UPGRADE', ADD: 'ADD' }[cell.effect] : 'HUDSON';
+      var L = HUD_LOOK[(cell && cell.effect) || ''] || HUD_LOOK[''], lab = L.label, pw = lab.length * (L.size * 0.72) + 12;
       var val = cell && cell.value && !cell.bare ? fmt(cell.value) : '';
-      return svg(tile('teal') +
-        '<g clip-path="url(#c-tile)"><rect x="5" y="5" width="90" height="50" fill="url(#c-dusk)" fill-opacity=".6"/></g>' +
-        skyline('#1d2a4a', 52) + water(52, 'url(#c-water)') +
+      return svg(tile(L.tile) +
+        '<g clip-path="url(#c-tile)"><rect x="5" y="5" width="90" height="50" fill="' + L.sky + '" fill-opacity=".6"/></g>' +
+        skyline(L.city, 52) + water(52, L.water) +
         '<path d="M58 60 L80 60 L76 66 L62 66Z" fill="url(#c-white)"' + INK + '/><rect x="64" y="54" width="9" height="6" rx="1" fill="url(#c-white)"' + INK + '/>' +
         '<path d="M60 63 H78" stroke="#c8282f" stroke-width="1.4"/>' +
-        '<rect x="' + (50 - eff.length * 3.6 - 6) + '" y="10" width="' + (eff.length * 7.2 + 12) + '" height="13" rx="6.5" fill="#06091a" fill-opacity=".7" stroke="url(#m-silver)" stroke-width=".9"/>' +
-        '<text x="50" y="19.8" text-anchor="middle" font-size="9.6" font-weight="800" letter-spacing=".04em" fill="#e9f7ff">' + eff + '</text>' +
+        '<rect x="' + (50 - pw / 2).toFixed(1) + '" y="' + (L.size > 10 ? 8 : 10) + '" width="' + pw.toFixed(1) + '" height="' + (L.size > 10 ? 16 : 13) + '" rx="' + (L.size > 10 ? 8 : 6.5) + '" fill="' + L.pill + '" fill-opacity=".85" stroke="url(#' + L.pillEdge + ')" stroke-width="1.1"/>' +
+        '<text x="50" y="' + (L.size > 10 ? 20.6 : 19.8) + '" text-anchor="middle" font-size="' + L.size + '" font-weight="900" letter-spacing=".04em" fill="' + L.ink + '">' + lab + '</text>' +
         (cell && cell.bare ? '' : val ? txt(val, 88, val.length > 7 ? 13 : 16, 'url(#t-gold)') : txt('RIVER', 88, 12, 'url(#t-white)', 50, '#06313d')), 'sym-hudson');
     },
-    // [ART PLACEHOLDER] The river turned gold at sunset. WIN ALL.
+    // [ART PLACEHOLDER] The river turned ruby: WIN ALL plus a jackpot.
     GOLD: function () {
-      return svg(tile('gold') +
-        '<circle cx="50" cy="44" r="16" fill="url(#glow-gold)"/>' +
-        skyline('#6a3a08', 50) + water(50, 'url(#c-gold)') +
-        glint(18, 22, 5) + glint(82, 24, 6) + glint(66, 14, 3.5) +
+      return svg(tile('rose') +
+        '<circle cx="50" cy="44" r="17" fill="url(#glow-gold)" opacity=".8"/>' +
+        skyline('#4a0a22', 50) + water(50, 'url(#c-ruby)') +
+        '<path d="M50 30 L58 38 L50 50 L42 38Z" fill="#ff5f8f" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><path d="M42 38 H58 M50 30 L47 38 L50 50 L53 38Z" stroke="#fff" stroke-opacity=".7" stroke-width=".8" fill="none"/>' +
+        glint(18, 22, 5) + glint(82, 24, 6) +
         plaque(62, 72, 20) + txt('WIN ALL', 77, 15) +
-        txt('GOLDEN', 24, 9.5, 'url(#t-white)', 50, '#5a3304'), 'sym-gold');
+        txt('JACKPOT', 22, 9.5, 'url(#t-white)', 50, '#4a0a22'), 'sym-gold');
     },
     // [ART PLACEHOLDER] Pilot headset keying the radio: "Mayday, mayday,
     // mayday" (15:27:32). Resets Glide respins.
@@ -2862,7 +2944,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     jobs.push(rasterize('PLANE', 'PLANE', { bare: true }));
     Object.keys(BAND).forEach(function (k) { jobs.push(rasterize('GOOSE:' + k, 'GOOSE', { color: k })); });
     Object.keys(root.HH_CONFIG.jackpots).forEach(function (j) { jobs.push(rasterize('PLANE:' + j, 'PLANE', { jp: j })); });
-    ['DOUBLE', 'UPGRADE', 'ADD', ''].forEach(function (e) {
+    ['DOUBLE', 'UPGRADE', 'COLLECT', ''].forEach(function (e) {
       jobs.push(rasterize('HUDSON:' + e, 'HUDSON', { effect: e || undefined }));
       jobs.push(rasterize('HUDSON:' + e + ':v', 'HUDSON', { effect: e || undefined, value: 1, bare: true }));
     });
@@ -3293,6 +3375,9 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     heart:     [0.60, 0.60, function () { kick(0, 0.9); kick(0.2, 0.6); }],
     riser:     [0.90, 0.45, function () { sweep(220, 880, 0.85, 'triangle', 0.4); whoosh(0.85, 300, 3000, 0.45); }],
     sputter:   [1.10, 0.55, function () { [0, 0.16, 0.38, 0.66].forEach(function (w, i) { thump(80 - i * 8, 0.6 - i * 0.1, w); }); sweep(140, 60, 0.9, 'sawtooth', 0.2); }],
+    // Hudson Rivers: a bright shot (blue x2), a silver spin-up, a gold rush.
+    zap:       [0.40, 0.50, function () { sweep(600, 2400, 0.12, 'triangle', 0.35); whoosh(0.25, 2000, 6000, 0.35); bell(1568, 0.3, 0.3, 0.06); }],
+    upgrade:   [0.90, 0.60, function () { bells([659, 880, 1047, 1319, 1760], 0.06, 0.45, 0.6); whoosh(0.4, 500, 3000, 0.3); }],
     reveal:    [1.20, 0.70, function () { whoosh(0.5, 400, 3500, 0.7); crash(0.3, 0.3); bells([784, 988, 1175, 1568], 0.07, 0.45, 0.9); }],
     captain:   [1.60, 0.75, function () { kick(0, 0.7); crash(0, 0.3); brass([55, 59, 62, 67], 0, 0.25, 0.1); brass([60, 64, 67, 72], 0.28, 0.9, 0.12); bells([1568, 2093], 0.1, 0.25, 0.9); }],
     miniWin:   [1.70, 0.70, function () { bells([523, 659, 784, 1047, 784, 1047, 1319], 0.1, 0.5, 0.9); }, true],
@@ -3317,7 +3402,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
   var LOOP_NAMES = { engineLoop: 1, ambLoop: 1 };
   var MUSIC_LOOPS = { mBase: 1, mFree: 1, mGlide: 1, mBig: 1 };
   var MUSIC_KEYS = { base: 'mBase', free: 'mFree', glide: 'mGlide', big: 'mBig' };
-  var buffers = {}, wavUrls = {}, renderedCount = 0, renderFailed = false;
+  var buffers = {}, wavUrls = {}, renderedCount = 0, renderFailed = false, renderDone = false;
   var errors = [];   // last few playback errors, shown in Sound Check
   function logErr(where, e) {
     var m = where + ': ' + (e && (e.name || e.message) ? (e.name || '') + (e.message ? ' ' + e.message : '') : String(e));
@@ -3378,11 +3463,11 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
   function renderAll() {
     if (!OAC) { renderFailed = true; return; }
     var names = Object.keys(CUES), i = 0;
-    (function next() { if (i < names.length) renderCue(names[i++]).then(next); })();
+    (function next() { if (i < names.length) renderCue(names[i++]).then(next); else renderDone = true; })();
   }
 
   // 16-bit mono WAV as a data: URI. Media copies run at 22.05 kHz to keep
-  // them small; built lazily the first time each cue plays.
+  // them small; built ahead of time in idle slices (prepMedia).
   function wavData(samples, rate) {
     var n = samples.length, ab = new ArrayBuffer(44 + n * 2), v = new DataView(ab);
     function w(o, str) { for (var i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); }
@@ -3391,9 +3476,25 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
     w(36, 'data'); v.setUint32(40, n * 2, true);
     for (var i = 0; i < n; i++) { var x = Math.max(-1, Math.min(1, samples[i])); v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true); }
+    // data: URI, not blob: (sandboxed viewers refuse blob media). The cost
+    // of building it is paid ahead of time by prepMedia().
     var bytes = new Uint8Array(ab), bin = '', CH = 0x8000;
     for (var k = 0; k < bytes.length; k += CH) bin += String.fromCharCode.apply(null, bytes.subarray(k, k + CH));
     return 'data:audio/wav;base64,' + btoa(bin);
+  }
+  // Media mode: build every cue's WAV while the game is idle, one cue per
+  // idle slice, so no sound has to be encoded at the moment it plays.
+  var prepping = false;
+  function prepMedia() {
+    if (prepping) return; prepping = true;
+    var idle = root.requestIdleCallback || function (f) { return setTimeout(function () { f({ timeRemaining: function () { return 8; } }); }, 60); };
+    var names = Object.keys(CUES).sort(function (a, b) { return CUES[a][0] - CUES[b][0]; }); // short cues first
+    (function next() {
+      idle(function () {
+        while (names.length && (buffers[names[0]] || renderFailed || renderDone)) { var n = names.shift(); if (buffers[n]) { wavUrl(n); break; } }
+        if (names.length) next(); else prepping = false;
+      }, { timeout: 400 });
+    })();
   }
   function wavUrl(name) {
     if (wavUrls[name]) return wavUrls[name];
@@ -3480,7 +3581,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
   }
 
   /* ------------------------------------------------ 'media' playback */
-  var pool = [], POOL = 10, loopEl = {}, rr = 0;
+  var pool = [], POOL = 14, loopEl = {}, rr = 0;
   function makeEl() {
     var a = document.createElement('audio');
     a.preload = 'auto'; a.setAttribute('playsinline', ''); a.setAttribute('x-webkit-airplay', 'deny');
@@ -3514,13 +3615,23 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
   function allEls() { return pool.concat([loopEl.engineLoop, loopEl.ambLoop, loopEl.music, keepEl]).filter(Boolean); }
   function mplay(name, rate) {
     var url = wavUrl(name); if (!url) return;
-    var a = null, i;
-    for (i = 0; i < pool.length; i++) { var cand = pool[(rr + i) % pool.length]; if (cand._unlocked && (cand.paused || cand.ended)) { a = cand; break; } }
+    var a = null, i, cand;
+    // An idle element that already holds this cue just rewinds: no reload,
+    // so fast repeats (coin ticks under a count-up) cost almost nothing.
+    for (i = 0; i < pool.length; i++) { cand = pool[i]; if (cand._unlocked && cand._cue === name && (cand.paused || cand.ended)) { a = cand; break; } }
+    if (a) {
+      a.volume = volume; a.muted = muted; a.playbackRate = rate || 1;
+      try { a.currentTime = 0; } catch (e) {}
+      try { var p0 = a.play(); if (p0 && p0.catch) p0.catch(function (e) { logErr('audio element', e); }); } catch (e) { logErr('audio element', e); }
+      return;
+    }
+    for (i = 0; i < pool.length; i++) { cand = pool[(rr + i) % pool.length]; if (cand._unlocked && (cand.paused || cand.ended)) { a = cand; break; } }
     if (!a) { // all busy: cut off the shortest cue, never a long one if avoidable
       a = pool.reduce(function (best, el) { return (CUES[el._cue] ? CUES[el._cue][0] : 0) < (CUES[best._cue] ? CUES[best._cue][0] : 0) ? el : best; }, pool[0]);
     }
     rr = (rr + 1) % pool.length;
-    a._cue = name; a.loop = false; a.src = url;
+    a.loop = false;
+    if (a._cue !== name || a.src !== url) { a._cue = name; a.src = url; } else { try { a.currentTime = 0; } catch (e) {} }
     a.volume = volume; a.muted = muted;
     a.preservesPitch = a.mozPreservesPitch = a.webkitPreservesPitch = false;
     a.playbackRate = rate || 1;
@@ -3560,6 +3671,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     if (mode === 'media') { mloop('engineLoop', false); mloop('ambLoop', false); }
     if (mode === 'media') mMusic(null);
     mode = m;
+    if (m === 'media') prepMedia();
     applyLoops(0.3); applyMusic(0.3);
   }
   function decideMode() {
@@ -3662,7 +3774,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     coin: cue('coin'), clock: cue('clock'), bell: cue('bell'),
     chirp: cue('chirp'), flockFull: cue('flockFull'), flyby: cue('flyby'), scatter: cue('scatter'),
     wheelTick: cue('wheelTick'), cardFlip: cue('cardFlip'), ferryStep: cue('ferryStep'), miniWin: cue('miniWin'),
-    drumroll: cue('drumroll'), boom: cue('boom'), deflate: cue('deflate'), captain: cue('captain'), jetpass: cue('jetpass'), catchCoins: cue('catch'), cutin: cue('cutin'), pa: cue('pa'), rev: cue('rev'), heart: cue('heart'), riser: cue('riser'), sputter: cue('sputter'), reveal: cue('reveal'),
+    drumroll: cue('drumroll'), boom: cue('boom'), deflate: cue('deflate'), captain: cue('captain'), jetpass: cue('jetpass'), catchCoins: cue('catch'), cutin: cue('cutin'), pa: cue('pa'), rev: cue('rev'), heart: cue('heart'), riser: cue('riser'), sputter: cue('sputter'), reveal: cue('reveal'), zap: cue('zap'), upgrade: cue('upgrade'),
     // A coin chime that climbs a semitone each step (Glide collect).
     coinStep: function (n) { play('coin', Math.pow(2, Math.min(n, 18) / 12)); },
     land: function (n) { play(n >= 3 ? 'land3' : n === 2 ? 'land2' : 'land1'); },
@@ -3778,6 +3890,8 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
   function applyDenom() { ctx.payScale = denom().payScale; }
   applyDenom();
   function fmt(c) { return C.currency.symbol + (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  // A money amount without the cents when they are zero ($25, $2.50).
+  function fmtShort(x) { var c = cents(x); return c % 100 ? fmt(c) : C.currency.symbol + (c / 100).toLocaleString('en-US'); }
   function fmtShort(c) {
     var d = c / 100;
     if (d >= 1e6) return C.currency.symbol + (d / 1e6).toFixed(2) + 'M';
@@ -3859,6 +3973,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     }
   }
   window.addEventListener('resize', layout);
+  window.addEventListener('resize', function () { if (sullyEl && sullyEl._pct != null) sullyPlace(sullyEl._pct, 0); });
 
   /* ============================================================ how to win */
   var howIdx = 0, howTimer = null, howHold = 0;
@@ -3867,7 +3982,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     return [
       { i: sym('GOOSE'), t: 'BIRD STRIKE', d: '<b>' + gl.triggerGeese + '+ geese</b> anywhere start the Glide.' },
       { i: sym('PLANE', { value: 5 }), t: 'GLIDE', d: 'Planes lock with their values. <b>' + gl.respins + ' respins</b>, reset by every new plane. Fill all 15 for <b>HERO</b>.' },
-      { i: sym('HUDSON', { value: 0, effect: 'DOUBLE' }), t: 'HUDSON RIVER', d: 'In the Glide: <b>x2</b>, <b>UPGRADE</b> or <b>ADD & DOUBLE</b> the board.' },
+      { i: '<span class="htri">' + sym('HUDSON', { value: 0, effect: 'DOUBLE' }) + sym('HUDSON', { value: 0, effect: 'UPGRADE' }) + sym('HUDSON', { value: 0, effect: 'COLLECT' }) + '</span>', t: 'HUDSON RIVERS', d: 'In the Glide: <b>blue</b> doubles every value, <b>silver</b> spins a wheel and adds its amount to every value, and <b>gold</b> collects every value.' },
       { i: sym('GOOSE', { color: 'GOLD' }), t: 'BANDED GEESE', d: '<b>3 of one color</b> play its mini game: blue Ferry Run, silver Rescue Wheel, gold Checklist Pick.' },
       { i: '<span class="hflock">' + ART.flockBird('BLUE', 30) + ART.flockBird('SILVER', 30) + ART.flockBird('GOLD', 30) + '</span>', t: 'THE FLOCKS', d: 'Other banded geese join their flock up top. A <b>full flock takes off</b>: 1 to 3 mini games.' },
       { i: sym('MEDAL'), t: 'FREE SPINS', d: 'Medallions on <b>reels 1, 3 & 5</b>: ' + FS.awarded + ' free spins with x' + FS.wildMultiplierEach + ' expanding wilds.' },
@@ -4373,7 +4488,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
       $('fsMult').textContent = 'x' + res.multiplier;
       pulse($('fsMult').parentNode);
       SND.land(Math.min(3, res.expanded.length));
-      await stamp('x' + res.multiplier, 'SPIN MULTIPLIER · EVERY WIN THIS SPIN', 'blue', T(1300));
+      await stamp('x' + res.multiplier, 'MULTIPLIES EVERY WIN THIS SPIN', 'blue', T(1300));
     }
   }
   function placeStrip(R) { R.strip.style.transform = 'translate3d(0,' + (-R.cur / R.L * 100).toFixed(4) + '%,0)'; }
@@ -4557,13 +4672,16 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
   function sullyInit() {
     sullyEl.innerHTML = '<div class="spot"></div><div class="halo"></div>' + ART.sullyWalker() + ART.sullyFigure() + '<div class="bubble" id="bubble"></div>';
   }
+  // He moves by transform (not `left`), so the browser can slide him on
+  // the compositor: the walk stays smooth even while the page is busy.
   function sullyPlace(pct, ms) {
-    sullyEl.style.transition = ms ? 'left ' + ms + 'ms linear, transform 0s' : 'none';
-    sullyEl.style.left = pct + '%';
-    sullyEl.style.transform = 'translateX(-50%)';
+    sullyEl._pct = pct;
+    sullyEl.style.left = '0';
+    sullyEl.style.transition = ms ? 'transform ' + ms + 'ms linear' : 'none';
+    sullyEl.style.transform = 'translate3d(' + (pct / 100 * stage.clientWidth).toFixed(1) + 'px,0,0) translateX(-50%)';
   }
   async function sullyWalk(toPct, ms, token) {
-    var from = parseFloat(sullyEl.style.left) || -15;
+    var from = sullyEl._pct == null ? -15 : sullyEl._pct;
     sullyEl.classList.toggle('flip', toPct < from);
     sullyEl.classList.remove('wave', 'lookup', 'shrug');
     // Match the stride to the pace so the feet don't skate: one stride
@@ -4582,6 +4700,13 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
   async function sullySay(line, hold, token) {
     var b = $('bubble');
     b.innerHTML = '<span class="who">CAPT. SULLENBERGER</span><span class="txt"></span>';
+    // The bubble opens toward the middle of the screen, or straight up when
+    // he stands in a narrow space beside a celebration.
+    var mx = sullyEl._bubbleMax;
+    b.classList.toggle('mid', !!mx);
+    b.classList.toggle('left', !mx && (sullyEl._pct || 0) > 55);
+    b.style.maxWidth = mx ? Math.round(mx) + 'px' : '';
+    b.style.minWidth = mx ? Math.round(Math.min(150, mx)) + 'px' : '';
     b.classList.add('show');
     var txt = b.querySelector('.txt');
     if (S.settings.voice && window.speechSynthesis && !S.settings.muted) {
@@ -4592,9 +4717,45 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     if (token === sullyToken) b.classList.remove('show');
   }
   // Walk on from the left or right edge to `pct`, optional line.
-  async function sullyEnter(pct, lineCat, fromRight, hero) {
+  // Clears poses and any size or layer set for a celebration.
+  function sullyReset() {
+    sullyEl.classList.remove('nod', 'facing', 'flip', 'raise', 'wave', 'lookup', 'shrug', 'behind');
+    sullyEl.style.width = ''; sullyEl._bubbleMax = 0;
+  }
+  // Where he can stand beside a centred block of text (a celebration)
+  // without covering any of it: the wider clear side, shrunk a little if
+  // need be. With no room at all he stands behind the panel instead.
+  // measure() puts the text at its widest before it is measured.
+  function sullyBeside(host, measure, restore) {
+    sullyEl.style.width = '';
+    var w = sullyEl.offsetWidth, W = stage.clientWidth, L = W, R = W;
+    if (measure) measure();
+    for (var i = 0; i < host.children.length; i++) {
+      var k = host.children[i];
+      if (k.classList.contains('hint') || !k.offsetWidth) continue;
+      var l = k.offsetLeft, r = W - (k.offsetLeft + k.offsetWidth);
+      // Inline content in a wide block: measure the text itself.
+      if (k.scrollWidth <= k.offsetWidth && getComputedStyle(k).textAlign === 'center' && k.firstChild && k.childElementCount === 0) {
+        var rg = document.createRange(); rg.selectNodeContents(k);
+        var rr = rg.getBoundingClientRect(), hr = host.getBoundingClientRect(), sc = host.offsetWidth / (hr.width || host.offsetWidth);
+        if (rr.width) { l = (rr.left - hr.left) * sc; r = W - (rr.right - hr.left) * sc; }
+      }
+      L = Math.min(L, l); R = Math.min(R, r);
+    }
+    if (restore) restore();
+    var left = L >= R, free = (left ? L : R) - 16;
+    if (free < w * 0.68) return { pct: 10, fromRight: false, behind: true };
+    var width = Math.min(w, free), cx = left ? free - width / 2 + 4 : W - free + width / 2 - 4;
+    return { pct: cx / W * 100, fromRight: !left, width: width < w ? width : 0, bubbleMax: Math.min(260, free + 8) };
+  }
+  async function sullyEnter(pct, lineCat, fromRight, hero, spot) {
     var token = ++sullyToken;
-    sullyEl.classList.remove('nod', 'facing', 'flip', 'raise', 'wave', 'lookup', 'shrug');
+    sullyReset();
+    if (spot) {
+      sullyEl.classList.toggle('behind', !!spot.behind);
+      if (spot.width) sullyEl.style.width = Math.round(spot.width) + 'px';
+      sullyEl._bubbleMax = spot.bubbleMax || 0;
+    }
     sullyEl.classList.toggle('hero', !!hero);
     sullyPlace(fromRight ? 115 : -15, 0);
     void sullyEl.offsetWidth;
@@ -4603,16 +4764,16 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     return token;
   }
   function sullyExit(token, toRight) {
-    if (token !== sullyToken) return;
+    if (token !== sullyToken) return Promise.resolve();
     var to = toRight === false ? -20 : 120;
-    sullyWalk(to, 1600, token).then(function () { if (token === sullyToken) sullyEl.classList.remove('flip', 'facing', 'nod'); });
+    return sullyWalk(to, 1600, token).then(function () { if (token === sullyToken) sullyEl.classList.remove('flip', 'facing', 'nod'); });
   }
   // Random base-game visit, like a cabinet mascot: the cabin chime, he
   // strolls in, waves (or tips in from the edge), says a line and goes.
   // Non-blocking; any other Sully action cancels it.
   function sullyTease() {
     var token = ++sullyToken;
-    sullyEl.classList.remove('nod', 'facing', 'flip', 'hero', 'raise', 'wave', 'lookup', 'shrug');
+    sullyReset(); sullyEl.classList.remove('hero');
     SND.pa();
     var fromRight = Math.random() < 0.5, spot = fromRight ? 91 : 9;
     sullyPlace(fromRight ? 115 : -15, 0);
@@ -4746,7 +4907,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
   // hurries in, stops, looks up at the birds, turns to you and shrugs.
   async function sullyWalkOn() {
     var token = ++sullyToken;
-    sullyEl.classList.remove('nod', 'facing', 'flip', 'raise', 'hero', 'wave', 'lookup', 'shrug');
+    sullyReset(); sullyEl.classList.remove('hero');
     sullyPlace(-15, 0);
     void sullyEl.offsetWidth;
     await sullyWalk(40, C.timing.sullyWalk, token); // measured pace: not turbo'd
@@ -4757,8 +4918,11 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     sullyEl.classList.remove('lookup');
     sullyEl.classList.add('shrug');
     await sullySay(pickLine('birdStrike'), C.timing.sullyLineHold, token);
-    if (token === sullyToken) sullyEl.classList.remove('shrug');
-    sullyExit(token);
+    if (token !== sullyToken) return;
+    sullyEl.classList.remove('shrug');
+    // He walks off before the Glide builds its board, so nothing else is
+    // competing with his exit.
+    await sullyExit(token);
   }
 
   /* ============================================================ GLIDE */
@@ -4770,10 +4934,11 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     el.classList.remove('landed', 'bump', 'rolling');
     if (el._key !== key) {
       el._key = key; el._cell = c;
-      if (!c) { el.className = 'gcell empty'; el.innerHTML = ''; if (cls) { void el.offsetWidth; el.classList.add(cls); } return el; }
+      if (!c) { el.className = 'gcell empty'; el.innerHTML = ''; el.setAttribute('data-fx', ''); if (cls) { void el.offsetWidth; el.classList.add(cls); } return el; }
       el.className = 'gcell';
       el.innerHTML = ART.cell(c.type, c, fmtX);
     }
+    el.setAttribute('data-fx', c && c.type === 'HUDSON' ? (c.effect || '') : c && c.type === 'GOLD' ? 'JACKPOT' : '');
     if (cls) { void el.offsetWidth; el.classList.add(cls); }
     return el;
   }
@@ -4784,7 +4949,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     var r = Math.random();
     if (r < 0.42) return '<div class="gitem"></div>';
     if (r < 0.88) return '<div class="gitem">' + ART.cell('PLANE', { value: [1, 2, 3, 5, 10][Math.floor(Math.random() * 5)] }, fmtX) + '</div>';
-    if (r < 0.96) return '<div class="gitem">' + ART.cell('HUDSON', { effect: ['DOUBLE', 'UPGRADE', 'ADD'][Math.floor(Math.random() * 3)] }, fmtX) + '</div>';
+    if (r < 0.96) return '<div class="gitem">' + ART.cell('HUDSON', { effect: ['DOUBLE', 'UPGRADE', 'COLLECT'][Math.floor(Math.random() * 3)] }, fmtX) + '</div>';
     return '<div class="gitem">' + ART.cell('PLANE', { jp: 'MINI' }, fmtX) + '</div>';
   }
   function startGSpin(i) {
@@ -4826,6 +4991,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     stage.classList.add('glide', 'banner-top'); $('winBanner').classList.add('top');
     reelsEl.hidden = true; board.hidden = false; $('glideHud').hidden = false;
     shownWinAll = st.winAllX;
+    glideCollected = 0;
     var initial = st.cells.map(function (c, i) { return c ? i : -1; }).filter(function (i) { return i >= 0; });
     renderGlide(st.cells, { landed: initial });
     updateGlideHud(st);
@@ -4959,9 +5125,9 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     var el = board.children[idx];
     el.classList.add('special-land');
     setTimeout(function () { el.classList.remove('special-land'); }, 1800);
-    if (c.type === 'GOLD') { SND.land(3); flashShake(); banner('GOLDEN HUDSON!', 'WIN ALL · COLLECTS EVERY VALUE ON THE BOARD + A JACKPOT'); }
-    else if (c.type === 'HUDSON') { SND.land(2); banner('HUDSON RIVER!', 'IT POWERS UP THE BOARD WHEN THIS RESPIN FINISHES'); }
-    else { SND.land(1); SND.jackpot(); banner(C.jackpots[c.jp].name + ' JACKPOT PLANE', 'LOCKS IN · THE JACKPOT IS PAID WHEN THE GLIDE ENDS'); }
+    if (c.type === 'GOLD') { SND.land(3); flashShake(); banner('JACKPOT HUDSON!', 'WIN ALL: EVERY VALUE ON THE BOARD PAYS, PLUS A JACKPOT'); }
+    else if (c.type === 'HUDSON') { SND.land(2); banner(HUD_KIND[c.effect].name + '!', HUD_KIND[c.effect].land); }
+    else { SND.land(1); SND.jackpot(); banner(C.jackpots[c.jp].name + ' JACKPOT PLANE', 'LOCKED IN. THE JACKPOT PAYS WHEN THE GLIDE ENDS'); }
     await wait(T(1500), false);
     banner(null);
   }
@@ -4976,7 +5142,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     return b;
   }
 
-  /* GOLDEN HUDSON · WIN ALL: the river says what it does, then every value
+  /* JACKPOT HUDSON · WIN ALL: the river says what it does, then every value
    * on the board sends its coins into it, one at a time, while a counter on
    * the river adds them up. The total lands as one hit (it is paid at the
    * end with everything else, and the values stay on the board), then the
@@ -4986,12 +5152,12 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     src.classList.add('gold-src');
     board.classList.add('dim-mod');
     SND.gold(); sparks(24);
-    var hide = callout('WIN ALL', 'GOLDEN HUDSON · COLLECTS EVERY VALUE ON THE BOARD', 'gold');
+    var hide = callout('WIN ALL', 'JACKPOT HUDSON: EVERY VALUE ON THE BOARD PAYS', 'ruby');
     await wait(T(1800), false);
     hide();
     var badge = addBadge(src, 'WIN ALL', 'gold'), amt = badge.querySelector('b'), run = 0, feeders = [];
     for (var f = 0; f < 15; f++) { var fc = mod.after[f]; if (f !== mod.idx && fc && !fc.jp && fc.value) feeders.push(f); }
-    banner('GOLDEN HUDSON · WIN ALL', 'EVERY VALUE PAYS · AND STAYS ON THE BOARD TO PAY AGAIN');
+    banner('JACKPOT HUDSON · WIN ALL', 'EVERY VALUE PAYS, AND STAYS ON THE BOARD TO PAY AGAIN');
     for (var q = 0; q < feeders.length; q++) {
       var tel = board.children[feeders[q]], v = mod.after[feeders[q]].value;
       tel.classList.add('target');
@@ -5007,7 +5173,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     shownWinAll += mod.x;
     badge.classList.add('done');
     SND.boom(); sparks(34);
-    await stamp('WIN ALL ' + fmt(cents(mod.x)), feeders.length + (feeders.length === 1 ? ' VALUE' : ' VALUES') + ' COLLECTED · ADDED TO YOUR FEATURE WIN', 'gold', T(1900));
+    await stamp('WIN ALL ' + fmt(cents(mod.x)), feeders.length + (feeders.length === 1 ? ' VALUE' : ' VALUES') + ' COLLECTED AND ADDED TO YOUR FEATURE WIN', 'gold', T(1900));
     // ...and the jackpot it carries.
     var jpEl = $('jp-' + mod.tier);
     updateMeters(mod.tier); SND.jackpot();
@@ -5015,81 +5181,173 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     setTimeout(function () { jpEl.classList.remove('won'); }, 4000);
     await flyCoins(centerOf(jpEl), sp, 14, '', T(800));
     badge.querySelector('small').textContent = 'WIN ALL + ' + jpName(mod.tier);
-    await stamp(jpName(mod.tier) + ' JACKPOT', '+' + fmt(cents(mod.jx)) + ' · CARRIED BY THE GOLDEN HUDSON', 'gold', T(1800));
+    await stamp(jpName(mod.tier) + ' JACKPOT', '+' + fmt(cents(mod.jx)) + ' FROM THE JACKPOT HUDSON', 'gold', T(1800));
     board.classList.remove('dim-mod');
     banner(null);
   }
 
-  /* HUDSON RIVER: a call-out, then coins shoot out of the river to each
-   * value on the board, one position at a time, and the value doubles (or
-   * climbs) as they land. Add & Double runs the other way: every value
-   * sends its coins into the river, which then holds the whole board. */
+  /* HUDSON RIVERS. Each kind has its own colour and its own moment:
+   *   BLUE x2       the river shoots a beam at every value; each one doubles.
+   *   SILVER UPGRADE  a wheel spins up over the board; the amount it lands on
+   *                 flies to every value and is added to it.
+   *   GOLD COLLECT  every value on the board takes off and flies straight
+   *                 into your WIN meter (they stay on the board, too). */
+  var HUD_KIND = {
+    DOUBLE:  { name: 'BLUE HUDSON',   word: 'x2',      cls: 'blue',   land: 'x2: EVERY VALUE DOUBLES WHEN THIS RESPIN ENDS' },
+    UPGRADE: { name: 'SILVER HUDSON', word: 'UPGRADE', cls: 'silver', land: 'SPINS THE UPGRADE WHEEL WHEN THIS RESPIN ENDS' },
+    COLLECT: { name: 'GOLD HUDSON',   word: 'COLLECT', cls: 'gold',   land: 'COLLECTS EVERY VALUE WHEN THIS RESPIN ENDS' }
+  };
   async function hudsonEffect(mod, src) {
-    var info = { DOUBLE: ['x2', 'EVERY VALUE ON THE BOARD DOUBLES'], UPGRADE: ['UPGRADE', 'EVERY VALUE CLIMBS A STEP'], ADD: ['ADD & DOUBLE', 'THE RIVER TAKES THE WHOLE BOARD TOTAL · SO THE BOARD IS WORTH DOUBLE'] }[mod.effect];
-    var boardBefore = boardX(shownCells());
-    // The river turns over to show its effect (Add & Double fills in later).
-    var ra = mod.after[mod.idx];
-    setGCell(mod.idx, { type: 'HUDSON', effect: mod.effect, value: mod.effect === 'ADD' ? 0 : ra.value }, 'bump');
+    var K = HUD_KIND[mod.effect], boardBefore = boardX(shownCells());
+    setGCell(mod.idx, mod.after[mod.idx], 'bump');
     src = board.children[mod.idx];
     src.classList.add('hudson-src');
     board.classList.add('dim-mod');
     SND.hudson(); sparks(16);
-    var hide = callout(info[0], 'HUDSON RIVER · ' + info[1], 'blue');
-    await wait(T(1500), false);
-    hide();
-    var changed = [];
-    for (var b = 0; b < 15; b++) if (gkey(mod.after[b]) !== board.children[b]._key) changed.push(b);
-    var targets = changed.filter(function (b) { return b !== mod.idx; });
-    var sp = centerOf(src), cls = mod.effect === 'UPGRADE' ? 'blue' : '';
-    if (targets.length) {
-      for (var t = 0; t < targets.length; t++) {
-        var tel = board.children[targets[t]], nc = mod.after[targets[t]];
-        tel.classList.add('target');
-        SND.coin();
-        await flyCoins(sp, centerOf(tel), 12, cls, T(560));
-        setGCell(targets[t], nc, 'bump');
-        board.children[targets[t]].classList.remove('target');
-        popText(board.children[targets[t]], mod.effect === 'DOUBLE' ? 'x2' : '▲ ' + fmtX(nc.value), cls);
-        SND.lock(); SND.coin();
-        updateGlideHud(E_shown(mod.after, targets.slice(0, t + 1)));
-        await wait(T(220), false);
-      }
-    }
-    if (changed.indexOf(mod.idx) >= 0) {
-      // Add & Double: every credit value sends its coins into the river.
-      var feeders = [], fsum = 0;
-      for (var f = 0; f < 15; f++) { var fc = mod.after[f]; if (f !== mod.idx && fc && !fc.jp && fc.value) { feeders.push(f); fsum += fc.value; } }
-      // The river starts with its own value and adds each one as it arrives.
-      var own = Math.max(0, mod.after[mod.idx].value - fsum), run = own;
-      var badge = addBadge(src, 'ADDING UP', 'blue'), amt = badge.querySelector('b');
-      amt.textContent = fmt(cents(run));
-      banner('ADD & DOUBLE', 'EVERY VALUE SENDS ITS COINS INTO THE RIVER');
-      for (var q = 0; q < feeders.length; q++) {
-        var fel = board.children[feeders[q]], fv = mod.after[feeders[q]].value;
-        fel.classList.add('target');
-        popText(fel, '+' + fmtX(fv), 'blue');
-        SND.coin();
-        await flyCoins(centerOf(fel), sp, 7, '', T(460));
-        var r0 = run; run += fv; pulse(badge);
-        await countUp(amt, cents(run), T(220), cents(r0), 'meter');
-        fel.classList.remove('target');
-      }
-      await wait(T(350), false);
-      badge.remove();
-      banner(null);
-      setGCell(mod.idx, mod.after[mod.idx], 'bump');
-      popText(board.children[mod.idx], fmtX(mod.after[mod.idx].value), 'big');
-      SND.win(true); sparks(24);
-    }
+    // Credit values the river acts on (Gold collects its own value too).
+    var targets = [];
+    for (var b = 0; b < 15; b++) { var c = mod.after[b]; if (c && !c.jp && c.value && (b !== mod.idx || mod.effect === 'COLLECT')) targets.push(b); }
+    if (mod.effect === 'DOUBLE') await blueDouble(mod, src, targets);
+    else if (mod.effect === 'UPGRADE') await silverUpgrade(mod, src, targets);
+    else await goldCollect(mod, src, targets);
     board.classList.remove('dim-mod');
     board.children[mod.idx].classList.add('hudson-src');
-    // What it all added up to.
     var boardAfter = boardX(mod.after);
-    if (boardAfter > boardBefore) {
+    if (mod.effect !== 'COLLECT' && boardAfter > boardBefore) {
       pulse($('glideTotal').parentNode);
       SND.win(true);
-      await stamp('BOARD ' + fmt(cents(boardAfter)), 'WAS ' + fmt(cents(boardBefore)) + ' · ' + info[0] + ' ADDED ' + fmt(cents(boardAfter - boardBefore)), 'blue', T(1700));
+      await stamp('BOARD ' + fmt(cents(boardAfter)), 'WAS ' + fmt(cents(boardBefore)) + ', ' + K.word + ' ADDED ' + fmt(cents(boardAfter - boardBefore)), K.cls, T(1700));
     }
+  }
+  // A beam from point a to point b (stage coordinates).
+  function beam(a, b, cls) {
+    var dx = b[0] - a[0], dy = b[1] - a[1], len = Math.sqrt(dx * dx + dy * dy), el = document.createElement('div');
+    el.className = 'beam ' + (cls || '');
+    el.style.width = len.toFixed(1) + 'px';
+    el.style.transform = 'translate(' + a[0].toFixed(1) + 'px,' + a[1].toFixed(1) + 'px) rotate(' + (Math.atan2(dy, dx) * 180 / Math.PI).toFixed(2) + 'deg)';
+    stage.appendChild(el);
+    setTimeout(function () { el.remove(); }, 600);
+  }
+  // Blue: one shot per value, nearest first, each a little higher in pitch.
+  async function blueDouble(mod, src, targets) {
+    var hide = callout('x2', 'BLUE HUDSON: EVERY VALUE ON THE BOARD DOUBLES', 'blue');
+    await wait(T(1300), false);
+    hide();
+    var sp = centerOf(src);
+    targets.sort(function (p, q) { var a = centerOf(board.children[p]), b = centerOf(board.children[q]); return Math.hypot(a[0] - sp[0], a[1] - sp[1]) - Math.hypot(b[0] - sp[0], b[1] - sp[1]); });
+    for (var t = 0; t < targets.length; t++) {
+      var tel = board.children[targets[t]];
+      pulse(src); SND.zap();
+      beam(sp, centerOf(tel), 'blue');
+      await wait(T(150), false);
+      setGCell(targets[t], mod.after[targets[t]], 'bump');
+      tel = board.children[targets[t]];
+      tel.classList.remove('zapped'); void tel.offsetWidth; tel.classList.add('zapped');
+      popText(tel, 'x2', 'blue big');
+      SND.coinStep(t);
+      updateGlideHud(E_shown(mod.after, targets.slice(0, t + 1)));
+      await wait(T(Math.max(140, 300 - t * 14)), false);
+    }
+    board.querySelectorAll('.zapped').forEach(function (e) { e.classList.remove('zapped'); });
+  }
+  // Silver: the upgrade wheel. Mostly small amounts, a few big ones.
+  var UPG_FACES = [1, 2, 3, 1, 5, 2, 10, 1, 3, 2, 25, 5];
+  async function silverUpgrade(mod, src, targets) {
+    var host = board.parentNode, n = UPG_FACES.length, seg = 360 / n, R = 100, faces = '';
+    var hits = []; UPG_FACES.forEach(function (x, i) { if (x === mod.add) hits.push(i); });
+    var land = hits.length ? hits[Math.floor(Math.random() * hits.length)] : 0;
+    UPG_FACES.forEach(function (x, i) {
+      var a0 = (i * seg - 90 - seg / 2) * Math.PI / 180, a1 = ((i + 1) * seg - 90 - seg / 2) * Math.PI / 180;
+      var big = x >= 10;
+      var lbl = '+' + fmtShort(x);
+      faces += '<path d="M0 0 L' + (R * Math.cos(a0)).toFixed(2) + ' ' + (R * Math.sin(a0)).toFixed(2) + ' A' + R + ' ' + R + ' 0 0 1 ' + (R * Math.cos(a1)).toFixed(2) + ' ' + (R * Math.sin(a1)).toFixed(2) + 'Z" fill="' + (big ? 'url(#uw-g)' : i % 2 ? 'url(#uw-a)' : 'url(#uw-b)') + '" stroke="#2b3446" stroke-width="1.2"/>' +
+        // Labels run along the wedge, from the rim toward the hub.
+        '<text transform="rotate(' + (i * seg) + ') translate(0 -' + (R * 0.62) + ') rotate(90)" text-anchor="middle" dominant-baseline="middle" font-size="' + fitText(lbl, 17, 52).toFixed(1) + '" font-weight="900" fill="' + (big ? '#3a2205' : '#1b2233') + '">' + esc(lbl) + '</text>';
+    });
+    var el = document.createElement('div');
+    el.className = 'uwheel';
+    el.innerHTML = '<div class="uw-panel"><div class="uw-title">SILVER HUDSON · UPGRADE</div>' +
+      '<div class="uw-wheel"><div class="uw-rot"><svg viewBox="-110 -110 220 220"><defs>' +
+      '<radialGradient id="uw-a"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#b9c5d6"/></radialGradient>' +
+      '<radialGradient id="uw-b"><stop offset="0" stop-color="#e3e9f2"/><stop offset="1" stop-color="#8d9ab0"/></radialGradient>' +
+      '<radialGradient id="uw-g"><stop offset="0" stop-color="#fff4c2"/><stop offset="1" stop-color="#e2a83a"/></radialGradient></defs>' +
+      '<circle r="108" fill="#2b3446" stroke="#eef3fa" stroke-width="3"/>' + faces + '</svg></div>' +
+      '<div class="uw-hub"></div><div class="uw-ptr"></div></div>' +
+      '<div class="uw-msg">WHATEVER IT LANDS ON IS ADDED TO EVERY VALUE</div></div>';
+    host.appendChild(el);
+    var rot = el.querySelector('.uw-rot'), msg = el.querySelector('.uw-msg');
+    SND.upgrade();
+    await wait(T(700), false);
+    var target = 360 * 4 - land * seg + rand(-seg * 0.3, seg * 0.3), last = 0, dur = T(auto ? 2400 : 3200), slowed = false;
+    await tween(dur, function (f) {
+      var e = 1 - Math.pow(1 - f, 3.2), ang = target * e;
+      rot.style.transform = 'rotate(' + ang.toFixed(2) + 'deg)';
+      var k = Math.floor((ang + seg / 2) / seg);
+      if (k !== last) { last = k; SND.wheelTick(); }
+      if (!slowed && f > 0.6) { slowed = true; SND.riser(); }
+    });
+    rot.style.transform = 'rotate(' + (360 * 4 - land * seg) + 'deg)';
+    el.classList.add('landed');
+    SND.boom(); sparks(20);
+    msg.innerHTML = '<b>+' + esc(fmtX(mod.add)) + '</b> TO EVERY VALUE';
+    await wait(T(1100), false);
+    // The amount flies from the wheel to each value in turn.
+    var from = centerOf(el.querySelector('.uw-hub')), jobs = [];
+    el.classList.add('out');
+    targets.forEach(function (ti, t) {
+      jobs.push(wait(T(130) * t, false).then(function () {
+        return flyChip(from, centerOf(board.children[ti]), '+' + fmtX(mod.add), T(520));
+      }).then(function () {
+        setGCell(ti, mod.after[ti], 'bump');
+        popText(board.children[ti], '+' + fmtX(mod.add), 'silver');
+        SND.lock(); SND.coinStep(t);
+        updateGlideHud(E_shown(mod.after, targets.slice(0, t + 1)));
+      }));
+    });
+    await Promise.all(jobs);
+    el.remove();
+    await wait(T(300), false);
+  }
+  // A value chip flies from a to b (stage coordinates).
+  function flyChip(a, b, label, dur) {
+    return new Promise(function (done) {
+      var c = document.createElement('div');
+      c.className = 'value-chip'; c.textContent = label;
+      stage.appendChild(c);
+      if (!c.animate) { c.remove(); done(); return; }
+      var lift = -50 - Math.random() * 40;
+      c.animate([
+        { transform: 'translate(' + a[0] + 'px,' + a[1] + 'px) translate(-50%,-50%) scale(.6)', opacity: 0 },
+        { transform: 'translate(' + ((a[0] + b[0]) / 2) + 'px,' + ((a[1] + b[1]) / 2 + lift) + 'px) translate(-50%,-50%) scale(1.15)', opacity: 1, offset: 0.5 },
+        { transform: 'translate(' + b[0] + 'px,' + b[1] + 'px) translate(-50%,-50%) scale(.9)', opacity: 1 }
+      ], { duration: dur, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'both' }).onfinish = function () { c.remove(); done(); };
+    });
+  }
+  // Gold: every value takes off and flies into the WIN meter, paid now.
+  async function goldCollect(mod, src, targets) {
+    var hide = callout('COLLECT', 'GOLD HUDSON: EVERY VALUE ON THE BOARD PAYS NOW', 'gold');
+    SND.gold();
+    await wait(T(1300), false);
+    hide();
+    banner('GOLD HUDSON · COLLECT', 'EVERY VALUE PAYS NOW, AND STAYS ON THE BOARD TO PAY AGAIN');
+    var win = $('winVal'), wp = centerOf(win), run = 0, jobs = [];
+    targets.forEach(function (ti, t) {
+      var v = mod.after[ti].value, tel = board.children[ti];
+      jobs.push(wait(T(170) * t, false).then(function () {
+        tel.classList.add('target');
+        popText(tel, fmtX(v), 'gold');
+        SND.jetpass();
+        return flyPlane(centerOf(tel), wp, fmtX(v), T(820));
+      }).then(function () {
+        tel.classList.remove('target');
+        run += v; glideCollected += v;
+        addRoundWin(v); pulse(win.parentNode); SND.coinStep(t);
+      }));
+    });
+    await Promise.all(jobs);
+    SND.boom(); sparks(30);
+    await stamp('COLLECTED ' + fmt(cents(mod.x)), (targets.length === 1 ? 'ONE VALUE' : targets.length + ' VALUES') + ' PAID TO YOUR WIN, AND THEY STAY ON THE BOARD', 'gold', T(1800));
+    banner(null);
   }
   // HUD helper while a river sweeps: values already updated count as after.
   var hudSt = null;
@@ -5103,8 +5361,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
   // right, into the WIN meter; jackpot planes stop for their jackpot.
   var glideCollected = 0;
   async function glideCollect(st, fin) {
-    glideCollected = 0;
-    var hide = callout('COLLECT', fin.locked + ' OF 15 POSITIONS', 'blue');
+    var hide = callout('COLLECT', fin.locked + ' OF 15 POSITIONS LOCKED', 'blue');
     await wait(T(1300), false);
     hide();
     var ft = $('featureTotal'), amt = ft.querySelector('b'), lbl = ft.querySelector('small');
@@ -5112,10 +5369,18 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     ft.className = 'feature-total'; ft.hidden = false; void ft.offsetWidth; ft.classList.add('show');
     var jpQueue = fin.jackpots.filter(function (j) { return j.source === 'plane'; });
     var run = 0, n = 0;
+    // What Gold Hudsons already paid starts the total (it is in WIN already).
+    if (fin.collectX) {
+      lbl.textContent = 'GOLD HUDSON · COLLECTED';
+      await countUp(amt, cents(fin.collectX), T(700), 0, 'meter');
+      run = fin.collectX;
+      await wait(T(500), false);
+      lbl.textContent = 'FEATURE WIN';
+    }
     var bump = function () { ft.classList.remove('tick'); void ft.offsetWidth; ft.classList.add('tick'); };
     for (var i = 0; i < 15; i++) {
       var c = st.cells[i];
-      if (!c || c.type === 'GOLD') continue; // Golden Hudsons pay their Win All below
+      if (!c || c.type === 'GOLD') continue; // Jackpot Hudsons pay their Win All below
       var el = board.children[i];
       el.classList.remove('hudson-src', 'gold-src');
       void el.offsetWidth; el.classList.add('collect');
@@ -5137,9 +5402,9 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
       await countUp(amt, cents(run), T(c.jp ? 900 : 260), cents(before), 'meter');
       await wait(T(c.jp ? 900 : Math.max(60, 220 - n * 12)), false);
     }
-    // Golden Hudson Win All and its jackpots join the total too.
+    // Jackpot Hudson Win All and its jackpots join the total too.
     var extras = [];
-    if (fin.winAllX) extras.push(['GOLDEN HUDSON · WIN ALL', fin.winAllX]);
+    if (fin.winAllX) extras.push(['JACKPOT HUDSON · WIN ALL', fin.winAllX]);
     fin.jackpots.forEach(function (j) { if (j.source === 'gold') extras.push([C.jackpots[j.tier].name + ' JACKPOT', j.x]); });
     var golds = []; for (var gi = 0; gi < 15; gi++) if (st.cells[gi] && st.cells[gi].type === 'GOLD') golds.push(board.children[gi]);
     for (var e = 0; e < extras.length; e++) {
@@ -5162,7 +5427,8 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
 
   function breakdown(fin) {
     var lines = [['Plane values', fin.creditsX]];
-    if (fin.winAllX) lines.push(['Golden Hudson · Win All', fin.winAllX]);
+    if (fin.collectX) lines.push(['Gold Hudson collects', fin.collectX]);
+    if (fin.winAllX) lines.push(['Jackpot Hudson Win All', fin.winAllX]);
     fin.jackpots.forEach(function (j) { lines.push([C.jackpots[j.tier].name + ' jackpot', j.x]); });
     return lines;
   }
@@ -5188,7 +5454,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     $('jp-GRAND').classList.add('won');
     setTimeout(function () { $('jp-GRAND').classList.remove('won'); }, 6000);
     SND.fanfare();
-    await summary('HERO JACKPOT', 'ENGINES RESTORED · FLY-AWAY  (this part didn’t happen; everything else did)', fin.totalX, breakdown(fin), 'flyaway');
+    await summary('HERO JACKPOT', 'ENGINES RESTORED · THE FLY-AWAY IS FICTION; EVERYTHING ELSE HAPPENED', fin.totalX, breakdown(fin), 'flyaway');
   }
 
   /* ============================================================ CINEMA
@@ -5321,7 +5587,17 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     if (big >= 0) SND.music('big', 0.3);
     SND.win(true);
     var token = null;
-    if (lineCat) token = sullyEnter(14, lineCat).then(function (t) { return t; });
+    if (lineCat) {
+      // Measure the panel at its widest (final amount and label) so he can
+      // stand clear of every word of it.
+      var amtEl = el.querySelector('.amt'), headEl = el.querySelector('.tier'), subLbl = el.querySelector('.tierlbl'), h0 = headEl.textContent;
+      var spot = sullyBeside(el, function () {
+        amtEl.textContent = fmt(cents(x));
+        if (tier && !label) headEl.textContent = C.winTiers[C.winTiers.length - 1].label;
+        if (subLbl) subLbl.textContent = C.winTiers[C.winTiers.length - 1].label;
+      }, function () { amtEl.textContent = fmt(0); headEl.textContent = h0; if (subLbl) subLbl.textContent = ''; });
+      token = sullyEnter(spot.pct, lineCat, spot.fromRight, false, spot);
+    }
     el.onclick = skip;
     // Escalating celebration: the label climbs BIG -> MEGA -> MIRACLE as the
     // amount passes each threshold, with a coin shower each time.
@@ -5346,7 +5622,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     await wait(S.settings.turbo || auto ? 900 : 2600, 'always');
     el.hidden = true; el.onclick = null;
     if (big >= 0) SND.music(prevMusic, 1);
-    if (token) token.then(function (t) { sullyExit(t, false); });
+    if (token) token.then(function (t) { sullyExit(t, spot && spot.fromRight ? true : false); });
   }
   function summary(title, sub, x, lines, lineCat) { return celebrate(x, title, sub, lines, lineCat); }
 
@@ -5766,7 +6042,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     }
     if (m.step < n - 1) {
       var j = m.step + 1;
-      miniMsg('ONE MORE STOP? · ' + fmtX(L[j]));
+      miniMsg('ONE MORE STOP? ' + fmtX(L[j]));
       await rev(true);
       // Pushes off, slows... and stalls short of the buoy.
       await sail(j, 0.38 + Math.random() * 0.22, T(1100), easeOut);
@@ -5811,16 +6087,20 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     var side = ['MINI', 'MINOR', 'MAXI'].map(function (t) {
       return '<div class="wj" style="--jc:' + JP[t] + '"><small>' + C.jackpots[t].label.toUpperCase() + '</small><b>' + esc(jpName(t)) + '</b><em>' + fmt(cents(E.jackpotValue(S.meters, t))) + '</em></div>';
     }).join('');
-    body.innerHTML = '<div class="wheel-wrap"><div class="wheel-rays"></div><svg class="wheel" viewBox="-136 -136 272 272">' +
-      '<defs><radialGradient id="wh-a"><stop offset="0" stop-color="#2b4a7e"/><stop offset="1" stop-color="#15264a"/></radialGradient>' +
-      '<radialGradient id="wh-b"><stop offset="0" stop-color="#3f7aa6"/><stop offset="1" stop-color="#1d4166"/></radialGradient>' +
-      '<radialGradient id="wh-hub"><stop offset="0" stop-color="#fff4c2"/><stop offset=".6" stop-color="#e2b04a"/><stop offset="1" stop-color="#7c4e0c"/></radialGradient></defs>' +
-      '<circle r="134" fill="#0b1426" stroke="#c9d3e4" stroke-width="2"/>' + '<g class="bulbs">' + bulbs + '</g>' +
-      '<g class="wrot">' + svg + '<path class="wh-hit" d="' + wedge(m.seg, R) + '"/>' + pegs + ART.lifeRing(R, 120, 12) + '</g>' +
-      '<circle r="22" fill="url(#wh-hub)" stroke="#5a3a08" stroke-width="2"/><text y="4.5" text-anchor="middle" font-size="12" font-weight="900" fill="#3a2306">1549</text></svg>' +
+    // Three layers: the rim and its bulbs, the wheel face (its own element,
+    // turned with a CSS transform so it spins on the GPU without being
+    // redrawn), and the hub on top.
+    var VB = 'viewBox="-136 -136 272 272"';
+    body.innerHTML = '<div class="wheel-wrap"><div class="wheel-rays"></div><div class="wheel">' +
+      '<svg class="wh-base" ' + VB + '><circle r="134" fill="#0b1426" stroke="#c9d3e4" stroke-width="2"/><g class="bulbs">' + bulbs + '</g></svg>' +
+      '<div class="wh-rot"><svg ' + VB + '><defs><radialGradient id="wh-a"><stop offset="0" stop-color="#2b4a7e"/><stop offset="1" stop-color="#15264a"/></radialGradient>' +
+      '<radialGradient id="wh-b"><stop offset="0" stop-color="#3f7aa6"/><stop offset="1" stop-color="#1d4166"/></radialGradient></defs>' +
+      svg + '<path class="wh-hit" d="' + wedge(m.seg, R) + '"/>' + pegs + ART.lifeRing(R, 120, 12) + '</svg></div>' +
+      '<svg class="wh-hub" ' + VB + '><defs><radialGradient id="wh-hub"><stop offset="0" stop-color="#fff4c2"/><stop offset=".6" stop-color="#e2b04a"/><stop offset="1" stop-color="#7c4e0c"/></radialGradient></defs>' +
+      '<circle r="22" fill="url(#wh-hub)" stroke="#5a3a08" stroke-width="2"/><text y="4.5" text-anchor="middle" font-size="12" font-weight="900" fill="#3a2306">1549</text></svg></div>' +
       '<div class="wheel-ptr"><svg viewBox="0 0 40 52"><path d="M20 50 L5 14 Q5 3 20 3 Q35 3 35 14Z" fill="#f2c75c" stroke="#5a3a08" stroke-width="2.4" stroke-linejoin="round"/><circle cx="20" cy="15" r="6" fill="#e2402f" stroke="#5a3a08" stroke-width="1.6"/></svg></div></div>' +
       '<div class="wheel-side">' + side + '<button class="btn gold wheel-go" id="wheelGo">SPIN</button></div>';
-    var rot = body.querySelector('.wrot'), btn = body.querySelector('#wheelGo'), wheel = body.querySelector('.wheel'), ptr = body.querySelector('.wheel-ptr');
+    var rot = body.querySelector('.wh-rot'), btn = body.querySelector('#wheelGo'), wheel = body.querySelector('.wheel'), ptr = body.querySelector('.wheel-ptr');
     miniMsg('TAP SPIN');
     await new Promise(function (go) {
       var t = setTimeout(fire, auto || S.settings.turbo ? 700 : 4000);
@@ -5829,11 +6109,11 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     });
     wheel.classList.add('fast');
     miniMsg('ROUND AND ROUND…');
-    await tween(T(320), function (k) { rot.setAttribute('transform', 'rotate(' + (-12 * easeOut(k)).toFixed(2) + ')'); });
+    await tween(T(320), function (k) { rot.style.transform = 'rotate(' + (-12 * easeOut(k)).toFixed(2) + 'deg)'; });
     var target = 360 * 6 - (m.seg * a + a / 2) + rand(-a * 0.32, a * 0.32), dur = T(5600), lastSeg = 0, rolled = false, slow = false;
     await tween(dur, function (f) {
       var e = 1 - Math.pow(1 - f, 3.4), ang = -12 + (target + 12) * e;
-      rot.setAttribute('transform', 'rotate(' + ang.toFixed(2) + ')');
+      rot.style.transform = 'rotate(' + ang.toFixed(2) + 'deg)';
       var segIdx = Math.floor(ang / a);
       if (segIdx !== lastSeg) { lastSeg = segIdx; SND.wheelTick(); ptr.classList.remove('flick'); void ptr.offsetWidth; ptr.classList.add('flick'); }
       if (!rolled && f > 0.5) { rolled = true; SND.drumroll(); }
@@ -5865,7 +6145,20 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     await wait(T(300), false);
     cards.forEach(function (c) { c.classList.remove('deal'); });
     miniMsg('PICK A CARD · MATCH 3 TO WIN');
-    function face(c, t) { c.querySelector('.pc-face').innerHTML = '<i class="pc-gem"></i><b>' + jpName(t) + '</b><small>' + C.jackpots[t].label.toUpperCase() + '</small>'; c.classList.add('t-' + t.toLowerCase()); }
+    function face(c, t) {
+      var f = c.querySelector('.pc-face');
+      f.innerHTML = '<i class="pc-gem"></i><b>' + jpName(t) + '</b><small>' + C.jackpots[t].label.toUpperCase() + '</small>';
+      c.classList.add('t-' + t.toLowerCase());
+      fitFace(f);
+    }
+    // Names wrap at spaces (INPUT / RECEIVED); a long single word, or a
+    // name that would run off the card, is shrunk until it fits.
+    function fitFace(f) {
+      var b = f.querySelector('b'); if (!b || !f.clientWidth) return;
+      b.style.fontSize = '';
+      var fs = parseFloat(getComputedStyle(b).fontSize);
+      for (var k = 0; k < 14 && (b.scrollWidth > b.clientWidth + 1 || f.scrollHeight > f.clientHeight + 1) && fs > 6; k++) { fs *= 0.9; b.style.fontSize = fs.toFixed(1) + 'px'; }
+    }
     await new Promise(function (finish) {
       var timer = null;
       function arm() { clearTimeout(timer); timer = setTimeout(function () { var left = cards.filter(function (c) { return !c.classList.contains('open'); }); flip(left[Math.floor(Math.random() * left.length)]); }, auto || S.settings.turbo ? 650 : 6000); }
@@ -6218,8 +6511,11 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
         '<div class="feat">' + sym('WILD') + '<div><b>"MY AIRCRAFT" WILD</b><p>Reels 2-5. Substitutes for all paying symbols (not geese, planes, medallions or the Captain). In free spins it expands to cover its reel and adds x' + C.freeSpins.wildMultiplierEach + ' to the spin multiplier.</p></div></div>',
       features: '<div class="feat">' + sym('GOOSE') + '<div><b>BIRD STRIKE</b><p>' + gl.triggerGeese + ' or more geese anywhere trigger the Bird Strike. The engines fail, the cockpit goes quiet, and the Captain walks on to ask for input. Then the Glide begins: every goose becomes a locked plane, and planes already on screen lock too.</p></div></div>' +
         '<div class="feat">' + sym('PLANE', { value: 5 }) + '<div><b>GLIDE (HOLD & SPIN)</b><p>Locked planes keep their values. You get ' + gl.respins + ' respins; anything that lands resets them to ' + gl.respins + '. Fill all 15 positions and the engines restart: <b>HERO jackpot</b> and a fly-away. Otherwise the feature ends with a safe water landing and every value on the board is paid. Planes can carry the CHECKLIST, INPUT RECEIVED, SILENCE BROKEN or MIRACLE jackpots.</p></div></div>' +
-        '<div class="feat">' + sym('HUDSON', { value: 0, effect: 'DOUBLE' }) + '<div><b>HUDSON RIVER</b><p>Locks with its own value and applies one effect: <b>x2</b> (doubles every value on the board), <b>UPGRADE</b> (every value climbs a step: ' + C.upgradeLadder.slice(0, 7).join(' → ') + '… x bet), or <b>ADD & DOUBLE</b> (this river takes the sum of every value on the board). Values cap at ' + C.maxCellX + 'x bet per position.</p></div></div>' +
-        '<div class="feat">' + sym('GOLD') + '<div><b>GOLDEN HUDSON · WIN ALL</b><p>Pays every credit value on the board immediately (they stay on the board and pay again at the end) and awards a jackpot: SILENCE BROKEN, MIRACLE or, rarely, HERO.</p></div></div>' +
+        '<div class="feat">' + sym('HUDSON', { value: 0, effect: 'DOUBLE' }) + '<div><b>BLUE HUDSON · x2</b><p>Locks with its own value, then shoots every other value on the board and doubles it.</p></div></div>' +
+        '<div class="feat">' + sym('HUDSON', { value: 0, effect: 'UPGRADE' }) + '<div><b>SILVER HUDSON · UPGRADE</b><p>Locks with its own value and spins the upgrade wheel (' + gl.upgradeWheel.map(function (u) { return '+' + fmtX(u.x); }).join(', ') + '). The amount it lands on is added to every other value on the board.</p></div></div>' +
+        '<div class="feat">' + sym('HUDSON', { value: 0, effect: 'COLLECT' }) + '<div><b>GOLD HUDSON · COLLECT</b><p>Locks with its own value, then every value on the board, its own included, flies straight into your win. The values stay on the board and pay again when the Glide ends.</p></div></div>' +
+        '<p class="note">Values cap at ' + fmtX(C.maxCellX) + ' per position. Jackpot planes are not changed by Hudson Rivers.</p>' +
+        '<div class="feat">' + sym('GOLD') + '<div><b>JACKPOT HUDSON · WIN ALL</b><p>Rare. Pays every credit value on the board (they stay on the board and pay again at the end) and awards a jackpot: SILENCE BROKEN, MIRACLE or, rarely, HERO.</p></div></div>' +
         '<div class="feat">' + sym('GOOSE') + '<div><b>THE 23 SECONDS · SILENCE PAYS</b><p>After every Bird Strike the cockpit goes quiet for 23 seconds. Every second is a chance to win: a prize reel spins each second and lands on SILENCE or on a prize (' + sp.prizes.map(function (p) { return fmtX(p.x); }).join(', ') + '), paid at once. About 1 Bird Strike in 3 pays something during the silence.</p></div></div>' +
         '<div class="feat">' + sym('GOOSE', { color: 'GOLD' }) + '<div><b>THE FLOCKS · MINI GAMES</b><p>Some geese land banded in <b>blue</b>, <b>silver</b> or <b>gold</b>. Every goose still counts toward the Bird Strike. <b>' + C.flock.sameColorTrigger + ' or more of one color</b> on screen plays that color\'s mini game at once. Otherwise each banded goose flies up to its flock at the top of the screen, and the V formation grows. When a flock is full it takes off and pays <b>1 to 3 mini games</b>, which stack and play one after another. Flocks are kept per denomination and bet; free spins, Bird Strike screens and bonus buys do not add to them.</p>' +
         '<p><b>BLUE · ' + C.miniGames.FERRY.name + '</b>: the ferry heads out to the wings, stop by stop; each stop rescues more passengers and pays more (' + C.miniGames.FERRY.ladder.map(function (x) { return fmtX(x); }).join(' → ') + ').<br>' +
@@ -6232,17 +6528,17 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
         '<h3>BUY FEATURE</h3><p>Pick a stake (' + C.buyStakes.join('x, ') + 'x your bet); the feature plays at that stake and the price scales with it. At 1x: ' + C.bonusBuy.map(function (x) { return '<b>' + esc(x.name) + '</b>: ' + x.priceX + 'x bet (' + fmt(x.priceX * b) + '). ' + esc(x.desc); }).join('<br>') + '</p>' +
         '<h3>ALTITUDE CHECK (GAMBLE)</h3><p>Optional after a base-game win: will the next altimeter reading be above or below ' + C.gamble.threshold.toLocaleString() + ' ft? A fair 50/50 to double, up to ' + C.gamble.maxRounds + ' times or ' + C.gamble.maxWinX + 'x bet. Turn it off in Settings.</p>',
       jackpots: '<table class="kv">' + C.jackpotOrder.map(function (k) { var j = C.jackpots[k]; return '<tr><td>' + j.name + ' (' + j.label + ')' + (j.progressive ? ' · progressive, seed ' + j.seed + 'x bet' : ' · fixed') + '</td><td>' + fmt(cents(E.jackpotValue(S.meters, k))) + '</td></tr>'; }).join('') + '</table>' +
-        '<p>HERO is won by filling the Glide board (engines restart and the aircraft flies away) or, rarely, by a Golden Hudson. MIRACLE and SILENCE BROKEN come from planes, Golden Hudsons and the mini games; CHECKLIST and INPUT RECEIVED from planes and the mini games. Progressive meters grow by a share of every paid spin and each plane that locks adds to HERO. Meters scale with your bet (each bet level has its own meter in effect).</p>',
+        '<p>HERO is won by filling the Glide board (the engines restart and the aircraft flies away) or, rarely, by a Jackpot Hudson. MIRACLE and SILENCE BROKEN come from planes, Jackpot Hudsons and the mini games; CHECKLIST and INPUT RECEIVED come from planes and the mini games. Progressive meters grow by a share of every paid spin and each plane that locks adds to HERO. Meters scale with your bet (each bet level has its own meter in effect).</p>',
       story: '<p>The game follows US Airways Flight 1549, 15 January 2009 (times from the NTSB report):</p><ul class="timeline">' +
-        '<li><span>15:24:54</span>Cleared for takeoff, LaGuardia runway 4 → <b>base game</b>: takeoff and climb. The altitude readout climbs.</li>' +
-        '<li><span>15:27:11</span>Canada geese strike both engines at about 2,800 ft → <b>6+ geese: Bird Strike</b>.</li>' +
-        '<li><span>15:27:23</span>"My aircraft." "Your aircraft." → the <b>WILD</b>.</li>' +
-        '<li><span>15:27:32</span>The Captain radios “Mayday, mayday, mayday… we’ve lost thrust in both engines” → <b>MAYDAY</b> resets respins.</li>' +
-        '<li><span>~15:28</span>First Officer Jeffrey Skiles runs the dual-engine-failure checklist → <b>CHECKLIST</b> jackpot.</li>' +
-        '<li><span>~15:29</span>LaGuardia and Teterboro ruled out; the Hudson chosen → <b>HUDSON RIVER</b> modifiers.</li>' +
-        '<li><span>15:30:41</span>"Brace for impact." → the landing cinematic.</li>' +
-        '<li><span>15:30:43</span>Water landing, about 208 seconds after the strike → <b>Glide ends</b>.</li>' +
-        '<li><span>minutes</span>Ferries and responders reach the aircraft; all 155 aboard survive → <b>155 / 155 SAVED</b>.</li></ul>' +
+        '<li><span>15:24:54</span><div>Cleared for takeoff, LaGuardia runway 4 → <b>base game</b>: takeoff and climb. The altitude readout climbs.</div></li>' +
+        '<li><span>15:27:11</span><div>Canada geese strike both engines at about 2,800 ft → <b>6+ geese: Bird Strike</b>.</div></li>' +
+        '<li><span>15:27:23</span><div>"My aircraft." "Your aircraft." → the <b>WILD</b>.</div></li>' +
+        '<li><span>15:27:32</span><div>The Captain radios “Mayday, mayday, mayday… we’ve lost thrust in both engines” → <b>MAYDAY</b> resets respins.</div></li>' +
+        '<li><span>~15:28</span><div>First Officer Jeffrey Skiles runs the dual-engine-failure checklist → <b>CHECKLIST</b> jackpot.</div></li>' +
+        '<li><span>~15:29</span><div>LaGuardia and Teterboro ruled out; the Hudson chosen → <b>HUDSON RIVER</b> modifiers.</div></li>' +
+        '<li><span>15:30:41</span><div>"Brace for impact." → the landing cinematic.</div></li>' +
+        '<li><span>15:30:43</span><div>Water landing, about 208 seconds after the strike → <b>Glide ends</b>.</div></li>' +
+        '<li><span>minutes</span><div>Ferries and responders reach the aircraft; all 155 aboard survive → <b>155 / 155 SAVED</b>.</div></li></ul>' +
         '<h3>THE REHEARSAL BEAT</h3><p>A deadpan nod to the cockpit-communication theme in Nathan Fielder’s <i>The Rehearsal</i>: after the bird strike the game holds a long silence, then the Captain walks across the reels and calmly asks for input ("Got any ideas?"). In the real cockpit voice recording that question comes late in the glide (First Officer Skiles answered "Actually not."); the game moves it for timing. The joke is the slot machine and the rehearsal, never the crew. The silence always runs 23 seconds on the clock; Settings can compress it.</p>' +
         '<p>Captain Chesley "Sully" Sullenberger: US Air Force Academy, F-4 Phantom II pilot, glider pilot, safety expert, about 20,000 flight hours. Flight attendants Sheila Dail, Donna Dent and Doreen Welsh led the evacuation. The fly-away is fiction; everything else happened.</p>',
       rules: '<h3>RTP BY DENOMINATION</h3><table class="kv">' + denomRows + '</table>' +
@@ -6361,7 +6657,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     return cells;
   }
   function P(idx, v) { return typeof v === 'string' ? { idx: idx, type: 'PLANE', jp: v } : { idx: idx, type: 'PLANE', value: v }; }
-  function HUD(idx, effect, v) { return { idx: idx, type: 'HUDSON', effect: effect, value: v }; }
+  function HUD(idx, effect, v, add) { return { idx: idx, type: 'HUDSON', effect: effect, value: v, add: add }; }
   function GOLD(idx, tier) { return { idx: idx, type: 'GOLD', tier: tier }; }
   function MAYDAY(idx) { return { idx: idx, type: 'MAYDAY' }; }
 
@@ -6398,20 +6694,20 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     { g: 'THE 23 SECONDS', id: 'meter', name: 'Silence meter: free games', d: 'The meter reaches 0:23 and pays ' + C.silenceMeter.freeSpins + ' free games', run: function () { return meterFreeGames(); } },
     { g: 'GLIDE (HOLD & SPIN)', id: 'glide', name: 'Glide, real odds', d: '6 planes, then normal play', run: function () { var st = E.glideFromBuy(ctx, 6, 1); clearWins(); return (testIntro === 'skip' ? (inFeature++, Promise.resolve()) : birdStrike(null)).then(function () { return runGlide(st); }); } },
     { g: 'GLIDE (HOLD & SPIN)', id: 'land', name: 'Water landing', d: 'Nothing lands: straight to the Hudson, 155 saved', run: function () { return testGlide(tboard(START), []); } },
-    { g: 'GLIDE (HOLD & SPIN)', id: 'double', name: 'Hudson River: x2', d: 'Doubles every value on the board', run: function () { return testGlide(tboard(START), [[P(2, 10)], [HUD(7, 'DOUBLE', 5)], [P(12, 3)]]); } },
-    { g: 'GLIDE (HOLD & SPIN)', id: 'upgrade', name: 'Hudson River: Upgrade All', d: 'Every value climbs one rung', run: function () { return testGlide(tboard(START), [[P(2, 10)], [HUD(7, 'UPGRADE', 5)], [P(12, 3)]]); } },
-    { g: 'GLIDE (HOLD & SPIN)', id: 'add', name: 'Hudson River: Add & Double', d: 'The river holds the whole board again', run: function () { return testGlide(tboard(START), [[P(2, 10)], [HUD(7, 'ADD', 5)], [P(12, 3)]]); } },
+    { g: 'GLIDE (HOLD & SPIN)', id: 'double', name: 'Blue Hudson: x2', d: 'Shoots every value on the board and doubles it', run: function () { return testGlide(tboard(START), [[P(2, 10)], [HUD(7, 'DOUBLE', 5)], [P(12, 3)]]); } },
+    { g: 'GLIDE (HOLD & SPIN)', id: 'upgrade', name: 'Silver Hudson: Upgrade', d: 'The upgrade wheel lands on +3x; every value gets it', run: function () { return testGlide(tboard(START), [[P(2, 10)], [HUD(7, 'UPGRADE', 5, 3)], [P(12, 3)]]); } },
+    { g: 'GLIDE (HOLD & SPIN)', id: 'gcollect', name: 'Gold Hudson: Collect', d: 'Every value flies into the WIN meter, then play goes on', run: function () { return testGlide(tboard(START), [[P(2, 10)], [HUD(7, 'COLLECT', 5)], [P(12, 3)]]); } },
     { g: 'GLIDE (HOLD & SPIN)', id: 'mayday', name: 'Mayday: respins reset', d: 'Down to the last respin, then a Mayday call', run: function () { return testGlide(tboard(START), [[], [], [MAYDAY(5)], [P(11, 4)]]); } },
     { g: 'GLIDE (HOLD & SPIN)', id: 'jps', name: 'Jackpot planes', d: 'Mini, Minor, Maxi and Major planes pay at landing', run: function () { return testGlide(tboard(START.slice(0, 4).concat([[1, 'MINI'], [7, 'MINOR'], [9, 'MAXI']])), [[P(13, 'MAJOR')]]); } },
-    { g: 'JACKPOTS', id: 'goldMaxi', name: 'Golden Hudson: Silence Broken', d: 'Win All + Maxi jackpot', run: function () { return testGlide(tboard(START), [[P(3, 5)], [GOLD(9, 'MAXI')]]); } },
-    { g: 'JACKPOTS', id: 'goldMajor', name: 'Golden Hudson: Miracle', d: 'Win All + Major jackpot', run: function () { return testGlide(tboard(START), [[P(3, 5)], [GOLD(9, 'MAJOR')]]); } },
-    { g: 'JACKPOTS', id: 'goldGrand', name: 'Golden Hudson: Hero', d: 'Win All + Grand jackpot', run: function () { return testGlide(tboard(START), [[P(3, 5)], [GOLD(9, 'GRAND')]]); } },
+    { g: 'JACKPOTS', id: 'goldMaxi', name: 'Jackpot Hudson: Silence Broken', d: 'Win All + Maxi jackpot', run: function () { return testGlide(tboard(START), [[P(3, 5)], [GOLD(9, 'MAXI')]]); } },
+    { g: 'JACKPOTS', id: 'goldMajor', name: 'Jackpot Hudson: Miracle', d: 'Win All + Major jackpot', run: function () { return testGlide(tboard(START), [[P(3, 5)], [GOLD(9, 'MAJOR')]]); } },
+    { g: 'JACKPOTS', id: 'goldGrand', name: 'Jackpot Hudson: Hero', d: 'Win All + Grand jackpot', run: function () { return testGlide(tboard(START), [[P(3, 5)], [GOLD(9, 'GRAND')]]); } },
     { g: 'JACKPOTS', id: 'full', name: 'Full board: fly-away', d: 'All 15 locked: HERO jackpot cinematic', run: function () { return testGlide(tboard(START), [[P(1, 3), P(2, 5)], [P(3, 2)], [P(5, 10), P(7, 4)], [P(9, 1)], [P(11, 8), P(12, 2)], [P(13, 15)]]); } },
-    { g: 'JACKPOTS', id: 'everything', name: 'Everything at once', d: 'Jackpot planes, all 3 Hudson Rivers, Mayday, Golden Hudson, full board',
+    { g: 'JACKPOTS', id: 'everything', name: 'Everything at once', d: 'Jackpot planes, all 3 Hudson Rivers, Mayday, a Jackpot Hudson, full board',
       run: function () {
         return testGlide(tboard(START), [
           [P(1, 10), P(2, 'MINI')], [HUD(3, 'DOUBLE', 5)], [], [], [MAYDAY(5)],
-          [HUD(7, 'UPGRADE', 8)], [GOLD(9, 'MAJOR')], [HUD(11, 'ADD', 10)], [P(12, 25), P(13, 'MAXI'), P(5, 15)]
+          [HUD(7, 'UPGRADE', 8, 2)], [GOLD(9, 'MAJOR')], [HUD(11, 'COLLECT', 10)], [P(12, 25), P(13, 'MAXI'), P(5, 15)]
         ]);
       } }
   ];
@@ -6581,7 +6877,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
       if (r.above === above) {
         pot *= 2; rounds++; SND.win(false);
         q('gPot').textContent = fmt(pot); q('gNext').textContent = fmt(pot * 2);
-        if (rounds >= C.gamble.maxRounds || pot * 2 > C.gamble.maxWinX * bet()) { toast('ALTITUDE CHECK LIMIT · COLLECTED', 'green'); await wait(900, false); finish(); return; }
+        if (rounds >= C.gamble.maxRounds || pot * 2 > C.gamble.maxWinX * bet()) { toast('ALTITUDE CHECK LIMIT REACHED · WIN COLLECTED', 'green'); await wait(900, false); finish(); return; }
         q('gAbove').disabled = q('gBelow').disabled = q('gCollect').disabled = false;
       } else {
         alt.classList.add('lose'); SND.lose();
