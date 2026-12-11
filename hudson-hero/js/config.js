@@ -55,11 +55,11 @@
      * denomination is measured by tools/simulate.js and shown in help. */
     currency: { symbol: '$', startingCredits: 100000 }, // $1,000.00 play money (cents)
     denoms: [
-      { cents: 1,   label: '1¢',  payScale: 0.855, rtp: 88.0 },
-      { cents: 2,   label: '2¢',  payScale: 0.884, rtp: 89.5 },
-      { cents: 5,   label: '5¢',  payScale: 0.912, rtp: 91.0 },
-      { cents: 10,  label: '10¢', payScale: 0.941, rtp: 92.5 },
-      { cents: 25,  label: '25¢', payScale: 0.97,  rtp: 94.0 },
+      { cents: 1,   label: '1¢',  payScale: 0.839, rtp: 88.0 },
+      { cents: 2,   label: '2¢',  payScale: 0.871, rtp: 89.5 },
+      { cents: 5,   label: '5¢',  payScale: 0.903, rtp: 91.0 },
+      { cents: 10,  label: '10¢', payScale: 0.935, rtp: 92.5 },
+      { cents: 25,  label: '25¢', payScale: 0.967,  rtp: 94.0 },
       { cents: 100, label: '$1',  payScale: 1,     rtp: 95.6 }
     ],
     defaultDenomIndex: 0,
@@ -71,14 +71,14 @@
      * kind: 'low' | 'high' | 'wild' | 'goose' | 'plane' | 'medal' | 'sully'
      * pays: x total bet PER WAY for 3, 4, 5 of a kind (left to right). */
     symbols: {
-      QRH:   { name: 'Checklist (QRH)',      kind: 'low',  pays: [0.27, 0.70, 1.75] },
-      WNG:   { name: 'Pilot Wings',          kind: 'low',  pays: [0.27, 0.70, 1.75] },
-      ATT:   { name: 'Attitude Indicator',   kind: 'low',  pays: [0.37, 0.88, 2.22] },
-      ALT:   { name: 'Altimeter',            kind: 'low',  pays: [0.37, 0.88, 2.22] },
-      FER:   { name: 'Ferry Boat',           kind: 'high', pays: [0.60, 1.62, 4.44] },
-      VST:   { name: 'Life Vest',            kind: 'high', pays: [0.78, 1.94, 5.32] },
-      TWR:   { name: 'LaGuardia Tower',      kind: 'high', pays: [1.07, 2.69, 8.01] },
-      CAP:   { name: "Captain's Cap",        kind: 'high', pays: [1.34, 3.98, 13.32] },
+      QRH:   { name: 'Checklist (QRH)',      kind: 'low',  pays: [0.24, 0.62, 1.58] },
+      WNG:   { name: 'Pilot Wings',          kind: 'low',  pays: [0.24, 0.62, 1.58] },
+      ATT:   { name: 'Attitude Indicator',   kind: 'low',  pays: [0.34, 0.79, 1.99] },
+      ALT:   { name: 'Altimeter',            kind: 'low',  pays: [0.34, 0.79, 1.99] },
+      FER:   { name: 'Ferry Boat',           kind: 'high', pays: [0.54, 1.45, 3.99] },
+      VST:   { name: 'Life Vest',            kind: 'high', pays: [0.70, 1.74, 4.78] },
+      TWR:   { name: 'LaGuardia Tower',      kind: 'high', pays: [0.97, 2.42, 7.20] },
+      CAP:   { name: "Captain's Cap",        kind: 'high', pays: [1.21, 3.58, 11.97] },
       WILD:  { name: '"My Aircraft" Yoke',   kind: 'wild' },
       GOOSE: { name: 'Canada Goose',         kind: 'goose' },
       PLANE: { name: 'Descending Airliner',  kind: 'plane' },
@@ -136,7 +136,7 @@
     glide: {
       triggerGeese: 6,       // 6+ geese anywhere = Bird Strike
       respins: 3,            // reset to this whenever anything lands
-      land: { GOLD: 0.0004, HUDSON: 0.006, PLANE: 0.038, MAYDAY: 0.003 },
+      land: { GOLD: 0.0004, HUDSON: 0.006, PLANE: 0.036, MAYDAY: 0.003 },
       maxMaydayPerRespin: 1,
       hudsonEffects: [       // Hudson River lands -> one effect
         { id: 'DOUBLE',  w: 45 }, // x2 every credit value on the board
@@ -163,12 +163,13 @@
     jackpotOrder: ['GRAND', 'MAJOR', 'MAXI', 'MINOR', 'MINI'],
 
     /* ------------------------------------------------- the silence pays
-     * During the 23-second silence every second rolls once. Rare, like a
-     * real machine: ~1 Bird Strike in 7 sees a silence pay. x total bet. */
+     * During the 23-second silence every second is a chance to win: each
+     * second spins a prize reel that lands on a prize or on SILENCE. About
+     * 1 Bird Strike in 3 sees at least one silence pay. x total bet. */
     silencePays: {
       seconds: 23,
-      perSecond: 0.006,
-      prizes: [{ x: 2, w: 40 }, { x: 5, w: 30 }, { x: 10, w: 15 }, { x: 25, w: 10 }, { x: 50, w: 4 }, { x: 100, w: 1 }]
+      perSecond: 0.018,
+      prizes: [{ x: 1, w: 30 }, { x: 2, w: 28 }, { x: 3, w: 16 }, { x: 5, w: 12 }, { x: 10, w: 8 }, { x: 25, w: 4 }, { x: 50, w: 1.5 }, { x: 100, w: 0.5 }]
     },
 
     /* --------------------------------------- silence meter (free games)
@@ -176,6 +177,52 @@
      * spin adds about target/meanSpins seconds (+/- jitter); at 0:23 it pays
      * free games and resets. Bonus buys do not add to it. */
     silenceMeter: { target: 23, meanSpins: 950, jitter: 0.6, freeSpins: 8 },
+
+    /* ------------------------------------------------- the flocks
+     * In the base game some geese land banded in a colour. 6+ geese of ANY
+     * colour is still the Bird Strike. 3+ geese of the SAME colour plays that
+     * colour's mini game at once. Otherwise every banded goose flies up to
+     * its flock (high centre of the screen, one set of flocks per bet level).
+     * A full flock takes off: it pays 1-3 of its mini games (they stack and
+     * play one after another) and starts again. No colours in free spins,
+     * none on a Bird Strike screen (those geese hit the airliner), and the
+     * bonus buys do not feed the flocks.
+     * colorChance: chance a base-game goose is banded. size: birds to fill. */
+    flock: {
+      colorChance: 0.2,
+      sameColorTrigger: 3,
+      colors: {
+        BLUE:   { name: 'Blue Flock',   game: 'FERRY',     w: 55, size: 80, hex: '#3aa0ff' },
+        SILVER: { name: 'Silver Flock', game: 'WHEEL',     w: 32, size: 70, hex: '#d4dcea' },
+        GOLD:   { name: 'Gold Flock',   game: 'CHECKLIST', w: 13, size: 80, hex: '#ffc83a' }
+      },
+      order: ['BLUE', 'SILVER', 'GOLD'],
+      tipGames: [{ n: 1, w: 70 }, { n: 2, w: 22 }, { n: 3, w: 8 }]
+    },
+
+    /* --------------------------------------------------- mini games (x bet)
+     * FERRY RUN (blue): ferries race out to the wings. Each step up the
+     * ladder carries more passengers; after the first step, each further
+     * step succeeds with chance `advance`. Pays the last step reached.
+     * RESCUE WHEEL (silver): one spin of a 16-segment wheel.
+     * CHECKLIST PICK (gold): 12 face-down checklist cards, three of each
+     * jackpot. Pick until three match: that jackpot pays. */
+    miniGames: {
+      FERRY: { name: 'FERRY RUN', ladder: [1, 2, 3, 5, 8, 12, 18, 25, 40, 75], advance: 0.6 },
+      WHEEL: {
+        name: 'RESCUE WHEEL',
+        segments: [
+          { x: 5, w: 16 }, { jp: 'MINI', w: 5 }, { x: 8, w: 12 }, { x: 25, w: 3.5 },
+          { x: 4, w: 16 }, { jp: 'MINOR', w: 1.6 }, { x: 10, w: 9 }, { x: 50, w: 0.9 },
+          { x: 5, w: 16 }, { x: 15, w: 6 }, { x: 8, w: 12 }, { jp: 'MAXI', w: 0.3 },
+          { x: 4, w: 16 }, { x: 20, w: 4 }, { x: 10, w: 9 }, { x: 100, w: 0.2 }
+        ]
+      },
+      CHECKLIST: {
+        name: 'CHECKLIST PICK',
+        tiers: [{ jp: 'MINI', w: 66 }, { jp: 'MINOR', w: 27 }, { jp: 'MAXI', w: 6.4 }, { jp: 'MAJOR', w: 0.6 }]
+      }
+    },
 
     /* ------------------------------------------------------- free spins */
     freeSpins: {
@@ -189,9 +236,9 @@
      * priceX is x total bet. Prices come from simulated feature value / target
      * RTP. Enhanced: starts with more planes, Hudson odds multiplied. */
     bonusBuy: [
-      { id: 'GLIDE',    name: 'Bird Strike',          desc: 'Glide feature with 6 planes locked.', startPlanes: 6, hudsonBoost: 1, priceX: 48 },
-      { id: 'ENHANCED', name: 'Bird Strike: Enhanced', desc: 'Glide with 8 planes locked and 3x Hudson River odds.', startPlanes: 8, hudsonBoost: 3, priceX: 97 },
-      { id: 'FREE',     name: 'Cleared for Takeoff',   desc: '8 free spins with expanding x2 wilds.', priceX: 28 }
+      { id: 'GLIDE',    name: 'Bird Strike',          desc: 'Glide feature with 6 planes locked.', startPlanes: 6, hudsonBoost: 1, priceX: 47 },
+      { id: 'ENHANCED', name: 'Bird Strike: Enhanced', desc: 'Glide with 8 planes locked and 3x Hudson River odds.', startPlanes: 8, hudsonBoost: 3, priceX: 93 },
+      { id: 'FREE',     name: 'Cleared for Takeoff',   desc: '8 free spins with expanding x2 wilds.', priceX: 26 }
     ],
 
     /* ------------------------------------------------------------ gamble */
@@ -250,15 +297,16 @@
     },
 
     /* ------------------------------------------------ simulated RTP
-     * From `node tools/simulate.js 5000000` with seeds 77 and 1549
-     * (95.92% and 95.30%; the spread is the HERO jackpot tail), at the $1
-     * denomination (payScale 1). Shown in the help screen. Bonus buys:
-     * measured at $1 with meters at seed. */
+     * From `node tools/simulate.js 10000000` with seeds 77 and 1549
+     * (95.29% and 95.84%; the spread is the HERO jackpot tail), averaged,
+     * at the $1 denomination (payScale 1). Shown in the help screen.
+     * Bonus buys: measured at $1 with meters at seed. */
     rtp: {
-      total: 95.6, base: 41.6, collect: 7.0, glide: 32.9, free: 10.6, silence: 0.9, meter: 2.6,
-      jackpots: 10.2, hitFrequency: 26.4, glideEvery: 142, freeEvery: 273, meterEvery: 951,
-      fullBoardEvery: 112000, spins: 10000000,
-      buys: { GLIDE: 95.5, ENHANCED: 95.0, FREE: 95.9 }
+      total: 95.6, base: 37.4, collect: 6.9, glide: 30.9, free: 9.3, silence: 1.5, meter: 2.6, mini: 6.9,
+      jackpots: 12.1, hitFrequency: 26.8, glideEvery: 143, freeEvery: 272, meterEvery: 951, miniEvery: 171,
+      fullBoardEvery: 160000, spins: 20000000,
+      miniDetail: { BLUE: { every: 231, avg: 4.2 }, SILVER: { every: 401, avg: 9.1 }, GOLD: { every: 1200, avg: 33.5 } },
+      buys: { GLIDE: 95.4, ENHANCED: 95.1, FREE: 95.2 }
     },
     volatility: 'Medium-High'
   };

@@ -39,7 +39,7 @@
   };
   var S = load();
   function load() {
-    var d = { credits: C.currency.startingCredits, denomIndex: C.defaultDenomIndex, betIndex: C.defaultBetIndex, meters: E.newMeters(), silence: {}, rehearsal: 1, settings: Object.assign({}, DEFAULT_SETTINGS) };
+    var d = { credits: C.currency.startingCredits, denomIndex: C.defaultDenomIndex, betIndex: C.defaultBetIndex, meters: E.newMeters(), silence: {}, flocks: {}, rehearsal: 1, settings: Object.assign({}, DEFAULT_SETTINGS) };
     try {
       var raw = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
       if (raw) {
@@ -47,6 +47,11 @@
         d.betIndex = Math.min(C.creditBets.length - 1, Math.max(0, raw.betIndex | 0));
         d.denomIndex = Math.min(C.denoms.length - 1, Math.max(0, raw.denomIndex == null ? C.defaultDenomIndex : raw.denomIndex | 0));
         if (raw.silence && typeof raw.silence === 'object') Object.keys(raw.silence).forEach(function (k) { var v = +raw.silence[k]; if (v > 0 && v < C.silenceMeter.target) d.silence[k] = v; });
+        if (raw.flocks && typeof raw.flocks === 'object') Object.keys(raw.flocks).forEach(function (k) {
+          var j = E.newFlocks(), src = raw.flocks[k] || {};
+          C.flock.order.forEach(function (c) { var v = src[c] | 0; if (v > 0 && v < C.flock.colors[c].size) j[c] = v; });
+          d.flocks[k] = j;
+        });
         d.rehearsal = raw.rehearsal || 1;
         Object.keys(d.meters).forEach(function (k) { if (raw.meters && typeof raw.meters[k] === 'number') d.meters[k] = Math.max(C.jackpots[k].seed, raw.meters[k]); });
         d.settings = Object.assign({}, DEFAULT_SETTINGS, raw.settings || {});
@@ -59,7 +64,7 @@
   var session = { start: Date.now(), spins: 0, wagered: 0, won: 0, lastReality: Date.now(), realityDue: false, locked: false };
   var ctx = { rng: E.cryptoRng(), meters: S.meters, payScale: 1 };
   var busy = false, auto = null, roundX = 0, lastGrid = null, altitude = 0, pendingGamble = 0;
-  var skipWaiters = [], modalStack = [], sullyToken = 0, lastLine = {}, inFeature = 0, testing = false, testSilence = null;
+  var skipWaiters = [], modalStack = [], sullyToken = 0, lastLine = {}, inFeature = 0, testing = false, testSilence = null, testTipRng = null;
   var musicBed = 'base'; // the bed to return to after a Glide: base game or free spins
 
   /* ============================================================== helpers */
@@ -113,8 +118,12 @@
   function layout() {
     var r = stage.getBoundingClientRect();
     // Room for the phase strip above the machine and the feature HUD below it.
-    var hudH = document.querySelector('.hud-top').offsetHeight + (window.innerHeight <= 520 ? 54 : 58);
-    var w = Math.min(r.width * 0.94, (r.height - hudH) * 5 / 3);
+    // Everything stacked around the machine: flocks, phase strip, meter bar
+    // (kept reserved even while a feature hides it), plus their margins.
+    var sm = $('silenceMeter'), smH = sm.offsetHeight || (window.innerHeight <= 520 ? 30 : 38);
+    var hudH = document.querySelector('.hud-top').offsetHeight + $('flocks').offsetHeight + smH + (window.innerHeight <= 520 ? 14 : 24);
+    // The machine is 5:3 inside 1.4% padding and a 3px frame.
+    var w = Math.min(r.width * 0.94, (r.height - hudH - 6) / 0.628);
     stage.style.setProperty('--machine-w', Math.max(240, w) + 'px');
   }
   window.addEventListener('resize', layout);
@@ -618,6 +627,15 @@
       el.style.animationDelay = rand(0, 0.5) + 's';
       flock.appendChild(el);
     }
+    // Flight 1549 climbs straight into them.
+    var sw = stage.clientWidth, pw = Math.min(300, sw * 0.34), pl = document.createElement('div');
+    pl.className = 'fb-plane'; pl.innerHTML = ART.airliner(pw); pl.style.top = '36%';
+    flock.appendChild(pl);
+    if (pl.animate) {
+      pl.animate([{ transform: 'translate(' + (-pw) + 'px,60px) rotate(-8deg)' }, { transform: 'translate(' + (sw * 0.4) + 'px,0px) rotate(-8deg)' }], { duration: 900, easing: 'ease-in', fill: 'forwards' });
+      setTimeout(function () { pl.animate([{ transform: 'translate(' + (sw * 0.4) + 'px,0px) rotate(-8deg)' }, { transform: 'translate(' + (sw * 0.62) + 'px,90px) rotate(9deg)', opacity: 0 }], { duration: 1600, easing: 'ease-out', fill: 'forwards' }); }, 900);
+    }
+    SND.flyby();
     setTimeout(function () { flock.innerHTML = ''; }, 2600);
     await wait(900, false);
     // Impact: both engines lose thrust at ~2,800 ft.
@@ -652,6 +670,19 @@
     var box = $('silence'), clock = $('silenceClock'), cap = $('silenceCaption'), pips = $('silencePips'), paidEl = $('silencePaid');
     $('silenceSkip').hidden = !S.settings.allowSkip;
     pips.innerHTML = new Array(secs + 1).join('<i></i>');
+    // Every second spins a little prize reel: SILENCE, or a prize.
+    var slot = $('silenceSlot'), sstrip = slot.querySelector('.sstrip'), prizes = C.silencePays.prizes.map(function (p) { return p.x; });
+    $('silencePrizes').innerHTML = prizes.slice().reverse().map(function (x) { return '<i>' + fmtX(x) + '</i>'; }).join('');
+    var slotItem = function (x) { return x ? '<div class="si win">' + fmtX(x) + '</div>' : '<div class="si">SILENCE</div>'; };
+    var slotSpin = function (x, ms) {
+      var html = '';
+      for (var q = 0; q < 7; q++) html += slotItem(q % 2 ? prizes[Math.floor(Math.random() * prizes.length)] : 0);
+      sstrip.innerHTML = html + slotItem(x);
+      slot.classList.remove('hit', 'landed');
+      if (sstrip.animate && ms > 120) sstrip.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-87.5%)' }], { duration: ms, easing: 'cubic-bezier(.2,.6,.3,1)', fill: 'forwards' });
+      else sstrip.style.transform = 'translateY(-87.5%)';
+    };
+    sstrip.innerHTML = '<div class="si">SILENCE</div>'; sstrip.style.transform = ''; slot.classList.remove('hit', 'landed');
     paidEl.className = 'paid'; paidEl.textContent = '';
     stage.classList.add('silent');
     box.hidden = false;
@@ -664,6 +695,7 @@
     cap.textContent = SILENCE_CAPTIONS[0];
     for (var s = 1; s <= secs; s++) {
       pips.children[s - 1].classList.add('rolling');
+      slotSpin(rolls[s - 1] || 0, rushing ? 0 : Math.round(per * 0.85));
       await new Promise(function (res) { var h = setTimeout(res, rushing ? 70 : per); tick = function () { clearTimeout(h); res(); }; });
       tick = null;
       clock.innerHTML = '0:' + (s < 10 ? '0' : '') + s + '<small>SINCE BIRD STRIKE</small>';
@@ -671,6 +703,7 @@
       pip.classList.remove('rolling'); pip.classList.add('on');
       if (!rushing && s % Math.max(1, Math.round(3800 / per)) === 0) cap.textContent = SILENCE_CAPTIONS[(s / Math.round(3800 / per)) % SILENCE_CAPTIONS.length | 0];
       var x = rolls[s - 1] || 0;
+      slot.classList.add('landed'); if (x > 0) slot.classList.add('hit');
       if (x > 0) {
         sum += x;
         pip.classList.add('hit'); pip.textContent = '$';
@@ -1228,6 +1261,343 @@
     return x;
   }
 
+  /* ============================================================ THE FLOCKS
+   * Banded geese (blue, silver, gold) collect in three flocks, high centre.
+   * 3+ of one colour on screen plays that colour's mini game at once; the
+   * others fly up to their flock. A full flock takes off: 1-3 mini games
+   * of its colour, stacked. One set of flocks per denomination and bet. */
+  var FL = C.flock, MG = C.miniGames, FLOCK_GLYPHS = 17;
+  function flocksNow() { var k = meterKey(); if (!S.flocks[k]) S.flocks[k] = E.newFlocks(); return S.flocks[k]; }
+  function gameOf(color) { return MG[FL.colors[color].game]; }
+  var flockView = null; // what the panels show while birds are in the air
+  function buildFlocks() {
+    $('flocks').innerHTML = FL.order.map(function (k) {
+      return '<div class="flk ' + k.toLowerCase() + '" id="flk-' + k + '" title="' + esc(FL.colors[k].name) + ': ' + FL.colors[k].size + ' birds play ' + esc(gameOf(k).name) + '">' +
+        '<div class="sky"><div class="birds"></div><u></u><span class="cnt"></span></div>' +
+        '<div class="lbl">' + ART.gem(k, 14) + '<b>' + esc(gameOf(k).name) + '</b></div></div>';
+    }).join('');
+  }
+  // V formation, nose right: leader in front, the rest trail on both sides.
+  function vPos(i) {
+    if (!i) return [88, 50];
+    var k = Math.ceil(i / 2), side = i % 2 ? -1 : 1;
+    return [90 - k * 8.4, 50 + side * k * 5.2];
+  }
+  function renderFlocks(view) {
+    var jars = view || flockView || flocksNow();
+    FL.order.forEach(function (k) {
+      var el = $('flk-' + k); if (!el) return;
+      var n = Math.min(jars[k] || 0, FL.colors[k].size), size = FL.colors[k].size, f = n / size;
+      var g = n ? Math.max(1, Math.round(f * FLOCK_GLYPHS)) : 0, host = el.querySelector('.birds');
+      if (host.childElementCount !== g) {
+        var html = '';
+        for (var i = 0; i < g; i++) { var p = vPos(i); html += '<i style="left:' + p[0] + '%;top:' + p[1] + '%;animation-delay:-' + ((i * 0.13) % 0.5).toFixed(2) + 's">' + ART.flockBird(k, 18) + '</i>'; }
+        host.innerHTML = html;
+      }
+      el.querySelector('u').style.width = (f * 100) + '%';
+      el.querySelector('.cnt').textContent = n + '/' + size;
+      el.classList.toggle('warm', f >= 0.75);
+      el.classList.toggle('hot', f >= 0.9);
+    });
+  }
+  function pulseFlock(k) { var el = $('flk-' + k); el.classList.remove('gain'); void el.offsetWidth; el.classList.add('gain'); }
+
+  // Each banded goose lifts off its reel and flies up to its flock.
+  async function flyToFlocks(res, before) {
+    flockView = before;
+    renderFlocks();
+    var sr = stage.getBoundingClientRect(), jobs = [];
+    res.flockAdds.forEach(function (a, i) {
+      jobs.push(new Promise(function (done) {
+        setTimeout(function () {
+          var cell = cellEl(a.pos[0], a.pos[1]), from = centerOf(cell), box = $('flk-' + a.color).querySelector('.sky'), to = centerOf(box);
+          var w = cell.getBoundingClientRect().width * 0.9;
+          cell.classList.add('flown');
+          var b = document.createElement('div');
+          b.className = 'fly-bird'; b.innerHTML = ART.bandedGoose(a.color, Math.round(w));
+          stage.appendChild(b);
+          SND.goose();
+          var mx = (from[0] + to[0]) / 2 + (Math.random() - 0.5) * sr.width * 0.15, my = Math.min(from[1], to[1]) - 40;
+          var frames = [
+            { transform: 'translate(' + (from[0] - w / 2) + 'px,' + (from[1] - w / 2) + 'px) scale(1)', opacity: 1 },
+            { transform: 'translate(' + (mx - w / 2) + 'px,' + (my - w / 2) + 'px) scale(.75)', opacity: 1, offset: 0.55 },
+            { transform: 'translate(' + (to[0] - w / 2) + 'px,' + (to[1] - w / 2) + 'px) scale(.22)', opacity: 0.4 }
+          ];
+          var land = function () {
+            b.remove();
+            flockView[a.color] = Math.min(FL.colors[a.color].size, (flockView[a.color] || 0) + 1);
+            renderFlocks(); pulseFlock(a.color);
+            popText($('flk-' + a.color), '+1', a.color.toLowerCase());
+            SND.chirp();
+            done();
+          };
+          if (b.animate) b.animate(frames, { duration: T(1050), easing: 'cubic-bezier(.4,0,.6,1)', fill: 'both' }).onfinish = land;
+          else setTimeout(land, T(1050));
+        }, i * T(170));
+      }));
+    });
+    await Promise.all(jobs);
+  }
+
+  // A full flock takes off: the birds pour out of the panel.
+  async function flockTakeoff(tip) {
+    var el = $('flk-' + tip.color), from = centerOf(el.querySelector('.sky')), sc = centerOf(stage);
+    flockView = flockView || {}; flockView[tip.color] = FL.colors[tip.color].size;
+    renderFlocks();
+    el.classList.add('full');
+    SND.flockFull();
+    for (var k = 0; k < 14; k++) {
+      var b = document.createElement('div');
+      b.className = 'fly-bird'; b.innerHTML = ART.bandedGoose(tip.color, Math.round(rand(36, 70)));
+      stage.appendChild(b);
+      var tx = sc[0] + rand(-sc[0] * 0.9, sc[0] * 0.9), ty = sc[1] + rand(-sc[1] * 0.4, sc[1] * 0.6);
+      (function (b) {
+        var an = b.animate ? b.animate([
+          { transform: 'translate(' + (from[0] - 30) + 'px,' + (from[1] - 30) + 'px) scale(.3)', opacity: 0 },
+          { transform: 'translate(' + (tx - 30) + 'px,' + (ty - 30) + 'px) scale(1.1)', opacity: 1, offset: 0.7 },
+          { transform: 'translate(' + (tx - 30 + rand(-60, 60)) + 'px,' + (ty - 70) + 'px) scale(1.2)', opacity: 0 }
+        ], { duration: 1500, delay: k * 50, easing: 'ease-out', fill: 'both' }) : null;
+        if (an) an.onfinish = function () { b.remove(); }; else setTimeout(function () { b.remove(); }, 1600);
+      })(b);
+    }
+    sparks(30, true);
+    var g = gameOf(tip.color);
+    var hide = titleCard(FL.colors[tip.color].name.toUpperCase() + ' TAKES OFF', tip.games + ' × ' + g.name, 'flock ' + tip.color.toLowerCase());
+    await wait(T(2400), 'always');
+    hide();
+    el.classList.remove('full');
+    flockView[tip.color] = 0;
+    renderFlocks();
+  }
+
+  /* Unlock: the flock fills the sky, Sully's airliner threads straight
+   * through it (the birds scatter), then the Captain walks on and asks. */
+  async function flyThrough(colors) {
+    var host = $('flythru'), r = stage.getBoundingClientRect();
+    host.innerHTML = '';
+    var birds = [];
+    for (var i = 0; i < 24; i++) {
+      var c = colors[i % colors.length], size = Math.round(rand(44, 92) * Math.min(1.2, r.width / 900 + 0.4));
+      var d = document.createElement('div');
+      d.className = 'fb-bird';
+      d.innerHTML = ART.bandedGoose(c, size);
+      var x = rand(8, 92), y = rand(18, 72);
+      d.style.left = x + '%'; d.style.top = y + '%';
+      d.style.animationDelay = (-rand(0, 2)).toFixed(2) + 's';
+      host.appendChild(d); birds.push({ el: d, x: x / 100 * r.width, y: y });
+    }
+    host.classList.add('on');
+    SND.goose();
+    await wait(T(900), false);
+    var pw = Math.min(380, r.width * 0.42), plane = document.createElement('div');
+    plane.className = 'fb-plane'; plane.innerHTML = ART.airliner(pw);
+    plane.style.top = '40%';
+    host.appendChild(plane);
+    var x0 = -pw * 1.1, x1 = r.width + pw * 0.2, dur = 2300;
+    SND.flyby();
+    if (plane.animate) plane.animate([{ transform: 'translate(' + x0 + 'px,30px) rotate(-4deg)' }, { transform: 'translate(' + x1 + 'px,-30px) rotate(-7deg)' }], { duration: dur, easing: 'linear', fill: 'both' });
+    var first = true;
+    birds.forEach(function (b) {
+      var t = Math.max(0, (b.x - pw * 0.7 - x0) / (x1 - x0) * dur);
+      setTimeout(function () {
+        b.el.style.setProperty('--sx', rand(-120, 120) + 'px');
+        b.el.style.setProperty('--sy', (b.y < 46 ? -1 : 1) * rand(90, 220) + 'px');
+        b.el.classList.add('scatter');
+        if (first) { first = false; SND.scatter(); }
+      }, t);
+    });
+    await wait(dur + 200, false);
+    host.classList.remove('on');
+    host.innerHTML = '';
+    // "Got any ideas?"
+    var token = ++sullyToken;
+    sullyEl.classList.remove('nod', 'facing', 'flip');
+    sullyPlace(-15, 0);
+    void sullyEl.offsetWidth;
+    await sullyWalk(24, 1200, token);
+    sullyEl.classList.add('facing');
+    await wait(350, false);
+    await sullySay(pickLine('birdStrike'), 1400, token);
+    sullyExit(token);
+  }
+
+  /* --------------------------------------------------------- MINI GAMES */
+  var miniEl = $('mini');
+  function miniShell(color, title, idx, total, sub) {
+    miniEl.className = 'mini c-' + color.toLowerCase();
+    miniEl.innerHTML = '<div class="mhead">' + ART.gem(color, 22) + '<b>' + esc(title) + '</b><span>' + (total > 1 ? 'GAME ' + idx + ' OF ' + total : esc(sub || '')) + '</span></div>' +
+      '<div class="mbody"></div><div class="mfoot"><span class="msg"></span><b class="mwin">' + fmt(0) + '</b></div>';
+    miniEl.hidden = false;
+    void miniEl.offsetWidth; miniEl.classList.add('show');
+    return miniEl.querySelector('.mbody');
+  }
+  function miniMsg(t) { miniEl.querySelector('.msg').textContent = t; }
+  function jpName(tier) { return C.jackpots[tier].name; }
+
+  // FERRY RUN: ten stops out to the wings; each one rescues more people.
+  async function ferryRun(m, body) {
+    var L = m.ladder;
+    body.innerHTML = '<div class="ferry">' + L.map(function (x, i) {
+      return '<div class="stop" data-i="' + i + '"><small>STOP ' + (i + 1) + ' · ' + Math.round(155 * (i + 1) / L.length) + ' SAVED</small><b>' + fmtX(x) + '</b></div>';
+    }).join('') + '</div>';
+    var stops = body.querySelectorAll('.stop');
+    miniMsg('THE FERRY HEADS OUT…');
+    await wait(T(900), false);
+    for (var i = 0; i <= m.step; i++) {
+      if (i > 0) {
+        stops[i].classList.add('try');
+        for (var k = 0; k < 3; k++) { SND.tick(); await wait(T(220), false); }
+        stops[i].classList.remove('try');
+      }
+      stops.forEach(function (s) { s.classList.remove('cur'); });
+      stops[i].classList.add('on', 'cur');
+      SND.ferryStep();
+      miniEl.querySelector('.mwin').textContent = fmtX(L[i]);
+      miniMsg(i === L.length - 1 ? 'ALL 155 SAVED!' : 'STOP ' + (i + 1) + ' · ' + Math.round(155 * (i + 1) / L.length) + ' ABOARD');
+      await wait(T(650), false);
+    }
+    if (m.step < L.length - 1) {
+      stops[m.step + 1].classList.add('try');
+      for (k = 0; k < 3; k++) { SND.tick(); await wait(T(240), false); }
+      stops[m.step + 1].classList.remove('try'); stops[m.step + 1].classList.add('miss');
+      SND.horn();
+      miniMsg('FERRY FULL · BACK TO THE PIER');
+      await wait(T(1000), false);
+    } else { sparks(50); SND.fanfare(); }
+  }
+
+  // RESCUE WHEEL: one spin of sixteen segments.
+  async function rescueWheel(m, body) {
+    var segs = MG.WHEEL.segments, n = segs.length, a = 360 / n, R = 100, svg = '';
+    segs.forEach(function (s, i) {
+      var a0 = (i * a - 90) * Math.PI / 180, a1 = ((i + 1) * a - 90) * Math.PI / 180, mid = (i + 0.5) * a;
+      var fill = s.jp ? ({ MINI: '#3f7fd8', MINOR: '#7b4fd0', MAXI: '#d23f6a' }[s.jp]) : (i % 2 ? '#20304f' : '#2c4470');
+      svg += '<path d="M0 0 L' + (R * Math.cos(a0)).toFixed(2) + ' ' + (R * Math.sin(a0)).toFixed(2) + ' A' + R + ' ' + R + ' 0 0 1 ' + (R * Math.cos(a1)).toFixed(2) + ' ' + (R * Math.sin(a1)).toFixed(2) + 'Z" fill="' + fill + '" stroke="#c9d3e4" stroke-width="1"/>' +
+        '<text transform="rotate(' + mid + ') translate(0 -' + (R * 0.62) + ') rotate(90)" text-anchor="middle" dominant-baseline="middle" font-size="' + (s.jp ? 9 : 11) + '" font-weight="900" fill="' + (s.jp ? '#fff' : '#ffe08a') + '">' + (s.jp ? s.jp : esc(fmtX(s.x))) + '</text>';
+    });
+    body.innerHTML = '<div class="wheel-wrap"><div class="wheel-ptr"></div><svg class="wheel" viewBox="-104 -104 208 208"><g class="wrot">' + svg + '</g><circle r="104" fill="none" stroke="#e8eef8" stroke-width="6"/><circle r="20" fill="#0b1426" stroke="#e8eef8" stroke-width="3"/></svg></div>' +
+      '<div class="wheel-side"><p>MINI ' + fmtX(C.jackpots.MINI.seed) + '<br>MINOR ' + fmtX(C.jackpots.MINOR.seed) + '<br>MAXI ' + fmt(cents(E.jackpotValue(S.meters, 'MAXI'))) + '</p><button class="btn gold" id="wheelGo">SPIN THE WHEEL</button></div>';
+    var rot = body.querySelector('.wrot'), btn = body.querySelector('#wheelGo');
+    miniMsg('TAP SPIN');
+    await new Promise(function (go) {
+      var t = setTimeout(fire, auto || S.settings.turbo ? 700 : 4000);
+      function fire() { clearTimeout(t); btn.disabled = true; go(); }
+      btn.onclick = function () { SND.click(); fire(); };
+    });
+    miniMsg('ROUND AND ROUND…');
+    var target = 360 * 6 - (m.seg * a + a / 2) + rand(-a * 0.3, a * 0.3), dur = T(5200), t0 = performance.now(), lastSeg = 0;
+    while (true) {
+      var f = Math.min(1, (performance.now() - t0) / dur), e = 1 - Math.pow(1 - f, 3.2), ang = target * e;
+      rot.setAttribute('transform', 'rotate(' + ang.toFixed(2) + ')');
+      var segIdx = Math.floor((ang + a / 2) / a);
+      if (segIdx !== lastSeg) { lastSeg = segIdx; SND.wheelTick(); }
+      if (f >= 1) break;
+      await nextFrame();
+    }
+    body.querySelector('.wheel').classList.add('stopped');
+    miniEl.querySelector('.mwin').textContent = fmtX(m.x);
+    miniMsg(m.jackpot ? jpName(m.jackpot) + ' JACKPOT!' : 'THE WHEEL PAYS ' + fmtX(m.x));
+    await wait(T(900), false);
+  }
+
+  // CHECKLIST PICK: pick cards until three jackpots match.
+  async function checklistPick(m, body) {
+    var tiers = MG.CHECKLIST.tiers.map(function (t) { return t.jp; });
+    body.innerHTML = '<div class="pick-grid">' + new Array(13).join('<button class="pcard"><span>✓</span><small>CHECKLIST</small></button>') + '</div>' +
+      '<div class="pick-tally">' + tiers.map(function (t) {
+        return '<div class="tl" data-t="' + t + '"><b>' + jpName(t) + '</b><span><i></i><i></i><i></i></span><em>' + fmt(cents(E.jackpotValue(S.meters, t))) + '</em></div>';
+      }).join('') + '</div>';
+    var cards = Array.prototype.slice.call(body.querySelectorAll('.pcard')), tally = {}, step = 0;
+    miniMsg('PICK A CARD · MATCH 3 TO WIN');
+    await new Promise(function (finish) {
+      var timer = null;
+      function arm() { clearTimeout(timer); timer = setTimeout(function () { var left = cards.filter(function (c) { return !c.classList.contains('open'); }); flip(left[Math.floor(Math.random() * left.length)]); }, auto || S.settings.turbo ? 650 : 6000); }
+      function flip(card) {
+        if (!card || card.classList.contains('open') || step >= m.picks.length) return;
+        var t = m.picks[step++];
+        tally[t] = (tally[t] || 0) + 1;
+        card.classList.add('open', 't-' + t.toLowerCase());
+        card.innerHTML = '<small>' + jpName(t) + '</small><b>' + C.jackpots[t].label.toUpperCase() + '</b>';
+        SND.cardFlip();
+        var row = body.querySelector('.tl[data-t="' + t + '"]');
+        row.querySelectorAll('i')[tally[t] - 1].classList.add('on');
+        row.classList.remove('bump'); void row.offsetWidth; row.classList.add('bump');
+        if (tally[t] === 2) { row.classList.add('two'); SND.tension(); }
+        if (step >= m.picks.length) { clearTimeout(timer); setTimeout(finish, 500); }
+        else arm();
+      }
+      cards.forEach(function (c) { c.onclick = function () { flip(c); }; });
+      arm();
+    });
+    var row = body.querySelector('.tl[data-t="' + m.jackpot + '"]');
+    row.classList.add('won');
+    cards.forEach(function (c) { if (c.classList.contains('t-' + m.jackpot.toLowerCase())) c.classList.add('win'); });
+    SND.jackpot(); sparks(40);
+    miniEl.querySelector('.mwin').textContent = fmt(cents(m.x));
+    miniMsg(jpName(m.jackpot) + ' JACKPOT!');
+    await wait(T(900), false);
+    // Show the cards that were never picked.
+    var rest = m.rest.slice();
+    cards.forEach(function (c) {
+      if (c.classList.contains('open')) return;
+      var t = rest.shift(); if (!t) return;
+      c.classList.add('open', 'dim', 't-' + t.toLowerCase());
+      c.innerHTML = '<small>' + jpName(t) + '</small><b>' + C.jackpots[t].label.toUpperCase() + '</b>';
+    });
+    await wait(T(1100), false);
+  }
+
+  // Plays one mini game; returns its win (x bet).
+  async function playMiniGame(color, idx, total) {
+    var m = E.playMini(color, ctx), g = gameOf(color);
+    var body = miniShell(color, g.name, idx, total, FL.colors[color].name.toUpperCase());
+    if (m.game === 'FERRY') await ferryRun(m, body);
+    else if (m.game === 'WHEEL') await rescueWheel(m, body);
+    else await checklistPick(m, body);
+    if (m.jackpot) {
+      updateMeters(m.jackpot);
+      $('jp-' + m.jackpot).classList.add('won');
+      setTimeout(function (k) { $('jp-' + k).classList.remove('won'); }.bind(null, m.jackpot), 4000);
+    }
+    // The win flies down to the WIN meter.
+    SND.miniWin();
+    var from = centerOf(miniEl.querySelector('.mwin')), to = centerOf($('winVal'));
+    flyCoins(from, to, 14, '', 900, 0);
+    await rollWin(m.x, T(Math.min(2400, 700 + m.x * 30)));
+    await wait(T(700), false);
+    miniEl.classList.remove('show');
+    await wait(250, false);
+    miniEl.hidden = true;
+    return m.x;
+  }
+
+  /* A round of mini games: events are [{color, games, why}] in order
+   * ('trigger' = 3+ on screen, 'tip' = a full flock). One fly-through,
+   * then every game plays in turn. Returns the total (x bet). */
+  async function miniRound(events) {
+    var queue = [];
+    events.forEach(function (ev) { for (var i = 0; i < ev.games; i++) queue.push(ev.color); });
+    if (!queue.length) return 0;
+    inFeature++;
+    clearWins();
+    var colors = []; queue.forEach(function (c) { if (colors.indexOf(c) < 0) colors.push(c); });
+    var prevMusic = SND.musicNow();
+    await flyThrough(colors);
+    SND.music('free', 0.6);
+    var hide = titleCard(queue.length > 1 ? queue.length + ' MINI GAMES' : gameOf(queue[0]).name, events.map(function (e) { return (e.why === 'trigger' ? '3 × ' : 'FLOCK · ') + FL.colors[e.color].name.toUpperCase(); }).join(' + '), 'flock ' + queue[0].toLowerCase());
+    SND.fanfare();
+    await wait(T(1900), 'always');
+    hide();
+    stage.classList.add('minigame');
+    var total = 0;
+    for (var i = 0; i < queue.length; i++) total += await playMiniGame(queue[i], i + 1, queue.length);
+    stage.classList.remove('minigame');
+    if (queue.length > 1 || tierFor(total)) await summary('MINI GAMES COMPLETE', queue.length + (queue.length > 1 ? ' GAMES' : ' GAME'), total, null, tierFor(total) ? 'bigWin' : null);
+    SND.music(prevMusic || musicBed, 1.2);
+    inFeature = Math.max(0, inFeature - 1);
+    return total;
+  }
+
   /* ============================================================ ROUND */
   function canAfford(c) { return S.credits >= c; }
   function blocked() {
@@ -1264,9 +1634,31 @@
   // screens through this same path. fsScript: Test Lab free-spin screens.
   async function playSpin(res, fsScript) {
     await animateReels(res);
-    var bigPre = !(res.glideTrigger || res.freeTrigger) && res.waysX >= C.winTiers[0].min;
+    // Banded geese lift off and fly up to their flocks while the wins show.
+    var tips = [], flight = null;
+    if (res.flockAdds && res.flockAdds.length) {
+      var jars = flocksNow(), before = Object.assign({}, jars);
+      tips = E.flockStep(jars, res.flockAdds, testTipRng || ctx.rng);
+      flight = flyToFlocks(res, before);
+    }
+    var minis = (res.miniTrigger || []).map(function (k) { return { color: k, games: 1, why: 'trigger' }; });
+    var bigPre = !(res.glideTrigger || res.freeTrigger || minis.length || tips.length) && res.waysX >= C.winTiers[0].min;
     var baseX = await presentWins(res, bigPre);
-    var feature = res.glideTrigger || res.freeTrigger;
+    if (flight) await flight;
+    var feature = !!(res.glideTrigger || res.freeTrigger || minis.length || tips.length);
+    // 3+ of one colour: those geese light up and play their game now.
+    for (var q = 0; q < minis.length; q++) {
+      var k = minis[q].color;
+      clearWins();
+      reelsEl.classList.add('showing-win');
+      markWin(res.colored[k]);
+      banner(res.colored[k].length + ' ' + k + ' GEESE', 'PLAYS ' + gameOf(k).name);
+      SND.flockFull(); sparks(24, true);
+      await wait(T(1500), false);
+    }
+    for (q = 0; q < tips.length; q++) { await flockTakeoff(tips[q]); minis.push({ color: tips[q].color, games: tips[q].games, why: 'tip' }); }
+    flockView = null; renderFlocks();
+    if (minis.length) await miniRound(minis);
     if (res.glideTrigger) await glideFromSpin(res);
     if (res.freeTrigger) {
       toast('MIRACLE MEDALLIONS', '', 1400);
@@ -1355,7 +1747,11 @@
         '<div class="feat">' + sym('PLANE', { value: 5 }) + '<div><b>GLIDE (HOLD & SPIN)</b><p>Locked planes keep their values. You get ' + gl.respins + ' respins; anything that lands resets them to ' + gl.respins + '. Fill all 15 positions and the engines restart: <b>HERO jackpot</b> and a fly-away. Otherwise the feature ends with a safe water landing and every value on the board is paid. Planes can carry the CHECKLIST, INPUT RECEIVED, SILENCE BROKEN or MIRACLE jackpots.</p></div></div>' +
         '<div class="feat">' + sym('HUDSON', { value: 0, effect: 'DOUBLE' }) + '<div><b>HUDSON RIVER</b><p>Locks with its own value and applies one effect: <b>x2</b> (doubles every value on the board), <b>UPGRADE</b> (every value climbs a step: ' + C.upgradeLadder.slice(0, 7).join(' → ') + '… x bet), or <b>ADD & DOUBLE</b> (this river takes the sum of every value on the board). Values cap at ' + C.maxCellX + 'x bet per position.</p></div></div>' +
         '<div class="feat">' + sym('GOLD') + '<div><b>GOLDEN HUDSON · WIN ALL</b><p>Pays every credit value on the board immediately (they stay on the board and pay again at the end) and awards a jackpot: SILENCE BROKEN, MIRACLE or, rarely, HERO.</p></div></div>' +
-        '<div class="feat">' + sym('GOOSE') + '<div><b>THE 23 SECONDS · SILENCE PAYS</b><p>After every Bird Strike the cockpit goes quiet for 23 seconds. Each second is its own roll: rarely, the machine pays during the silence (' + sp.prizes.map(function (p) { return p.x + 'x'; }).join(', ') + ' bet). Most silences pay nothing; about 1 in 8 pays something.</p></div></div>' +
+        '<div class="feat">' + sym('GOOSE') + '<div><b>THE 23 SECONDS · SILENCE PAYS</b><p>After every Bird Strike the cockpit goes quiet for 23 seconds. Every second is a chance to win: a prize reel spins each second and lands on SILENCE or on a prize (' + sp.prizes.map(function (p) { return fmtX(p.x); }).join(', ') + '), paid at once. About 1 Bird Strike in 3 pays something during the silence.</p></div></div>' +
+        '<div class="feat">' + sym('GOOSE', { color: 'GOLD' }) + '<div><b>THE FLOCKS · MINI GAMES</b><p>Some geese land banded in <b>blue</b>, <b>silver</b> or <b>gold</b>. Every goose still counts toward the Bird Strike. <b>' + C.flock.sameColorTrigger + ' or more of one colour</b> on screen plays that colour\'s mini game at once. Otherwise each banded goose flies up to its flock at the top of the screen. When a flock is full (' + C.flock.order.map(function (k) { return C.flock.colors[k].size + ' ' + k.toLowerCase(); }).join(', ') + ') it takes off and pays <b>1 to 3 mini games</b>, which stack and play one after another. Flocks are kept per denomination and bet; free spins, Bird Strike screens and bonus buys do not add to them.</p>' +
+        '<p><b>BLUE · ' + C.miniGames.FERRY.name + '</b>: the ferry heads out to the wings, stop by stop; each stop rescues more passengers and pays more (' + C.miniGames.FERRY.ladder.map(function (x) { return fmtX(x); }).join(' → ') + ').<br>' +
+        '<b>SILVER · ' + C.miniGames.WHEEL.name + '</b>: one spin of a 16-segment wheel with credit prizes up to ' + fmtX(100) + ' and the CHECKLIST, INPUT RECEIVED and SILENCE BROKEN jackpots.<br>' +
+        '<b>GOLD · ' + C.miniGames.CHECKLIST.name + '</b>: pick checklist cards until three jackpots match: CHECKLIST, INPUT RECEIVED, SILENCE BROKEN or MIRACLE.</p></div></div>' +
         '<div class="feat">' + sym('MEDAL') + '<div><b>SILENCE METER · FREE GAMES</b><p>A progressive meter of seconds of silence, kept separately for every denomination and bet. Every paid spin adds to it. When it reaches <b>0:' + C.silenceMeter.target + '</b> it awards ' + C.silenceMeter.freeSpins + ' free games and starts again. It only hits once enough has been played: on average about every ' + rtp.meterEvery + ' spins. Bonus buys do not add to it.</p></div></div>' +
         '<div class="feat">' + sym('MAYDAY') + '<div><b>MAYDAY CALL</b><p>The radio call for help. Flashes up during the Glide and resets respins to ' + gl.respins + '. Does not lock.</p></div></div>' +
         '<div class="feat">' + sym('SULLY') + '<div><b>CAPTAIN COLLECT</b><p>Reel 5 only. The Captain collects the value of every plane on screen, including plane jackpots.</p></div></div>' +
@@ -1363,7 +1759,7 @@
         '<h3>BUY FEATURE</h3><p>' + C.bonusBuy.map(function (x) { return '<b>' + esc(x.name) + '</b>: ' + x.priceX + 'x bet (' + fmt(x.priceX * b) + '). ' + esc(x.desc); }).join('<br>') + '</p>' +
         '<h3>ALTITUDE CHECK (GAMBLE)</h3><p>Optional after a base-game win: will the next altimeter reading be above or below ' + C.gamble.threshold.toLocaleString() + ' ft? A fair 50/50 to double, up to ' + C.gamble.maxRounds + ' times or ' + C.gamble.maxWinX + 'x bet. Turn it off in Settings.</p>',
       jackpots: '<table class="kv">' + C.jackpotOrder.map(function (k) { var j = C.jackpots[k]; return '<tr><td>' + j.name + ' (' + j.label + ')' + (j.progressive ? ' · progressive, seed ' + j.seed + 'x bet' : ' · fixed') + '</td><td>' + fmt(cents(E.jackpotValue(S.meters, k))) + '</td></tr>'; }).join('') + '</table>' +
-        '<p>HERO is won by filling the Glide board (engines restart and the aircraft flies away) or, rarely, by a Golden Hudson. MIRACLE and SILENCE BROKEN come from planes and Golden Hudsons; CHECKLIST and INPUT RECEIVED from planes. Progressive meters grow by a share of every paid spin and each plane that locks adds to HERO. Meters scale with your bet (each bet level has its own meter in effect).</p>',
+        '<p>HERO is won by filling the Glide board (engines restart and the aircraft flies away) or, rarely, by a Golden Hudson. MIRACLE and SILENCE BROKEN come from planes, Golden Hudsons and the mini games; CHECKLIST and INPUT RECEIVED from planes and the mini games. Progressive meters grow by a share of every paid spin and each plane that locks adds to HERO. Meters scale with your bet (each bet level has its own meter in effect).</p>',
       story: '<p>The game follows US Airways Flight 1549, 15 January 2009 (times from the NTSB report):</p><ul class="timeline">' +
         '<li><span>15:24:54</span>Cleared for takeoff, LaGuardia runway 4 → <b>base game</b>: takeoff and climb. The altitude readout climbs.</li>' +
         '<li><span>15:27:11</span>Canada geese strike both engines at about 2,800 ft → <b>6+ geese: Bird Strike</b>.</li>' +
@@ -1382,12 +1778,13 @@
         '<tr><td>Theoretical RTP at $1 (simulated, ' + (rtp.spins / 1e6) + 'M spins)</td><td>' + rtp.total + '%</td></tr>' +
         '<tr><td>· base game ways</td><td>' + rtp.base + '%</td></tr><tr><td>· Captain Collect</td><td>' + rtp.collect + '%</td></tr>' +
         '<tr><td>· Glide (incl. jackpots)</td><td>' + rtp.glide + '%</td></tr><tr><td>· Free spins</td><td>' + rtp.free + '%</td></tr>' +
-        '<tr><td>· Silence pays</td><td>' + rtp.silence + '%</td></tr><tr><td>· Silence meter free games</td><td>' + rtp.meter + '%</td></tr>' +
+        '<tr><td>· Silence pays</td><td>' + rtp.silence + '%</td></tr><tr><td>· Flock mini games</td><td>' + rtp.mini + '%</td></tr><tr><td>· Silence meter free games</td><td>' + rtp.meter + '%</td></tr>' +
         '<tr><td>· of which jackpots</td><td>' + rtp.jackpots + '%</td></tr>' +
         '<tr><td>Bonus buys RTP (at $1)</td><td>' + rtp.buys.GLIDE + '% / ' + rtp.buys.ENHANCED + '% / ' + rtp.buys.FREE + '%</td></tr>' +
         '<tr><td>Volatility</td><td>' + C.volatility + '</td></tr><tr><td>Hit frequency</td><td>' + rtp.hitFrequency + '%</td></tr>' +
         '<tr><td>Bird Strike (Glide), average</td><td>1 in ' + rtp.glideEvery + ' spins</td></tr>' +
         '<tr><td>Free spins, average</td><td>1 in ' + rtp.freeEvery + ' spins</td></tr>' +
+        '<tr><td>Flock mini games, average</td><td>1 in ' + rtp.miniEvery + ' spins</td></tr>' +
         '<tr><td>Full board (HERO), average</td><td>1 in ~' + rtp.fullBoardEvery.toLocaleString() + ' spins</td></tr>' +
         '<tr><td>Silence meter free games, average</td><td>1 in ' + rtp.meterEvery + ' spins</td></tr>' +
         '<tr><td>Ways</td><td>243</td></tr></table>' +
@@ -1462,6 +1859,7 @@
   function tgrid(spec) {
     return spec.map(function (col) {
       return col.map(function (s) {
+        if (/^G[BSG]$/.test(s)) return { sym: 'GOOSE', color: { B: 'BLUE', S: 'SILVER', G: 'GOLD' }[s.charAt(1)] };
         if (s.charAt(0) === 'P' && s !== 'PLANE') { var v = s.slice(1); return isNaN(+v) ? { sym: 'PLANE', jp: v } : { sym: 'PLANE', value: +v }; }
         return { sym: s };
       });
@@ -1474,6 +1872,12 @@
     collect: [['P5', 'QRH', 'ATT'], ['WNG', 'P10', 'FER'], ['PMINI', 'ALT', 'QRH'], ['TWR', 'WNG', 'P15'], ['QRH', 'SULLY', 'PMINOR']],
     strike:  [['GOOSE', 'QRH', 'ATT'], ['WNG', 'GOOSE', 'FER'], ['GOOSE', 'ALT', 'P5'], ['TWR', 'GOOSE', 'WNG'], ['GOOSE', 'QRH', 'GOOSE']],
     medals:  [['MEDAL', 'QRH', 'ATT'], ['WNG', 'FER', 'ALT'], ['QRH', 'MEDAL', 'TWR'], ['ATT', 'WNG', 'QRH'], ['VST', 'ALT', 'MEDAL']],
+    flock:   [['GB', 'QRH', 'ATT'], ['WNG', 'GS', 'FER'], ['QRH', 'ALT', 'GOOSE'], ['TWR', 'GG', 'WNG'], ['GB', 'QRH', 'VST']],
+    triB:    [['GB', 'QRH', 'ATT'], ['WNG', 'FER', 'GB'], ['QRH', 'ALT', 'TWR'], ['GB', 'CAP', 'WNG'], ['ATT', 'QRH', 'VST']],
+    triS:    [['QRH', 'GS', 'ATT'], ['WNG', 'FER', 'ALT'], ['GS', 'ALT', 'TWR'], ['TWR', 'CAP', 'WNG'], ['ATT', 'GS', 'VST']],
+    triG:    [['QRH', 'ATT', 'GG'], ['GG', 'FER', 'ALT'], ['QRH', 'ALT', 'TWR'], ['TWR', 'GG', 'WNG'], ['ATT', 'QRH', 'VST']],
+    oneB:    [['QRH', 'CAP', 'ATT'], ['WNG', 'FER', 'ALT'], ['QRH', 'GB', 'TWR'], ['TWR', 'CAP', 'WNG'], ['ATT', 'QRH', 'VST']],
+    oneG:    [['QRH', 'CAP', 'ATT'], ['WNG', 'FER', 'ALT'], ['QRH', 'GG', 'TWR'], ['TWR', 'CAP', 'WNG'], ['ATT', 'QRH', 'VST']],
     allWild: [['CAP', 'FER', 'TWR'], ['QRH', 'WILD', 'ALT'], ['WILD', 'ATT', 'WNG'], ['VST', 'QRH', 'WILD'], ['ALT', 'WILD', 'FER']]
   };
   // Glide boards: idx = reel * 3 + row. Six planes to start, like a buy.
@@ -1508,6 +1912,14 @@
     { g: 'FREE SPINS', id: 'allwild', name: 'Full screen of wilds', d: 'First free spin: all 4 wild reels expand, x8', run: function () { return testScreen('medals', [tgrid(TGRID.allWild)]); } },
     { g: 'FREE SPINS', id: 'retrigger', name: 'Retrigger', d: 'First free spin lands 3 medallions: +5 spins', run: function () { return testScreen('medals', [tgrid(TGRID.medals)]); } },
     { g: 'FREE SPINS', id: 'fsstrike', name: 'Bird Strike inside free spins', d: 'First free spin lands 6 geese', run: function () { return testScreen('medals', [tgrid(TGRID.strike)]); } },
+    { g: 'FLOCKS & MINI GAMES', id: 'flock', name: 'Geese fly to the flocks', d: 'Two blue, one silver and one gold goose fly up', run: function () { return testScreen('flock'); } },
+    { g: 'FLOCKS & MINI GAMES', id: 'ferry', name: '3 blue: Ferry Run', d: 'Three blue geese, real odds', run: function () { return testScreen('triB'); } },
+    { g: 'FLOCKS & MINI GAMES', id: 'wheel', name: '3 silver: Rescue Wheel', d: 'Three silver geese, real odds', run: function () { return testScreen('triS'); } },
+    { g: 'FLOCKS & MINI GAMES', id: 'pick', name: '3 gold: Checklist Pick', d: 'Three gold geese: match 3 jackpots', run: function () { return testScreen('triG'); } },
+    { g: 'FLOCKS & MINI GAMES', id: 'tip', name: 'Blue flock takes off: 3 games', d: 'The last bird fills the flock; 3 stacked Ferry Runs',
+      run: function () { flocksNow().BLUE = C.flock.colors.BLUE.size - 1; renderFlocks(); testTipRng = function () { return 0.999; }; return testScreen('oneB'); } },
+    { g: 'FLOCKS & MINI GAMES', id: 'tipgold', name: 'Gold flock takes off', d: 'The gold flock fills: Checklist Pick',
+      run: function () { flocksNow().GOLD = C.flock.colors.GOLD.size - 1; renderFlocks(); testTipRng = function () { return 0; }; return testScreen('oneG'); } },
     { g: 'THE 23 SECONDS', id: 'silencepay', name: 'Silence pays', d: 'Two seconds of the silence pay (5x at 0:04, 25x at 0:15)',
       run: function () { var r = []; for (var i = 0; i < C.silencePays.seconds; i++) r.push(0); r[3] = 5; r[14] = 25; testSilence = r; return testGlide(tboard(START), []); } },
     { g: 'THE 23 SECONDS', id: 'meter', name: 'Silence meter: free games', d: 'The meter reaches 0:23 and pays ' + C.silenceMeter.freeSpins + ' free games', run: function () { return meterFreeGames(); } },
@@ -1554,7 +1966,7 @@
     closeAllModals();
     stopAuto();
     var keep = {
-      credits: S.credits, meters: JSON.parse(JSON.stringify(S.meters)), rehearsal: S.rehearsal, silence: JSON.parse(JSON.stringify(S.silence)),
+      credits: S.credits, meters: JSON.parse(JSON.stringify(S.meters)), rehearsal: S.rehearsal, silence: JSON.parse(JSON.stringify(S.silence)), flocks: JSON.parse(JSON.stringify(S.flocks)),
       silenceMode: S.settings.silenceMode, session: JSON.parse(JSON.stringify(session))
     };
     busy = true; testing = true; roundX = 0; pendingGamble = 0;
@@ -1569,6 +1981,8 @@
     Object.keys(keep.meters).forEach(function (k) { S.meters[k] = keep.meters[k]; });
     S.rehearsal = keep.rehearsal; setRehearsal();
     S.silence = keep.silence; testSilence = null;
+    S.flocks = keep.flocks; testTipRng = null; flockView = null; renderFlocks();
+    miniEl.hidden = true; stage.classList.remove('minigame');
     Object.keys(keep.session).forEach(function (k) { session[k] = keep.session[k]; });
     inFeature = 0; testing = false; busy = false; roundX = 0;
     stage.classList.remove('testing'); $('testBadge').hidden = true;
@@ -1785,6 +2199,7 @@
   function renderAfterBet() {
     // Re-render plane values on screen for the new bet.
     if (lastGrid) for (var r = 0; r < 5; r++) setStrip(r, lastGrid[r]);
+    renderFlocks();
     updateHud();
   }
 
@@ -1802,7 +2217,7 @@
     document.body.insertAdjacentHTML('afterbegin', ART.DEFS);
     $('loadPortrait').innerHTML = ART.portrait();
     $('bgSkyline').innerHTML = ART.skylineSvg();
-    renderJackpots(); buildReels(); sullyInit(); bind(); layout();
+    renderJackpots(); buildFlocks(); renderFlocks(); buildReels(); sullyInit(); bind(); layout();
     // Pre-render every symbol to a bitmap during the loading screen.
     var artReady = ART.prepare().then(function () { if (!busy && lastGrid) for (var r = 0; r < 5; r++) setStrip(r, lastGrid[r]); });
     setRehearsal(); setAltitude(0); setPhase('takeoff');

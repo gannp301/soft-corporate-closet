@@ -17,7 +17,7 @@ cd hudson-hero && python3 -m http.server 8000
 # http://localhost:8000/            normal play
 ```
 
-**Test Lab (test only):** Settings → OPEN TEST LAB. One button per outcome, each played on its own: Big / Mega / Miracle win, Captain Collect, Bird Strike from a spin, free spins (trigger, full screen of x8 wilds, retrigger, Bird Strike inside), the Glide (real odds, water landing, each Hudson River effect, Mayday), the 23 seconds (silence pays, silence meter free games), jackpot planes, each Golden Hudson jackpot, the full-board fly-away, and "Everything at once". Base-game tests use fixed screens and Glide tests use a scripted board, all played through the normal presentation code. Nothing is charged or paid: credits, jackpot meters and session stats are restored afterwards. The Bird Strike intro can be short, the full Rehearsal silence, or skipped.
+**Test Lab (test only):** Settings → OPEN TEST LAB. One button per outcome, each played on its own: Big / Mega / Miracle win, Captain Collect, Bird Strike from a spin, free spins (trigger, full screen of x8 wilds, retrigger, Bird Strike inside), the Glide (real odds, water landing, each Hudson River effect, Mayday), the flocks (geese flying up, each mini game from 3 of a colour, a flock taking off with 3 stacked games, the gold flock), the 23 seconds (silence pays, silence meter free games), jackpot planes, each Golden Hudson jackpot, the full-board fly-away, and "Everything at once". Base-game tests use fixed screens and Glide tests use a scripted board, all played through the normal presentation code. Nothing is charged or paid: credits, jackpot meters and session stats are restored afterwards. The Bird Strike intro can be short, the full Rehearsal silence, or skipped.
 
 There is no build step and nothing is downloaded: art is inline SVG/Canvas (reel symbols are pre-rendered to bitmaps at load so they paint instantly and move with their reels) and audio is synthesised with Web Audio.
 
@@ -42,18 +42,21 @@ There is no build step and nothing is downloaded: art is inline SVG/Canvas (reel
 | --- | --- |
 | Layout | 5 × 3, 243 ways |
 | RTP by denomination | 1¢ 88.0% · 2¢ 89.5% · 5¢ 91.0% · 10¢ 92.5% · 25¢ 94.0% · $1 95.6% |
-| RTP at $1 (simulated, 10M spins) | 95.6% (base ways 41.6, Captain Collect 7.0, Glide 32.9, free spins 10.6, silence pays 0.9, silence meter 2.6; jackpots are 10.2 of the total) |
-| Volatility | Medium-high · hit frequency 26.4% |
-| Bird Strike (Glide) | about 1 in 142 spins |
-| Free spins | about 1 in 273 spins |
+| RTP at $1 (simulated, 2 × 10M spins) | 95.6% (base ways 37.4, Captain Collect 6.9, Glide 30.9, free spins 9.3, flock mini games 6.9, silence pays 1.5, silence meter 2.6; jackpots are 12.1 of the total) |
+| Volatility | Medium-high · hit frequency 26.8% |
+| Bird Strike (Glide) | about 1 in 143 spins |
+| Free spins | about 1 in 272 spins |
+| Flock mini games | a round about every 171 spins (Ferry Run 1 in 231, Rescue Wheel 1 in 401, Checklist Pick 1 in 1,200) |
 | Silence meter free games | about 1 in 951 spins (per denomination and bet) |
-| Full board (HERO) | about 1 in 112,000 spins |
+| Full board (HERO) | about 1 in 160,000 spins |
 | Denominations | 1¢, 2¢, 5¢, 10¢, 25¢, $1 |
 | Bets | 50, 100, 150, 250 or 500 credits (50¢ at 1¢ up to $500 at $1) |
 
 **Denominations.** As on casino cabinets, the player picks what one credit is worth, then a bet in credits, and higher denominations pay more. Each denomination has its own paytable: `denoms[*].payScale` multiplies the line (ways) pays, while feature values, silence pays and jackpots stay the same multiples of the bet. The simulator measures the line-pay share and prints the payScale each target RTP needs. Pays are whole credits.
 
-**The 23 seconds.** After every Bird Strike the clock runs 23 seconds of silence, and every second is an independent roll for a silence pay (2x to 100x bet, `silencePays`). It is rare: about 1 Bird Strike in 8 pays anything.
+**The 23 seconds.** After every Bird Strike the clock runs 23 seconds of silence, and every second is a chance to win: a small prize reel under the clock spins each second and lands on SILENCE or on a prize (1x to 100x bet, `silencePays`), with the possible prizes listed below it. About 1 Bird Strike in 3 pays something.
+
+**The flocks (mini games).** In the base game about 1 goose in 5 lands banded in blue, silver or gold (`flock`). Every goose still counts toward the 6-goose Bird Strike. Three or more of one colour on screen plays that colour's mini game at once. Otherwise each banded goose lifts off its reel and flies up to its flock at the top centre of the screen, where the V formation grows. A full flock (80 blue, 70 silver, 80 gold) takes off and pays 1 to 3 games of its colour, which stack and play in turn. Each unlock shows the flock filling the sky and Sully's airliner threading through it (the birds scatter), then the Captain walks on: "Got any ideas?". The Bird Strike now shows Flight 1549 climbing into the flock before the impact. Flocks are kept per denomination and bet and saved with the credits; free spins, Bird Strike screens and bonus buys do not feed them. The games (`miniGames`, x bet): **Ferry Run** (blue), ten stops out to the wings, each further stop reached with chance 0.6, paying 1x up to 75x; **Rescue Wheel** (silver), one spin of a 16-segment wheel with prizes to 100x and the Mini, Minor and Maxi jackpots; **Checklist Pick** (gold), twelve cards, three of each jackpot, pick until three match (Mini, Minor, Maxi or Major). Every outcome comes from the engine before the reveal.
 
 **Silence meter (progressive free games).** A meter of "seconds of silence" kept for every denomination and bet level. Each paid spin adds a little (`silenceMeter`); at 0:23 it awards 8 free games and resets. Like a must-hit-by progressive it only pays once enough has been played, about every 950 spins on average. Bonus buys do not add to it. The meter is saved with the credits.
 
@@ -118,6 +121,8 @@ The simulator plays the real engine with a seeded RNG and live progressive meter
 | Length of the silence | `timing.silence` (the clock always shows 23 s) |
 | Silence pays | `silencePays` |
 | Silence meter | `silenceMeter` |
+| Banded geese, flock sizes, games per take-off | `flock` |
+| Mini game prizes | `miniGames` |
 | Denominations and their paytables | `denoms`, `creditBets` |
 | Reel speed and feel | `timing.reelSpin`, `reelStagger`, `reelSpeed`, `anticipationExtra` |
 | Sully's walk and lines | `timing.sullyWalk`, `timing.sullyLineHold`, `sullyLines` |

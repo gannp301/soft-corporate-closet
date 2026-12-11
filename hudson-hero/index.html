@@ -47,6 +47,8 @@
       <div class="bg-shade"></div>
     </div>
 
+    <div class="flocks" id="flocks" aria-label="Flocks: banded geese collect here"></div>
+
     <div class="hud-top">
       <div class="phase" id="phase" aria-label="Flight phase">
         <span data-p="takeoff">TAKEOFF</span><span data-p="climb">CLIMB</span><span data-p="strike">BIRD STRIKE</span><span data-p="glide">GLIDE</span><span data-p="hudson">HUDSON</span>
@@ -63,6 +65,7 @@
       <div class="win-banner" id="winBanner"></div>
       <div class="callout" id="callout"></div>
       <div class="feature-total" id="featureTotal" hidden><small>FEATURE WIN</small><b>$0.00</b></div>
+      <div class="mini" id="mini" hidden></div>
     </div>
 
     <div class="glide-hud" id="glideHud" hidden>
@@ -84,9 +87,15 @@
     <!-- overlays -->
     <div class="flash" id="flash"></div>
     <div class="flock" id="flock"></div>
+    <div class="flythru" id="flythru" aria-hidden="true"></div>
     <div class="ecam" id="ecam" hidden></div>
     <div class="silence" id="silence" hidden>
       <div class="clock" id="silenceClock">0:00<small>SINCE BIRD STRIKE</small></div>
+      <div class="schance" id="silenceChance">
+        <div class="lbl">EVERY SECOND IS A <b>CHANCE TO WIN</b></div>
+        <div class="slot" id="silenceSlot"><div class="sstrip"></div></div>
+        <div class="prizes" id="silencePrizes"></div>
+      </div>
       <div class="pips" id="silencePips" aria-hidden="true"></div>
       <div class="paid" id="silencePaid" aria-live="polite"></div>
       <div class="caption" id="silenceCaption"></div>

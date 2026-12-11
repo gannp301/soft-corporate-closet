@@ -77,6 +77,11 @@
   var SILENCE_TABLE = tableFromList(CONFIG.silencePays.prizes, function (e) { return e.x; });
   var HUDSON_TABLE = tableFromList(CONFIG.glide.hudsonEffects, function (e) { return e.id; });
   var GOLD_TABLE = tableFromList(CONFIG.glide.goldJackpot, function (e) { return e.jp; });
+  var FL = CONFIG.flock, MG = CONFIG.miniGames;
+  var COLOR_TABLE = table(FL.order.reduce(function (o, k) { o[k] = FL.colors[k].w; return o; }, {}));
+  var TIP_TABLE = tableFromList(FL.tipGames, function (e) { return e.n; });
+  var WHEEL_TABLE = tableFromList(MG.WHEEL.segments.map(function (e, i) { return { i: i, w: e.w }; }), function (e) { return e.i; });
+  var PICK_TABLE = tableFromList(MG.CHECKLIST.tiers, function (e) { return e.jp; });
 
   /* -------------------------------------------------------- jackpots */
   function newMeters() {
@@ -161,7 +166,7 @@
     var rng = ctx.rng, set = opts.free ? 'free' : 'base';
     // opts.grid: TEST LAB ONLY. A fixed screen of {sym, value?, jp?} cells,
     // evaluated with exactly the same rules. Never used in normal play.
-    var grid = opts.grid ? opts.grid.map(function (col) { return col.map(function (c) { return { sym: c.sym, value: c.value, jp: c.jp }; }); }) : drawGrid(set, rng);
+    var grid = opts.grid ? opts.grid.map(function (col) { return col.map(function (c) { return { sym: c.sym, value: c.value, jp: c.jp, color: c.color }; }); }) : drawGrid(set, rng);
 
     // Free spins: every wild on reels 2-5 expands to cover its reel.
     var expanded = [], multiplier = 1;
@@ -180,6 +185,7 @@
     // Planes carry values (the visual language of the coming glide).
     var planeTb = opts.free ? PLANE_TABLES.glide : PLANE_TABLES.base;
     var geese = 0, medals = 0, sullys = 0, planes = [];
+    var colored = {}; FL.order.forEach(function (k) { colored[k] = []; });
     for (r = 0; r < REELS; r++) for (var y = 0; y < ROWS; y++) {
       var c = grid[r][y];
       if (c.sym === 'PLANE') {
@@ -187,7 +193,13 @@
         if (c.jp) c.value = 0;
         planes.push([r, y]);
       }
-      else if (c.sym === 'GOOSE') geese++;
+      else if (c.sym === 'GOOSE') {
+        geese++;
+        // Banded geese (the flocks): base game only.
+        if (opts.free) c.color = null;
+        else if (!opts.grid && rng() < FL.colorChance) c.color = pick(COLOR_TABLE, rng);
+        if (c.color) colored[c.color].push([r, y]);
+      }
       else if (c.sym === 'MEDAL') medals++;
       else if (c.sym === 'SULLY') sullys++;
     }
@@ -199,8 +211,16 @@
       geese: geese, medals: medals,
       collect: null,
       glideTrigger: geese >= CONFIG.glide.triggerGeese,
-      freeTrigger: medals >= CONFIG.freeSpins.triggerMedals
+      freeTrigger: medals >= CONFIG.freeSpins.triggerMedals,
+      colored: colored,   // {BLUE: [[r,y]...], ...} banded geese on screen
+      miniTrigger: [],    // colours with 3+ on screen: play that mini game now
+      flockAdds: []       // [{color, pos}] geese that fly up to their flock
     };
+    // Flocks: a Bird Strike screen uses its geese on the airliner.
+    if (!result.glideTrigger) FL.order.forEach(function (k) {
+      if (colored[k].length >= FL.sameColorTrigger) result.miniTrigger.push(k);
+      else colored[k].forEach(function (pos) { result.flockAdds.push({ color: k, pos: pos }); });
+    });
 
     // Captain Collect: Sully on reel 5 collects every plane value on screen
     // (the Monopoly-Man role: he walks over and picks them up).
@@ -407,6 +427,51 @@
     return { value: value, award: false };
   }
 
+  /* ------------------------------------------------------------ FLOCKS
+   * jars: {BLUE: n, SILVER: n, GOLD: n}, one set per bet level. Each banded
+   * goose adds one bird; a full flock takes off and pays 1-3 mini games of
+   * its colour, then starts again from zero. Returns the tips in order. */
+  function newFlocks() { var j = {}; FL.order.forEach(function (k) { j[k] = 0; }); return j; }
+  function flockStep(jars, adds, rng) {
+    var tips = [];
+    adds.forEach(function (a, i) {
+      jars[a.color] = (jars[a.color] || 0) + 1;
+      if (jars[a.color] >= FL.colors[a.color].size) {
+        jars[a.color] = 0;
+        tips.push({ color: a.color, games: pick(TIP_TABLE, rng), at: i });
+      }
+    });
+    return tips;
+  }
+
+  /* -------------------------------------------------------- MINI GAMES
+   * Each returns its full outcome up front (the UI only reveals it).
+   * Jackpots pay at the meter and reset it, like the Glide. */
+  function jpPay(ctx, tier) { return ctx.meters ? awardJackpot(ctx.meters, tier) : CONFIG.jackpots[tier].seed; }
+  function playMini(color, ctx) {
+    var game = FL.colors[color].game, rng = ctx.rng;
+    if (game === 'FERRY') {
+      var L = MG.FERRY.ladder, step = 0;
+      while (step < L.length - 1 && rng() < MG.FERRY.advance) step++;
+      return { color: color, game: game, step: step, ladder: L.slice(), x: L[step], jackpot: null };
+    }
+    if (game === 'WHEEL') {
+      var i = pick(WHEEL_TABLE, rng), sg = MG.WHEEL.segments[i];
+      return { color: color, game: game, seg: i, x: sg.jp ? jpPay(ctx, sg.jp) : sg.x, jackpot: sg.jp || null };
+    }
+    // CHECKLIST: the winner is drawn first; the reveal order is dressing.
+    var tier = pick(PICK_TABLE, rng), tiers = MG.CHECKLIST.tiers.map(function (t) { return t.jp; });
+    var seq = [], count = {};
+    tiers.forEach(function (t) { count[t] = t === tier ? 2 : Math.floor(rng() * 3); for (var k = 0; k < count[t]; k++) seq.push(t); });
+    for (var a = seq.length - 1; a > 0; a--) { var b = Math.floor(rng() * (a + 1)), tmp = seq[a]; seq[a] = seq[b]; seq[b] = tmp; }
+    seq.push(tier); // the third match is always the last pick
+    // The cards never picked, for the reveal at the end.
+    var rest = [];
+    tiers.forEach(function (t) { for (var k = (t === tier ? 3 : count[t]); k < 3; k++) rest.push(t); });
+    for (a = rest.length - 1; a > 0; a--) { b = Math.floor(rng() * (a + 1)); tmp = rest[a]; rest[a] = rest[b]; rest[b] = tmp; }
+    return { color: color, game: game, picks: seq, rest: rest, jackpot: tier, x: jpPay(ctx, tier) };
+  }
+
   /* ---------------------------------------------------------- gamble
    * "Altitude Check": will the next altimeter readout be above or below the
    * line? A fair 50/50 (gamble RTP is exactly 100%). */
@@ -425,6 +490,7 @@
     glideFromSpin: glideFromSpin, glideFromBuy: glideFromBuy, glideStep: glideStep,
     glideFinish: glideFinish, runGlide: runGlide, creditSum: creditSum, lockedCount: lockedCount,
     altitudeCheck: altitudeCheck, silenceRolls: silenceRolls, meterStep: meterStep,
+    newFlocks: newFlocks, flockStep: flockStep, playMini: playMini,
     randomSymbol: function (rng, set) { return pick(REEL_TABLES[set || 'base'][Math.floor(rng() * REELS)], rng); }
   };
 });

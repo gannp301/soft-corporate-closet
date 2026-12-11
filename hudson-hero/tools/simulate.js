@@ -24,7 +24,7 @@ var SEED = seedArg ? parseInt(seedArg, 10) : 1549;
 var doBuys = true;
 var scaleArg = args.find(function (a) { return /^--scale=/.test(a); });
 var SCALE = scaleArg ? parseFloat(scaleArg.split('=')[1]) : 1;
-var TARGETS = { 1: 88.0, 2: 89.5, 5: 91.0, 10: 92.5, 25: 94.0, 100: 96.0 }; // RTP % by denomination (cents)
+var TARGETS = { 1: 88.0, 2: 89.5, 5: 91.0, 10: 92.5, 25: 94.0, 100: 95.6 }; // RTP % by denomination (cents)
 function silenceX(ctx) { return E.silenceRolls(ctx).reduce(function (a, b) { return a + b; }, 0); }
 
 function runFree(ctx, stats, count) {
@@ -54,12 +54,14 @@ function tallyGlide(stats, g) {
 
 function main() {
   var ctx = { rng: E.mulberry32(SEED), meters: E.newMeters(), payScale: SCALE };
-  var meter = 0;
+  var meter = 0, jars = E.newFlocks();
   var s = {
     bet: 0, lineX: 0, ways: 0, collect: 0, glideX: 0, freeX: 0, silenceX: 0, silenceHits: 0, meterX: 0, meterAwards: 0,
     hits: 0, glides: 0, frees: 0, collects: 0, fullBoards: 0, jp: {}, jpX: 0, winAllX: 0,
-    fsWays: 0, fsCollect: 0, fsGlides: 0, fsGlideX: 0, maxWin: 0, big: 0
+    fsWays: 0, fsCollect: 0, fsGlides: 0, fsGlideX: 0, maxWin: 0, big: 0,
+    miniX: 0, mini: {}, miniGames: 0, miniTrig: 0, tips: 0, birds: 0
   };
+  C.flock.order.forEach(function (k) { s.mini[k] = { n: 0, x: 0, trig: 0, tips: 0 }; });
   var t0 = Date.now();
   for (var i = 0; i < N; i++) {
     s.bet += 1;
@@ -78,6 +80,13 @@ function main() {
       var f = runFree(ctx, s, C.freeSpins.awarded);
       s.frees++; s.freeX += f; win += f;
     }
+    // Flocks: 3+ of a colour plays now; the rest fly up; full flocks tip.
+    var games = r.miniTrigger.slice();
+    r.miniTrigger.forEach(function (k) { s.mini[k].trig++; s.miniTrig++; });
+    s.birds += r.flockAdds.length;
+    E.flockStep(jars, r.flockAdds, ctx.rng).forEach(function (t) { s.tips++; s.mini[t.color].tips++; for (var q = 0; q < t.games; q++) games.push(t.color); });
+    if (games.length) s.miniSpins = (s.miniSpins || 0) + 1;
+    games.forEach(function (k) { var m = E.playMini(k, ctx); s.mini[k].n++; s.mini[k].x += m.x; s.miniX += m.x; s.miniGames++; win += m.x; if (m.jackpot) { s.jp[m.jackpot] = (s.jp[m.jackpot] || 0) + 1; s.jpX += m.x; } });
     var ms = E.meterStep(ctx, meter); meter = ms.value;
     if (ms.award) { var mx = runFree(ctx, s, C.silenceMeter.freeSpins); s.meterAwards++; s.meterX += mx; win += mx; }
     if (win > 0) s.hits++;
@@ -85,7 +94,7 @@ function main() {
     if (win > s.maxWin) s.maxWin = win;
   }
   var dt = (Date.now() - t0) / 1000;
-  var total = s.ways + s.collect + s.glideX + s.freeX + s.silenceX + s.meterX;
+  var total = s.ways + s.collect + s.glideX + s.freeX + s.silenceX + s.meterX + s.miniX;
   function pct(x) { return (100 * x / s.bet).toFixed(2) + '%'; }
   console.log('Hudson Hero RTP simulation: ' + N.toLocaleString() + ' paid spins, seed ' + SEED + ', ' + dt.toFixed(1) + 's');
   console.log('  TOTAL RTP          ' + pct(total));
@@ -95,6 +104,8 @@ function main() {
   console.log('    Free spins       ' + pct(s.freeX) + '   (1 in ' + (N / s.frees).toFixed(1) + ' spins, avg ' + (s.freeX / s.frees).toFixed(1) + 'x; glides inside: ' + s.fsGlides + ')');
   console.log('    Silence pays     ' + pct(s.silenceX) + '   (in 1 of ' + (s.glides / Math.max(1, s.silenceHits)).toFixed(1) + ' Bird Strikes)');
   console.log('    Silence meter    ' + pct(s.meterX) + '   (free games 1 in ' + (N / Math.max(1, s.meterAwards)).toFixed(0) + ' spins)');
+  console.log('    Flock mini games ' + pct(s.miniX) + '   (a mini game round 1 in ' + (N / Math.max(1, s.miniSpins)).toFixed(0) + ' spins; ' + (s.birds / N).toFixed(3) + ' birds/spin)');
+  C.flock.order.forEach(function (k) { var m = s.mini[k]; console.log('      ' + (k + '      ').slice(0, 7) + pct(m.x) + '  games ' + m.n + ' (1 in ' + (N / Math.max(1, m.n)).toFixed(0) + '), avg ' + (m.x / Math.max(1, m.n)).toFixed(1) + 'x, 3+ trigger 1 in ' + (N / Math.max(1, m.trig)).toFixed(0) + ', flock take-off 1 in ' + (N / Math.max(1, m.tips)).toFixed(0)); });
   console.log('    of which jackpots' + pct(s.jpX) + '   win-all ' + pct(s.winAllX));
   console.log('  hit frequency      ' + (100 * s.hits / N).toFixed(2) + '%');
   console.log('  wins >= 15x        1 in ' + (N / s.big).toFixed(0));
@@ -113,7 +124,7 @@ function main() {
     total: +(100 * total / s.bet).toFixed(2), base: +(100 * s.ways / s.bet).toFixed(2),
     silence: +(100 * s.silenceX / s.bet).toFixed(2), meter: +(100 * s.meterX / s.bet).toFixed(2), meterEvery: Math.round(N / Math.max(1, s.meterAwards)),
     collect: +(100 * s.collect / s.bet).toFixed(2), glide: +(100 * s.glideX / s.bet).toFixed(2),
-    free: +(100 * s.freeX / s.bet).toFixed(2), jackpots: +(100 * s.jpX / s.bet).toFixed(2),
+    free: +(100 * s.freeX / s.bet).toFixed(2), mini: +(100 * s.miniX / s.bet).toFixed(2), miniEvery: Math.round(N / Math.max(1, s.miniSpins)), jackpots: +(100 * s.jpX / s.bet).toFixed(2),
     hitFrequency: +(100 * s.hits / N).toFixed(2), glideEvery: Math.round(N / s.glides),
     freeEvery: Math.round(N / s.frees), spins: N
   };

@@ -279,6 +279,15 @@
     spoolUp:   [3.30, 0.80, function () { noiseSweep(300, 1600, 3, 0.5); sweep(60, 180, 3, 'sawtooth', 0.25); sweep(400, 1300, 3, 'sine', 0.15); }],
     test:      [1.00, 0.85, function () { arp([523, 659, 784, 1047], 0.12, 'triangle', 0.5, 0.4); }],
     landingTheme: [6.80, 0.55, musicLanding, true],
+    // the flocks and mini games
+    chirp:     [0.30, 0.40, function () { sweep(900, 700, 0.07, 'square', 0.35); tone(1760, 0.06, 'sine', 0.4, 0.05); tone(2349, 0.08, 'triangle', 0.35, 0.1); }],
+    flockFull: [1.20, 0.60, function () { for (var i = 0; i < 6; i++) burst(0.06, 'bandpass', 2200 + i * 150, 0.6, i * 0.07, 2); arp([659, 880, 1109, 1319, 1760], 0.08, 'triangle', 0.5, 0.4); }],
+    flyby:     [2.60, 0.70, function () { noiseSweep(400, 2600, 1.2, 0.6, 0, 1.2); noiseSweep(2600, 300, 1.2, 0.6, 1.2, 1.2); sweep(140, 220, 1.2, 'sawtooth', 0.08); sweep(220, 120, 1.2, 'sawtooth', 0.08, 1.2); }],
+    scatter:   [0.90, 0.55, function () { for (var i = 0; i < 9; i++) { sweep(700 + (i % 3) * 60, 480, 0.12, 'square', 0.25, i * 0.07); burst(0.05, 'bandpass', 2600, 0.4, i * 0.06, 2); } }],
+    wheelTick: [0.06, 0.30, function () { burst(0.02, 'bandpass', 4200, 0.9, 0, 6); tone(2600, 0.02, 'square', 0.25); }],
+    cardFlip:  [0.30, 0.45, function () { noiseSweep(1200, 4200, 0.12, 0.7, 0, 1.5); tone(1047, 0.12, 'triangle', 0.4, 0.08); }],
+    ferryStep: [0.70, 0.55, function () { tone(233, 0.32, 'sawtooth', 0.4); tone(349, 0.32, 'sawtooth', 0.25); arp([784, 988, 1175], 0.06, 'triangle', 0.45, 0.3); }],
+    miniWin:   [1.60, 0.75, function () { arp([523, 659, 784, 1047, 784, 1047, 1319], 0.1, 'triangle', 0.5, 0.45); }, true],
     // seamless loops
     engineLoop:[6.00, 0.22, function () { steady(function (g, d) {
       var n = noise(), f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1000; f.Q.value = 0.7;
@@ -640,6 +649,8 @@
     respin: cue('respin'), splash: cue('splash'), horn: cue('horn'), fanfare: cue('fanfare'),
     jackpot: cue('jackpot'), silenceTease: cue('silenceTease'), lose: cue('lose'),
     coin: cue('coin'), clock: cue('clock'), bell: cue('bell'),
+    chirp: cue('chirp'), flockFull: cue('flockFull'), flyby: cue('flyby'), scatter: cue('scatter'),
+    wheelTick: cue('wheelTick'), cardFlip: cue('cardFlip'), ferryStep: cue('ferryStep'), miniWin: cue('miniWin'),
     win: function (big) { play(big ? 'winBig' : 'win'); },
     // Bird strike: impact, compressor bangs, engines run down (baked into the cue).
     birdStrike: function () { play('birdStrike'); setEngine(0, 3.5); },

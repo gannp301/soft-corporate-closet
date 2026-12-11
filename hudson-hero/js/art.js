@@ -154,6 +154,27 @@
       '</g>';
   }
 
+  /* Flock colours: [glow, rim, deep]. */
+  var BAND = { BLUE: ['#2f8cff', '#8fd0ff', '#0b3d8a'], SILVER: ['#b9c6da', '#ffffff', '#4d5a70'], GOLD: ['#ffb21e', '#ffe58a', '#8a5200'] };
+  // Faceted gem, centred at x,y, radius r.
+  function gem(x, y, r, col) {
+    var p = function (pts) { return pts.map(function (q) { return (x + q[0] * r).toFixed(1) + ' ' + (y + q[1] * r).toFixed(1); }).join(' L'); };
+    return '<circle cx="' + x + '" cy="' + y + '" r="' + r * 1.5 + '" fill="' + col[0] + '" fill-opacity=".45"/>' +
+      '<path d="M' + p([[-1, -0.35], [-0.5, -0.9], [0.5, -0.9], [1, -0.35], [0, 1]]) + 'Z" fill="' + col[0] + '" stroke="' + col[2] + '" stroke-width="1.1" stroke-linejoin="round"/>' +
+      '<path d="M' + p([[-1, -0.35], [1, -0.35]]) + ' M' + p([[-0.5, -0.9], [-0.3, -0.35], [0, 1]]) + ' M' + p([[0.5, -0.9], [0.3, -0.35], [0, 1]]) + '" stroke="' + col[2] + '" stroke-opacity=".7" stroke-width=".8" fill="none"/>' +
+      '<path d="M' + p([[-0.5, -0.9], [0.5, -0.9], [0.3, -0.35], [-0.3, -0.35]]) + 'Z" fill="' + col[1] + '" fill-opacity=".85"/>' +
+      '<path d="M' + p([[-0.75, -0.3], [-0.1, 0.7]]) + '" stroke="#fff" stroke-opacity=".8" stroke-width="1" stroke-linecap="round"/>';
+  }
+  // Small flock bird for the flock panels: a goose silhouette in flight,
+  // nose right, tinted in the flock's colour.
+  function flockBird(color, size) {
+    var col = BAND[color] || BAND.BLUE;
+    return '<svg class="fb" viewBox="-22 -16 44 30" width="' + size + '" height="' + Math.round(size * 0.68) + '" aria-hidden="true">' +
+      '<path d="M-17 3 Q-6 -2 6 0 Q10 -1 13 -5 Q15 -8 18 -7 L21 -6 L17 -4.6 Q15 -2 11 2 Q4 6 -6 5.6 Q-13 5.6 -17 3Z" fill="' + col[0] + '" stroke="' + col[2] + '" stroke-width="1.2" stroke-linejoin="round"/>' +
+      '<g class="w"><path d="M-6 1 L1 -14 L6 -13 L3 1Z" fill="' + col[1] + '" stroke="' + col[2] + '" stroke-width="1.1" stroke-linejoin="round"/></g>' +
+      '<path d="M13 -6.4 L16 -5.6" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/></svg>';
+  }
+
   /* Captain bust (COLLECT symbol, loading screen).
    * [ART PLACEHOLDER] Respectful likeness: short white hair, white
    * moustache, calm eyes, 2009 captain's uniform with four stripes. */
@@ -338,10 +359,16 @@
         glint(20, 20, 5) + glint(82, 30, 4));
     },
     // [ART PLACEHOLDER] Canada goose in flight. SCATTER.
-    GOOSE: function () {
+    // Banded geese (cell.color: BLUE / SILVER / GOLD) glow in their flock's
+    // colour and wear a faceted gem: they fly up to that flock.
+    GOOSE: function (cell) {
+      var col = cell && cell.color && BAND[cell.color];
       return svg(tile('sky') +
+        (col ? '<circle cx="52" cy="52" r="40" fill="' + col[0] + '" fill-opacity=".5"/><circle cx="52" cy="52" r="30" fill="' + col[1] + '" fill-opacity=".35"/>' +
+          '<rect x="6" y="6" width="88" height="88" rx="13" fill="none" stroke="' + col[1] + '" stroke-width="3.4"/>' : '') +
         '<path d="M12 26 q4 -5 10 -3 q4 -5 10 0 q5 1 3 5 h-22z M64 74 q3 -4 8 -2 q3 -4 8 0 q4 1 2 4 h-17z" fill="#fff" fill-opacity=".7"/>' +
         '<g transform="translate(53 56) scale(.86)">' + gooseShape() + '</g>' +
+        (col ? gem(20, 21, 10, col) : '') +
         txt('SCATTER', 91, 10, 'url(#t-white)', 50, '#123056'), 'sym-goose');
     },
     // [ART PLACEHOLDER] Descending airliner + value. Main "money" symbol.
@@ -487,6 +514,7 @@
     cell = cell || {};
     if (sym === 'PLANE') return cell.jp ? { key: 'PLANE:' + cell.jp, cell: { jp: cell.jp } } : { key: 'PLANE', cell: { bare: true }, val: cell.value != null };
     if (sym === 'HUDSON') { var v = !!cell.value; return { key: 'HUDSON:' + (cell.effect || '') + (v ? ':v' : ''), cell: { effect: cell.effect, value: v ? 1 : 0, bare: v }, val: v }; }
+    if (sym === 'GOOSE' && cell.color) return { key: 'GOOSE:' + cell.color, cell: { color: cell.color } };
     return { key: SYMBOL_ART[sym] ? sym : 'QRH', cell: {} };
   }
   function standalone(markup) {
@@ -535,6 +563,7 @@
     var jobs = [];
     Object.keys(SYMBOL_ART).forEach(function (k) { if (k !== 'PLANE' && k !== 'HUDSON') jobs.push(rasterize(k, k, {})); });
     jobs.push(rasterize('PLANE', 'PLANE', { bare: true }));
+    Object.keys(BAND).forEach(function (k) { jobs.push(rasterize('GOOSE:' + k, 'GOOSE', { color: k })); });
     Object.keys(root.HH_CONFIG.jackpots).forEach(function (j) { jobs.push(rasterize('PLANE:' + j, 'PLANE', { jp: j })); });
     ['DOUBLE', 'UPGRADE', 'ADD', ''].forEach(function (e) {
       jobs.push(rasterize('HUDSON:' + e, 'HUDSON', { effect: e || undefined }));
@@ -553,6 +582,15 @@
     portrait: function () { return '<svg viewBox="0 0 100 100" class="portrait-svg sym-svg illus"><g transform="translate(50 42) scale(1.05)">' + bust() + '</g></svg>'; },
     drawAirliner: drawAirliner,
     goose: goose,
+    // Big flying goose for the fly-through, glowing in a flock colour.
+    bandedGoose: function (color, size) {
+      var col = BAND[color];
+      return '<svg viewBox="-50 -45 100 90" width="' + size + '" height="' + size + '" class="flock-goose">' +
+        (col ? '<circle r="34" fill="' + col[0] + '" fill-opacity=".35"/>' : '') + gooseShape('wing') + (col ? gem(-6, 2, 7, col) : '') + '</svg>';
+    },
+    flockBird: flockBird,
+    gem: function (color, size) { return '<svg viewBox="0 0 40 40" width="' + size + '" height="' + size + '" aria-hidden="true">' + gem(20, 21, 13, BAND[color] || BAND.BLUE) + '</svg>'; },
+    airliner: function (w) { return '<svg viewBox="-52 -32 104 60" width="' + w + '" class="fly-plane" aria-hidden="true">' + airliner() + '</svg>'; },
     skylineSvg: function () {
       // Background skyline across the stage (generic, unbranded), lit windows.
       var s = '<svg viewBox="0 0 1000 200" preserveAspectRatio="none" class="bg-skyline-svg">', x = 0, i = 0;
