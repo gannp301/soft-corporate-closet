@@ -362,6 +362,9 @@
     // So close: the roll gives way.
     deflate:   [0.80, 0.40, function () { sweep(392, 196, 0.6, 'triangle', 0.45); thump(80, 0.5, 0.05); }],
     // Captain Collect: a short brass fanfare.
+    jetpass:   [0.75, 0.42, function () { whoosh(0.7, 260, 2200, 0.8); noiseSweep(500, 1400, 0.6, 0.25, 0.05); }],
+    catch:     [0.70, 0.50, function () { thump(120, 0.6); bells([1319, 1760, 2637], 0.035, 0.35, 0.8); }],
+    cutin:     [1.40, 0.80, function () { whoosh(0.45, 400, 3000, 0.9); kick(0.32, 0.8); crash(0.32, 0.35); brass([62, 66, 69, 74], 0.32, 0.8, 0.12); }],
     captain:   [1.60, 0.75, function () { kick(0, 0.7); crash(0, 0.3); brass([55, 59, 62, 67], 0, 0.25, 0.1); brass([60, 64, 67, 72], 0.28, 0.9, 0.12); bells([1568, 2093], 0.1, 0.25, 0.9); }],
     miniWin:   [1.70, 0.70, function () { bells([523, 659, 784, 1047, 784, 1047, 1319], 0.1, 0.5, 0.9); }, true],
     // seamless loops
@@ -727,7 +730,7 @@
     coin: cue('coin'), clock: cue('clock'), bell: cue('bell'),
     chirp: cue('chirp'), flockFull: cue('flockFull'), flyby: cue('flyby'), scatter: cue('scatter'),
     wheelTick: cue('wheelTick'), cardFlip: cue('cardFlip'), ferryStep: cue('ferryStep'), miniWin: cue('miniWin'),
-    drumroll: cue('drumroll'), boom: cue('boom'), deflate: cue('deflate'), captain: cue('captain'),
+    drumroll: cue('drumroll'), boom: cue('boom'), deflate: cue('deflate'), captain: cue('captain'), jetpass: cue('jetpass'), catchCoins: cue('catch'), cutin: cue('cutin'),
     land: function (n) { play(n >= 3 ? 'land3' : n === 2 ? 'land2' : 'land1'); },
     win: function (big) { play(big ? 'winBig' : 'win'); },
     // Bird strike: impact, compressor bangs, engines run down (baked into the cue).

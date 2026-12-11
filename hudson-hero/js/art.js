@@ -467,6 +467,27 @@
       '</svg>';
   }
 
+  /* Head-and-shoulders crop of the walk-on figure, for the Captain cut-in. */
+  function sullyBust() {
+    return sullyFigure().replace('class="sully-svg" viewBox="0 0 200 480"', 'class="sully-bust" viewBox="34 14 132 196"');
+  }
+
+  /* Small airliner sprite (nose right) that carries a plane's value to the
+   * Captain during Captain Collect. */
+  function miniJet() {
+    var k = ' stroke="#1b2440" stroke-width="1.6" stroke-linejoin="round"';
+    return '<svg class="mini-jet" viewBox="-50 -24 100 48" aria-hidden="true">' +
+      '<path d="M2 -2 L-12 -15 L-6 -15 L12 -3Z" fill="#c9d3e0"' + k + '/>' +
+      '<path d="M-44 0 Q-46 -6 -38 -6 L27 -6 Q40 -6 47 0 Q40 6 27 6 L-36 6 Q-44 6 -44 0Z" fill="#f4f7fb"' + k + '/>' +
+      '<path d="M-33 -6 L-44 -22 L-37 -22 L-22 -6Z" fill="#d22f36"' + k + '/>' +
+      '<path d="M-40 2 L38 2" stroke="#c8282f" stroke-width="1.6"/>' +
+      '<path d="M34 -4.5 Q39 -3.8 42 -1.4 L35 -1.4Z" fill="#1b2440"/>' +
+      '<path d="M-28 -2.2 L26 -2.2" stroke="#22304f" stroke-width="2" stroke-dasharray="2 2.4"/>' +
+      '<path d="M-2 3 L-20 20 L-12 20 L14 4Z" fill="#c9d3e0"' + k + '/>' +
+      '<path d="M-8 7 L4 7 Q7 10 4 13 L-8 13 Q-10 10 -8 7Z" fill="#aab6c8"' + k + '/>' +
+      '</svg>';
+  }
+
   /* Canvas airliner for the cinematics: A320-family shape, white with a red
    * fin, soft shading, thin ink edge. Nose right. [ART PLACEHOLDER] */
   function drawAirliner(ctx, x, y, scale, angle, opts) {
@@ -578,7 +599,7 @@
     prepare: prepare,
     ready: function () { return Object.keys(CACHE).filter(function (k) { return k.indexOf('img:') !== 0; }).length; },
     symbol: function (sym, cell, fmt) { return (SYMBOL_ART[sym] || SYMBOL_ART.QRH)(cell, fmt || String); },
-    sullyFigure: sullyFigure,
+    sullyFigure: sullyFigure, sullyBust: sullyBust, miniJet: miniJet,
     portrait: function () { return '<svg viewBox="0 0 100 100" class="portrait-svg sym-svg illus"><g transform="translate(50 42) scale(1.05)">' + bust() + '</g></svg>'; },
     drawAirliner: drawAirliner,
     goose: goose,

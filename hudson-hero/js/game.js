@@ -661,65 +661,145 @@
     return x;
   }
 
-  // CAPTAIN COLLECT: a big moment. The board darkens except the Captain
-  // and the planes, which glow with their values; the Captain walks on,
-  // and each plane in turn sends a stream of coins into his symbol, where
-  // a running total counts up. Then the total lands as one hit.
+  // CAPTAIN COLLECT: a big moment. A full-screen cut-in of the Captain,
+  // then the board darkens except the Captain and the planes. He walks on
+  // in a spotlight with a gold halo; each plane takes off from its cell and
+  // flies its value to him, and he raises an arm as he catches it. A
+  // running total counts up at the top, then the total lands as one hit and
+  // the coins pour from the Captain into the WIN meter.
   async function captainCollect(res) {
     clearWins();
     var sullyCells = [];
     res.grid[4].forEach(function (c, y) { if (c.sym === 'SULLY') sullyCells.push(cellEl(4, y)); });
-    var items = res.collect.items;
+    var items = res.collect.items, many = res.collect.sullys > 1;
     reelsEl.classList.add('collecting');
-    sullyCells.forEach(function (el) { el.classList.add('win', 'captain'); });
+    sullyCells.forEach(function (el) { el.classList.add('win', 'captain'); el.insertAdjacentHTML('afterbegin', '<i class="cap-halo"></i>'); });
     items.forEach(function (it) { cellEl(it.pos[0], it.pos[1]).classList.add('plane-glow'); });
     SND.captain(); flashShake();
-    await stamp('CAPTAIN COLLECT!', 'THE CAPTAIN COLLECTS EVERY PLANE ON SCREEN', '', T(1700));
-    var token = await sullyEnter(70, 'collect', true);
-    // Coins stream into the Captain; the running total shows under the reels.
-    var fig = $('sully'), target = fig && fig.offsetWidth ? centerOf(fig) : centerOf(sullyCells[0]), run = 0;
-    var bn = $('winBanner'), sub = '';
+    await wait(T(500), false);
+    await captainCutIn('CAPTAIN COLLECT!', items.length + (items.length === 1 ? ' PLANE' : ' PLANES') + ' ON SCREEN' + (many ? ' · x' + res.collect.sullys + ' CAPTAINS' : '') + ' · HE COLLECTS THEM ALL', T(1900));
+    var token = await sullyEnter(sullyCollectSpot(items), 'collect', true, true);
+    var bn = $('winBanner'), sub = '', run = 0;
     var show = function (v) { bn.innerHTML = 'CAPTAIN COLLECT ' + fmt(v) + '<small>' + esc(sub) + '</small>'; bn.classList.add('show'); };
     bn.classList.add('collect-meter', 'top'); stage.classList.add('banner-top');
     for (var i = 0; i < items.length; i++) {
-      var it = items[i], el = cellEl(it.pos[0], it.pos[1]);
+      var it = items[i], el = cellEl(it.pos[0], it.pos[1]), target = sullyCatchPoint(sullyCells[0]);
       el.classList.remove('plane-glow'); void el.offsetWidth; el.classList.add('zap');
+      var label = it.jp ? C.jackpots[it.jp].name : '+' + fmtX(it.x);
       sub = 'PLANE ' + (i + 1) + ' OF ' + items.length + ' · ' + (it.jp ? C.jackpots[it.jp].name + ' JACKPOT' : '+' + fmtX(it.x));
       show(cents(run));
-      popText(el, it.jp ? C.jackpots[it.jp].name : '+' + fmtX(it.x), 'big');
-      SND.coin();
-      await flyCoins(centerOf(el), target, it.jp ? 14 : 8, '', T(620));
-      var before = run; run += it.x;
+      SND.jetpass();
+      var from = centerOf(el);
       el.classList.remove('zap'); el.classList.add('collected');
+      await Promise.all([flyPlane(from, target, label, T(it.jp ? 1000 : 720), !!it.jp), flyCoins(from, target, it.jp ? 10 : 5, '', T(it.jp ? 1000 : 720), T(120))]);
+      sullyCatch();
+      flyCoins(target, [target[0] + rand(-50, 50), target[1] - rand(60, 110)], 6, '', T(500), 0, true);
+      var before = run; run += it.x;
       pulse(bn);
-      if (it.jp) { updateMeters(it.jp); SND.jackpot(); toast(C.jackpots[it.jp].name + ' JACKPOT ' + fmt(cents(it.x)), '', 2000); }
-      else SND.lock();
+      if (it.jp) { updateMeters(it.jp); SND.jackpot(); sub = C.jackpots[it.jp].name + ' JACKPOT +' + fmt(cents(it.x)); }
+      else SND.catchCoins();
       await countUp({ set textContent(v) {} }, cents(run), T(it.jp ? 900 : 380), cents(before), 'meter', show);
-      await wait(T(it.jp ? 600 : 160), false);
+      await wait(T(it.jp ? 600 : 120), false);
     }
-    if (res.collect.sullys > 1) {
+    if (many) {
       sub = 'x' + res.collect.sullys + ' CAPTAINS · EACH ONE COLLECTS';
-      SND.land(3);
+      SND.land(3); sullyCatch();
       var b2 = run; run = res.collect.totalX;
       await countUp({ set textContent(v) {} }, cents(run), T(900), cents(b2), 'meter', show);
     }
     bn.classList.remove('collect-meter');
-    SND.boom(); sparks(40);
+    sullyEl.classList.add('raise');
+    SND.boom(); sparks(40); flashShake();
     banner('CAPTAIN COLLECT ' + fmt(cents(res.collect.totalX)), items.length + (items.length === 1 ? ' PLANE' : ' PLANES') + ' COLLECTED');
+    var meter = $('winVal');
+    if (meter && meter.offsetWidth) flyCoins(sullyCatchPoint(sullyCells[0]), centerOf(meter), 16, '', T(900));
     await rollWin(res.collect.totalX, T(1400));
     await wait(T(1200));
+    sullyEl.classList.remove('raise', 'catch');
     sullyExit(token);
+    setTimeout(function () { if (token === sullyToken) sullyEl.classList.remove('hero'); }, 1600);
     banner(null); bn.classList.remove('top'); stage.classList.remove('banner-top');
     reelsEl.classList.remove('collecting');
+    reelsEl.querySelectorAll('.cap-halo').forEach(function (e) { e.remove(); });
     reelsEl.querySelectorAll('.plane-glow, .zap, .collected, .captain').forEach(function (e) { e.classList.remove('plane-glow', 'zap', 'collected', 'captain'); });
     return res.collect.totalX;
+  }
+
+  // Full-screen cut-in: a gold-edged band slams across the screen with the
+  // Captain's portrait bursting out of it, light rays and speed lines.
+  function captainCutIn(title, sub, ms) {
+    var el = document.createElement('div');
+    el.className = 'cap-cut';
+    el.innerHTML = '<div class="cc-rays"></div><div class="cc-wrap"><div class="cc-band"><i class="cc-lines"></i></div>' +
+      '<div class="cc-bust">' + ART.sullyBust() + '</div>' +
+      '<div class="cc-text"><small>CAPT. SULLENBERGER</small><b>' + esc(title) + '</b><span>' + esc(sub) + '</span></div></div>';
+    stage.appendChild(el);
+    var b = el.querySelector('.cc-text b'), max = el.querySelector('.cc-text').clientWidth;
+    if (max && b.scrollWidth > max) b.style.fontSize = Math.floor(parseFloat(getComputedStyle(b).fontSize) * max / b.scrollWidth) + 'px';
+    SND.cutin();
+    return wait(ms || 1800, false).then(function () {
+      el.classList.add('out');
+      setTimeout(function () { el.remove(); }, 450);
+      return wait(T(250), false);
+    });
+  }
+  // Where the Captain stands for the collect: beside the reels when there
+  // is room, otherwise in front of the reel with the fewest planes (so the
+  // take-offs stay visible), never in front of his own symbol on reel 5.
+  function sullyCollectSpot(items) {
+    var st = stage.getBoundingClientRect(), rr = reelsEl.getBoundingClientRect();
+    var w = sullyEl.querySelector('.sully-svg') ? sullyEl.querySelector('.sully-svg').getBoundingClientRect().width || sullyEl.offsetWidth : sullyEl.offsetWidth;
+    if (!st.width) return 70;
+    var beside = rr.right - st.left + w * 0.62;
+    if (beside + w * 0.5 <= st.width) return beside / st.width * 100;
+    var count = [0, 0, 0, 0, 0];
+    items.forEach(function (it) { count[it.pos[0]] += it.jp ? 2 : 1; });
+    var best = 3;
+    [3, 1, 2, 0].forEach(function (r) { if (count[r] < count[best]) best = r; });
+    var col = cellEl(best, 1).getBoundingClientRect();
+    return (col.left - st.left + col.width / 2) / st.width * 100;
+  }
+  // Where the planes deliver: the Captain's chest, or his symbol if the
+  // figure is hidden (very small screens).
+  function sullyCatchPoint(fallback) {
+    var svg = sullyEl.querySelector('.sully-svg');
+    if (!svg || !svg.offsetWidth) return centerOf(fallback);
+    var r = svg.getBoundingClientRect(), st = stage.getBoundingClientRect();
+    return [r.left - st.left + r.width / 2, r.top - st.top + r.height * 0.36];
+  }
+  function sullyCatch() {
+    sullyEl.classList.remove('catch'); void sullyEl.offsetWidth; sullyEl.classList.add('catch');
+  }
+  // A small airliner takes off from a cell and flies its value (label) to
+  // point b on an arc, nose following the path, with a contrail.
+  function flyPlane(a, b, label, dur, big) {
+    return new Promise(function (done) {
+      var p = document.createElement('div');
+      p.className = 'fly-plane' + (big ? ' big' : '');
+      p.innerHTML = '<div class="jw"><i class="trail"></i>' + ART.miniJet() + '</div><span>' + esc(label) + '</span>';
+      stage.appendChild(p);
+      var jw = p.querySelector('.jw');
+      if (!p.animate) { p.remove(); done(); return; }
+      var dx = b[0] - a[0], dy = b[1] - a[1], lift = -Math.max(70, Math.abs(dx) * 0.4), N = 14, pos = [], rot = [];
+      var flipY = dx < 0 ? ' scaleY(-1)' : '';
+      for (var k = 0; k <= N; k++) {
+        var t = k / N, x = a[0] + dx * t, y = a[1] + dy * t + lift * 4 * t * (1 - t);
+        var ang = Math.atan2(dy + lift * 4 * (1 - 2 * t), dx) * 180 / Math.PI;
+        var sc = k === 0 ? 0.4 : 0.75 + 0.55 * Math.sin(Math.PI * t);
+        pos.push({ transform: 'translate(' + x + 'px,' + y + 'px) scale(' + sc.toFixed(3) + ')', opacity: k === 0 ? 0 : k === N ? 0.2 : 1 });
+        rot.push({ transform: 'rotate(' + ang.toFixed(1) + 'deg)' + flipY });
+      }
+      var opts = { duration: dur, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'both' };
+      jw.animate(rot, opts);
+      p.animate(pos, opts).onfinish = function () { p.remove(); done(); };
+    });
   }
 
   /* ============================================================ SULLY
    * Realistic, dignified, deadpan. Never the butt of the joke. */
   var sullyEl = $('sully');
   function sullyInit() {
-    sullyEl.innerHTML = ART.sullyFigure() + '<div class="bubble" id="bubble"></div>';
+    sullyEl.innerHTML = '<div class="spot"></div><div class="halo"></div>' + ART.sullyFigure() + '<div class="bubble" id="bubble"></div>';
   }
   function sullyPlace(pct, ms) {
     sullyEl.style.transition = ms ? 'left ' + ms + 'ms linear, transform 0s' : 'none';
@@ -750,9 +830,10 @@
     if (token === sullyToken) b.classList.remove('show');
   }
   // Walk on from the left or right edge to `pct`, optional line.
-  async function sullyEnter(pct, lineCat, fromRight) {
+  async function sullyEnter(pct, lineCat, fromRight, hero) {
     var token = ++sullyToken;
-    sullyEl.classList.remove('nod', 'facing', 'flip');
+    sullyEl.classList.remove('nod', 'facing', 'flip', 'raise');
+    sullyEl.classList.toggle('hero', !!hero);
     sullyPlace(fromRight ? 115 : -15, 0);
     void sullyEl.offsetWidth;
     await sullyWalk(pct, T(1400), token);
@@ -767,7 +848,7 @@
   // Random base-game tease. Non-blocking; any other Sully action cancels it.
   function sullyTease() {
     var token = ++sullyToken;
-    sullyEl.classList.remove('nod', 'facing', 'flip');
+    sullyEl.classList.remove('nod', 'facing', 'flip', 'hero', 'raise');
     sullyPlace(-15, 0);
     void sullyEl.offsetWidth;
     sullyWalk(9, 1200, token).then(function () {
@@ -896,7 +977,8 @@
   // and asks. The line starts the Glide.
   async function sullyWalkOn() {
     var token = ++sullyToken;
-    sullyEl.classList.remove('nod', 'facing', 'flip');
+    sullyEl.classList.remove('nod', 'facing', 'flip', 'raise');
+    sullyEl.classList.add('hero');
     sullyPlace(-15, 0);
     void sullyEl.offsetWidth;
     await sullyWalk(40, C.timing.sullyWalk, token); // measured pace: not turbo'd
@@ -904,6 +986,7 @@
     await wait(700, false); // the turn, then a breath
     await sullySay(pickLine('birdStrike'), C.timing.sullyLineHold, token);
     sullyExit(token);
+    setTimeout(function () { if (token === sullyToken) sullyEl.classList.remove('hero'); }, 1600);
   }
 
   /* ============================================================ GLIDE */
@@ -1688,7 +1771,7 @@
     host.innerHTML = '';
     // "Got any ideas?"
     var token = ++sullyToken;
-    sullyEl.classList.remove('nod', 'facing', 'flip');
+    sullyEl.classList.remove('nod', 'facing', 'flip', 'hero', 'raise');
     sullyPlace(-15, 0);
     void sullyEl.offsetWidth;
     await sullyWalk(24, 1200, token);
