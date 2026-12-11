@@ -232,11 +232,29 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .bubble.show { opacity: 1; transform: none; }
 .bubble .who { display: block; font-size: 10px; letter-spacing: .18em; color: #6a7a90; font-weight: 800; margin-bottom: 2px; }
 
-.title-card { position: absolute; z-index: 27; left: 50%; top: 42%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
-.title-card .t1 { font-size: clamp(28px, 6vw, 72px); font-weight: 900; letter-spacing: .06em; color: var(--gold-2); text-shadow: 0 4px 0 var(--gold-dark), 0 0 30px rgba(242,199,92,.6); animation: titleIn .6s cubic-bezier(.2,.9,.3,1.3); }
-.title-card .t2 { margin-top: 6px; font-size: clamp(12px, 1.8vw, 20px); letter-spacing: .25em; color: var(--ice); text-shadow: 0 2px 8px #000; }
-.title-card.red .t1 { color: #fff; text-shadow: 0 4px 0 #7a1410, 0 0 30px rgba(255,81,72,.8); }
-.title-card.blue .t1 { color: #e8f6ff; text-shadow: 0 4px 0 #0f3a55, 0 0 30px rgba(127,209,255,.8); }
+.title-card { --tc: #ffe08a; --tc-glow: rgba(242,199,92,.55); position: absolute; z-index: 27; left: 0; right: 0; top: 42%; transform: translateY(-50%); text-align: center; pointer-events: none; padding: clamp(12px, 2.4vh, 24px) 3% clamp(14px, 2.8vh, 28px); overflow: hidden;
+  background: linear-gradient(90deg, rgba(5,10,24,0) 0%, rgba(8,18,44,.95) 12%, rgba(16,36,86,.97) 50%, rgba(8,18,44,.95) 88%, rgba(5,10,24,0) 100%);
+  box-shadow: 0 0 60px rgba(0,0,0,.55); animation: tcBand .45s cubic-bezier(.2,.9,.3,1.1) both; }
+.title-card::before, .title-card::after { content: ""; position: absolute; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, transparent, var(--tc) 15%, #fff 50%, var(--tc) 85%, transparent); box-shadow: 0 0 16px var(--tc-glow); }
+.title-card::before { top: 0; } .title-card::after { bottom: 0; }
+.title-card .t1 { position: relative; z-index: 2; font-size: clamp(30px, 6.6vw, 80px); font-weight: 900; line-height: 1.02; letter-spacing: .05em; white-space: nowrap; color: var(--gold-2); -webkit-text-stroke: 2px #3a2205; text-shadow: 0 5px 0 #3a2205, 0 0 34px rgba(255,190,60,.85); animation: titleIn .6s cubic-bezier(.2,.9,.3,1.3) both; }
+.title-card .t2 { position: relative; z-index: 2; display: inline-block; margin-top: 10px; padding: 4px 16px; border-radius: 18px; background: rgba(3,8,18,.85); border: 2px solid var(--tc); font-size: clamp(11px, 1.7vw, 19px); font-weight: 800; letter-spacing: .14em; color: #fff; text-shadow: none; animation: ccFade .5s ease .2s both; max-width: 92%; white-space: normal; }
+.title-card.red { --tc: #ff6b5f; --tc-glow: rgba(255,81,72,.7); }
+.title-card.red .t1 { color: #fff; -webkit-text-stroke: 2px #5a0c08; text-shadow: 0 5px 0 #5a0c08, 0 0 34px rgba(255,81,72,.9); }
+.title-card.blue { --tc: #7fd1ff; --tc-glow: rgba(127,209,255,.7); }
+.title-card.blue .t1 { color: #e8f6ff; -webkit-text-stroke: 2px #06313d; text-shadow: 0 5px 0 #06313d, 0 0 34px rgba(127,209,255,.9); }
+@keyframes tcBand { from { clip-path: inset(0 50% 0 50%); opacity: .3; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
+/* Cleared for takeoff: chasing runway lights along the band and a jet
+ * climbing out across it. */
+.title-card.takeoff .t1 { color: #fff4c8; }
+.title-card .tc-runway { position: absolute; left: 0; right: 0; bottom: 9px; height: 5px; z-index: 1; background: repeating-linear-gradient(90deg, #ffe08a 0 7px, transparent 7px 30px); filter: drop-shadow(0 0 4px #ffcf5a) drop-shadow(0 0 8px rgba(255,190,60,.8)); animation: runway .5s linear infinite; opacity: .85; }
+.title-card .tc-jet { position: absolute; left: 0; bottom: 14%; z-index: 1; width: clamp(60px, 9vw, 120px); aspect-ratio: 100 / 48; animation: tcJet 2.2s cubic-bezier(.45,0,.7,1) .25s both; }
+.title-card .tc-jet .mini-jet { position: relative; width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 10px rgba(255,255,255,.7)); }
+.title-card .tc-jet .trail { position: absolute; right: 70%; top: 40%; width: 380%; height: 16%; border-radius: 4px; background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.65)); filter: blur(1px); }
+@keyframes runway { to { background-position: 30px 0; } }
+@keyframes tcJet { 0% { transform: translateX(-20vw) translateY(0) rotate(0deg); opacity: 0; } 10% { opacity: 1; } 45% { transform: translateX(42vw) translateY(-6px) rotate(-6deg); } 100% { transform: translateX(118vw) translateY(-170%) rotate(-16deg); opacity: .9; } }
+@media (max-width: 480px) { .fs-hud .lg { display: none; } }
+@media (prefers-reduced-motion: reduce) { .title-card .tc-runway, .title-card .tc-jet { animation: none; } .title-card .tc-jet { display: none; } }
 @keyframes titleIn { from { transform: scale(.3); opacity: 0; } }
 
 #cinema { position: absolute; inset: 0; z-index: 25; width: 100%; height: 100%; display: none; }
@@ -745,6 +763,10 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
 .howto.ticker .htxt b { display: inline; font-size: 10px; margin-right: 5px; color: var(--gold-2); }
 .howto.ticker .htxt p { display: inline; font-size: 10.5px; }
 .howto.ticker .htxt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.25; }
+/* Fixed height whatever the tip (one or two lines), so the screen never shifts. */
+.howto.ticker .htxt { font-size: 10.5px; }
+.howto.ticker .hcards { height: 28px; display: flex; align-items: center; overflow: hidden; }
+.howto.ticker .hcard.on { width: 100%; align-items: center; }
 @media (max-height: 520px) {
   .howto.side { left: 8px; bottom: 8px; padding: 6px 8px; gap: 4px; }
   .howto .hcards { min-height: 0; }
@@ -770,7 +792,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
   .howto.ticker { padding: 2px 8px 2px 5px; margin-top: 4px; }
   .howto.ticker .hicon { width: 26px; height: 26px; }
   .howto.ticker .htxt { line-height: 1.2; }
-  .howto.ticker .htxt p, .howto.ticker .htxt b { font-size: 10px; }
+  .howto.ticker .htxt p, .howto.ticker .htxt b { font-size: 10px; } .howto.ticker .htxt { font-size: 10px; }
 }
 @media (max-width: 360px) {
   .ctl-util .btn.round { width: 27px; height: 27px; font-size: 13px; }
@@ -794,7 +816,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
 .phase.tiny span.on { padding: 2px; }
 @media (max-height: 330px) { .stage.wide .readouts { display: none; } }
 /* tiny portrait phones: the strip above the reels may be wider than the reels */
-.hud-top, .flocks { min-width: min(calc(100% - 12px), 360px); }
+.stage:not(.wide) .hud-top, .stage:not(.wide) .flocks { min-width: min(calc(100% - 12px), 360px); }
 @media (max-width: 360px) {
   .spin-btn { width: 64px; height: 64px; font-size: 14px; }
   .spin-ring { padding: 5px; }
@@ -958,3 +980,53 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
 @media (prefers-reduced-motion: reduce) {
   .cc-rays, .cc-lines, .sully .halo, .cap-halo, .cell.captain { animation: none !important; }
 }
+
+/* ============================================================ AUTOPLAY TALLY */
+.auto-tally { position: absolute; z-index: 24; pointer-events: none; color: var(--ice); background: linear-gradient(180deg, rgba(18,31,60,.96), rgba(5,10,22,.97)); border: 2px solid var(--gold); box-shadow: 0 0 0 1px rgba(0,0,0,.6), 0 0 22px rgba(242,199,92,.35), 0 10px 28px rgba(0,0,0,.55); animation: atIn .4s cubic-bezier(.2,1.3,.4,1) both; }
+.auto-tally .at-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; letter-spacing: .14em; font-size: 12px; }
+.auto-tally .at-head b { color: var(--gold-2); }
+.auto-tally .at-n { font-family: var(--mono); color: #fff; }
+.auto-tally .at-prog { height: 5px; border-radius: 3px; background: #0a1224; border: 1px solid #2c3d5c; overflow: hidden; margin: 6px 0; }
+.auto-tally .at-prog i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #2a6fb8, #7fd1ff 60%, #f2c75c); transition: width .4s ease; }
+.auto-tally .at-won { text-align: center; }
+.auto-tally .at-won small { display: block; font-size: 10px; letter-spacing: .2em; color: var(--mute); }
+.auto-tally .at-sum { display: block; font-family: var(--mono); font-size: clamp(22px, 2.6vw, 34px); color: var(--gold-2); text-shadow: 0 0 14px rgba(255,190,60,.7); }
+.auto-tally .at-row { display: flex; justify-content: space-between; gap: 6px; font-size: 10.5px; letter-spacing: .08em; color: var(--mute); margin-top: 4px; }
+.auto-tally .at-row b { color: #fff; font-family: var(--mono); }
+.auto-tally .pop-x.tally { top: -6px; font-size: clamp(14px, 2vw, 22px); animation-duration: 1.1s; }
+.auto-tally.pulse-hit { animation: atHit .45s ease; }
+/* Desktop: a card in the bottom-right corner, opposite How to win. */
+.auto-tally.corner { right: 12px; bottom: 12px; padding: 9px 12px 9px; border-radius: 16px; box-sizing: border-box; }
+/* Phones: one line that sits exactly where the How to win ticker is. */
+.auto-tally.bar { display: flex; align-items: center; gap: 8px; padding: 2px 10px; border-width: 1px; border-radius: 10px; box-sizing: border-box; }
+.auto-tally.bar .at-head { flex: none; font-size: 10px; flex-direction: column; gap: 0; line-height: 1.1; letter-spacing: .1em; }
+.auto-tally.bar .at-prog { display: none; }
+.auto-tally.bar .at-won { flex: 1; display: flex; align-items: baseline; justify-content: center; gap: 6px; }
+.auto-tally.bar .at-won small { display: inline; font-size: 9px; letter-spacing: .12em; }
+.auto-tally.bar .at-sum { display: inline; font-size: 18px; }
+.auto-tally.bar .at-row { flex: none; flex-direction: column; gap: 0; margin: 0; font-size: 9px; line-height: 1.2; text-align: right; }
+.stage.tally-bar .howto { visibility: hidden; }
+.auto-tally.corner.over { right: auto; bottom: auto; display: flex; flex-direction: column; justify-content: center; }
+/* Very small screens: a pill at the top. */
+.auto-tally.pill { left: 50%; top: 4px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 3px 12px; border-radius: 16px; }
+.auto-tally.pill .at-prog, .auto-tally.pill .at-row, .auto-tally.pill .at-won small { display: none; }
+.auto-tally.pill .at-sum { font-size: 16px; }
+@keyframes atIn { from { opacity: 0; transform: translateY(12px) scale(.9); } }
+.auto-tally.pill { animation: none; }
+@keyframes atHit { 40% { box-shadow: 0 0 0 2px #ffe08a, 0 0 36px rgba(255,200,80,.9); } }
+
+/* Results card when autoplay ends. */
+.auto-sum { position: absolute; inset: 0; z-index: 45; display: flex; align-items: center; justify-content: center; background: rgba(3,6,14,.55); cursor: pointer; animation: ccFade .3s ease both; }
+.auto-sum.out { animation: ccFadeOut .3s ease both; }
+.auto-sum .as-box { position: relative; width: min(380px, 88%); padding: 18px 20px 30px; border-radius: 18px; text-align: center; background: linear-gradient(180deg, #16223d, #0b1222); border: 2px solid var(--gold); box-shadow: 0 0 40px rgba(242,199,92,.35), 0 20px 50px rgba(0,0,0,.6); animation: stampIn2 .5s cubic-bezier(.2,1.3,.4,1) both; }
+.auto-sum .as-why { display: inline-block; padding: 2px 10px; border-radius: 10px; border: 1px solid #2c3d5c; font-size: 10px; letter-spacing: .14em; color: var(--mute); }
+.auto-sum h3 { margin: 8px 0 4px; letter-spacing: .14em; color: var(--gold-2); }
+.auto-sum .as-total small { display: block; font-size: 11px; letter-spacing: .2em; color: var(--mute); }
+.auto-sum .as-total b { display: block; font-family: var(--mono); font-size: clamp(34px, 8vw, 54px); color: var(--gold-2); text-shadow: 0 0 20px rgba(255,190,60,.8); margin-bottom: 8px; }
+.auto-sum .as-total.pulse-hit b { animation: bannerHit .45s ease; }
+.auto-sum .kv { margin: 0 auto; width: 100%; }
+.auto-sum .as-net td { font-weight: 800; }
+.auto-sum.up .as-net td:last-child { color: var(--green); }
+.auto-sum .hint { position: absolute; left: 0; right: 0; bottom: 9px; font-size: 10px; letter-spacing: .14em; color: var(--mute); }
+@keyframes stampIn2 { 0% { transform: scale(.6); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .auto-tally, .auto-sum .as-box { animation: none; } }

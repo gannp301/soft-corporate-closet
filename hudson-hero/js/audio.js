@@ -113,14 +113,26 @@
   function bells(notes, step, peak, dur) { notes.forEach(function (f, i) { bell(f, dur || 0.7, peak, i * step); }); }
   // Canada goose honk: a reedy voice through two formants, pitch scoop.
   function honk(f, dur, peak, when) {
-    var t = when || 0, o = c.createOscillator(), g = c.createGain(), f1 = c.createBiquadFilter(), f2 = c.createBiquadFilter(), m2 = c.createGain(), lp = c.createBiquadFilter();
-    o.type = 'sawtooth';
-    o.frequency.setValueAtTime(f * 0.82, t); o.frequency.linearRampToValueAtTime(f * 1.06, t + dur * 0.3); o.frequency.linearRampToValueAtTime(f * 0.92, t + dur);
-    f1.type = 'bandpass'; f1.frequency.value = 850; f1.Q.value = 3.5; f2.type = 'bandpass'; f2.frequency.value = 2100; f2.Q.value = 5;
-    lp.type = 'lowpass'; lp.frequency.value = 3200;
-    o.connect(f1); o.connect(f2); f2.connect(m2); m2.gain.value = 0.45; f1.connect(lp); m2.connect(lp); lp.connect(g); g.connect(out);
-    env(g, t, 0.025, peak, dur * 0.3, peak * 0.75, dur * 0.6);
-    o.start(t); o.stop(t + dur + 0.08);
+    // A goose honk is nasal and reedy rather than deep: a buzzy source a
+    // little higher, a quick upward "h-onk" break, strong nasal formants,
+    // and the low end trimmed so it doesn't sound like a horn.
+    var t = when || 0, o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), m1 = c.createGain(), mx = c.createGain();
+    var f1 = c.createBiquadFilter(), f2 = c.createBiquadFilter(), m2 = c.createGain(), lp = c.createBiquadFilter(), hp = c.createBiquadFilter();
+    f = f * 1.15;
+    o.type = 'sawtooth'; o2.type = 'square';
+    [o, o2].forEach(function (os) {
+      os.frequency.setValueAtTime(f * 0.86, t); os.frequency.linearRampToValueAtTime(f * 1.1, t + dur * 0.18);
+      os.frequency.linearRampToValueAtTime(f * 1.02, t + dur * 0.55); os.frequency.linearRampToValueAtTime(f * 0.9, t + dur);
+    });
+    o2.detune.value = 8; mx.gain.value = 0.35;
+    hp.type = 'highpass'; hp.frequency.value = 330; hp.Q.value = 0.7;
+    f1.type = 'bandpass'; f1.frequency.value = 1050; f1.Q.value = 4;
+    f2.type = 'bandpass'; f2.frequency.value = 2500; f2.Q.value = 6;
+    lp.type = 'lowpass'; lp.frequency.value = 3800;
+    o.connect(m1); o2.connect(mx); mx.connect(m1); m1.connect(hp);
+    hp.connect(f1); hp.connect(f2); f2.connect(m2); m2.gain.value = 0.7; f1.connect(lp); m2.connect(lp); lp.connect(g); g.connect(out);
+    env(g, t, 0.02, peak, dur * 0.3, peak * 0.75, dur * 0.6);
+    o.start(t); o.stop(t + dur + 0.08); o2.start(t); o2.stop(t + dur + 0.08);
   }
   // Air rushing past: low-passed noise whose brightness follows the swell.
   function whoosh(dur, f0, f1, peak, when) {

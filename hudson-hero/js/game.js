@@ -145,6 +145,7 @@
     }
     stage.style.setProperty('--machine-w', w + 'px');
     fitPhase();
+    if ($('autoTally') && !$('autoTally').hidden) requestAnimationFrame(placeTally);
   }
   // Show every phase name when the strip fits beside the readouts; if not,
   // stack the readouts, drop the "FLT 1549" tag, then show icons + the current one.
@@ -347,8 +348,12 @@
   function titleCard(t1, t2, cls) {
     var el = $('titleCard');
     el.className = 'title-card ' + (cls || '');
-    el.innerHTML = '<div class="t1">' + esc(t1) + '</div>' + (t2 ? '<div class="t2">' + esc(t2) + '</div>' : '');
+    el.innerHTML = '<div class="t1">' + esc(t1) + '</div>' + (t2 ? '<div class="t2">' + esc(t2) + '</div>' : '') +
+      (/takeoff/.test(cls || '') ? '<i class="tc-runway"></i><div class="tc-jet"><i class="trail"></i>' + ART.miniJet() + '</div>' : '');
     el.hidden = false;
+    // Shrink the title to fit narrow screens on one line.
+    var a = el.querySelector('.t1'), max = el.clientWidth * 0.92;
+    if (max && a.scrollWidth > max) a.style.fontSize = Math.floor(parseFloat(getComputedStyle(a).fontSize) * max / a.scrollWidth) + 'px';
     return function () { el.hidden = true; };
   }
   function banner(main, sub) {
@@ -1548,7 +1553,8 @@
     $('fsLeft').textContent = left; $('fsMult').textContent = 'x1'; $('fsWin').textContent = fmt(0);
     SND.fanfare(); sparks(40);
     musicBed = 'free'; SND.music('free', 0.8);
-    var hide = titleCard(title || 'CLEARED FOR TAKEOFF', count + ' FREE SPINS · EXPANDING x2 WILDS');
+    var hide = titleCard(title || 'CLEARED FOR TAKEOFF', count + ' FREE SPINS · EXPANDING x2 WILDS', 'takeoff');
+    SND.jetpass();
     await wait(T(C.timing.featureIntro + 400));
     hide();
     while (left > 0 && played < 200) {
@@ -1979,8 +1985,9 @@
 
   async function spin() {
     if (busy) { skip(); return; }
+    if (autoSumClose) { autoSumClose(); autoSumClose = null; }
     if (blocked()) return;
-    if (!canAfford(bet())) { stopAuto(); outOfCredits(); return; }
+    if (!canAfford(bet())) { stopAuto('NOT ENOUGH CREDIT'); outOfCredits(); return; }
     pendingGamble = 0;
     busy = true; roundX = 0;
     S.credits -= bet();
@@ -2049,18 +2056,105 @@
     pendingGamble = (S.settings.gamble && gambleable && gambleable === win && win <= C.gamble.maxWinX * bet()) ? win : 0;
     updateHud();
     checkResponsible();
+    if (tally) tallyAdd(win, feature);
     if (auto) {
       auto.left--;
-      var stop = auto.left <= 0 || session.locked || modalStack.length ||
-        (S.credits <= auto.startCredits - auto.lossLimit) ||
-        (auto.singleWin && win >= auto.singleWin) || (auto.stopOnFeature && feature) || !canAfford(bet());
-      if (stop) { stopAuto(); return; }
+      var why = auto.left <= 0 ? 'ALL ' + tally.total + ' SPINS PLAYED' : session.locked ? 'PLAY LIMIT REACHED' : modalStack.length ? 'PAUSED' :
+        (S.credits <= auto.startCredits - auto.lossLimit) ? 'LOSS LIMIT REACHED' : (auto.singleWin && win >= auto.singleWin) ? 'SINGLE WIN LIMIT HIT' :
+        (auto.stopOnFeature && feature) ? 'STOPPED ON A FEATURE' : !canAfford(bet()) ? 'NOT ENOUGH CREDIT' : '';
+      if (why) { stopAuto(why); return; }
       updateHud();
       await wait(250, false);
       if (auto) spin();
+    } else if (tally) tallyEnd(tally.why || 'STOPPED');
+  }
+  // reason: why autoplay ended. If a spin is still playing, the tally ends
+  // (and the results show) when that spin finishes.
+  function stopAuto(reason) {
+    auto = null; updateHud();
+    if (tally) { tally.why = tally.why || reason || 'STOPPED'; if (!busy) tallyEnd(tally.why); }
+  }
+
+  /* ============================================================ AUTOPLAY TALLY
+   * Autoplay is played like its own little game: a scoreboard counts the
+   * spins and adds up every win as it lands (coins fly in from the WIN
+   * meter), and at the end a results card shows the total. */
+  var tally = null;
+  function tallyStart(total) {
+    tally = { total: total, spins: 0, bet: 0, won: 0, best: 0, features: 0, why: '' };
+    var el = $('autoTally');
+    if (!el) { el = document.createElement('div'); el.id = 'autoTally'; stage.appendChild(el); }
+    el.innerHTML = '<div class="at-head"><b>AUTOPLAY</b><span class="at-n"></span></div><div class="at-prog"><i></i></div>' +
+      '<div class="at-won"><small>TOTAL WON</small><b class="at-sum">' + fmt(0) + '</b></div>' +
+      '<div class="at-row"><span>BEST <b class="at-best">' + fmt(0) + '</b></span><span>FEATURES <b class="at-feat">0</b></span></div>';
+    el.hidden = false;
+    tallyPaint();
+    placeTally();
+  }
+  function tallyPaint() {
+    var el = $('autoTally'); if (!el || !tally) return;
+    el.querySelector('.at-n').textContent = tally.spins + ' / ' + tally.total;
+    el.querySelector('.at-prog i').style.width = Math.min(100, tally.spins / tally.total * 100) + '%';
+    el.querySelector('.at-best').textContent = fmt(tally.best);
+    el.querySelector('.at-feat').textContent = tally.features;
+  }
+  function tallyAdd(win, feature) {
+    var t = tally, el = $('autoTally');
+    t.spins++; t.bet += bet(); if (feature) t.features++;
+    if (win > t.best) t.best = win;
+    var from = t.won; t.won += win;
+    tallyPaint();
+    if (win > 0 && el && !el.hidden) {
+      var meter = $('winVal'), sum = el.querySelector('.at-sum');
+      if (meter && meter.offsetWidth) flyCoins(centerOf(meter), centerOf(sum), Math.min(10, 3 + Math.round(win / bet())), '', 520);
+      popText(el, '+' + fmt(win), 'tally');
+      pulse(el);
+      countUp(sum, t.won, Math.min(900, 300 + win / bet() * 40), from, 'meter');
     }
   }
-  function stopAuto() { auto = null; updateHud(); }
+  function placeTally() {
+    var el = $('autoTally'); if (!el) return;
+    var on = !el.hidden, ht = $('howto'), st = stage.getBoundingClientRect();
+    el.className = 'auto-tally';
+    el.style.left = el.style.top = el.style.width = el.style.height = '';
+    if (ht.classList.contains('side') && !stage.classList.contains('wide')) { el.classList.add('corner'); el.style.width = ht.style.width; }
+    else if (ht.classList.contains('side')) {
+      // Phone on its side: the right column holds the flocks, so the tally
+      // takes How to win's place on the left while autoplay runs.
+      var q = ht.getBoundingClientRect();
+      el.classList.add('corner', 'over');
+      el.style.left = (q.left - st.left) + 'px'; el.style.top = (q.top - st.top) + 'px'; el.style.width = q.width + 'px'; el.style.height = q.height + 'px';
+    } else if (ht.classList.contains('ticker')) {
+      var r = ht.getBoundingClientRect();
+      el.classList.add('bar');
+      el.style.left = (r.left - st.left) + 'px'; el.style.top = (r.top - st.top) + 'px'; el.style.width = r.width + 'px'; el.style.height = r.height + 'px';
+    } else el.classList.add('pill');
+    stage.classList.toggle('tally-bar', on && (el.classList.contains('bar') || el.classList.contains('over')));
+  }
+  async function tallyEnd(why) {
+    var t = tally; tally = null;
+    var el = $('autoTally'); if (el) el.hidden = true;
+    stage.classList.remove('tally-bar');
+    if (!t || !t.spins) return;
+    var net = t.won - t.bet, good = t.won > 0;
+    var card = document.createElement('div');
+    card.className = 'auto-sum' + (net > 0 ? ' up' : '');
+    card.innerHTML = '<div class="as-box"><small class="as-why">' + esc(why) + '</small><h3>AUTOPLAY RESULTS</h3>' +
+      '<div class="as-total"><small>TOTAL WON</small><b>' + fmt(0) + '</b></div>' +
+      '<table class="kv"><tr><td>Spins played</td><td>' + t.spins + '</td></tr><tr><td>Total bet</td><td>' + fmt(t.bet) + '</td></tr>' +
+      '<tr><td>Best win</td><td>' + fmt(t.best) + '</td></tr><tr><td>Features</td><td>' + t.features + '</td></tr>' +
+      '<tr class="as-net"><td>Net</td><td>' + (net >= 0 ? '+' : '−') + fmt(Math.abs(net)) + '</td></tr></table>' +
+      '<div class="hint">TAP TO CONTINUE</div></div>';
+    stage.appendChild(card);
+    var close = function () { if (!card.parentNode) return; card.classList.add('out'); setTimeout(function () { card.remove(); }, 350); };
+    card.onclick = close;
+    autoSumClose = close;
+    if (good) { SND.fanfare(); sparks(net > 0 ? 40 : 16); } else SND.click();
+    await countUp(card.querySelector('.as-total b'), t.won, good ? Math.min(2200, 700 + t.won / Math.max(1, t.bet) * 900) : 10, 0, 'meter');
+    if (net > 0 && card.parentNode) pulse(card.querySelector('.as-total'));
+    setTimeout(close, 6000);
+  }
+  var autoSumClose = null;
 
   async function buyFeature(b, stake) {
     stake = stake || 1;
@@ -2438,6 +2532,7 @@
     m.el.querySelector('#aGo').onclick = function () {
       m.close();
       auto = { left: sel.count, lossLimit: sel.loss * bet(), startCredits: S.credits, singleWin: sel.single * bet(), stopOnFeature: sel.feature };
+      tallyStart(sel.count);
       updateHud();
       spin();
     };
@@ -2525,10 +2620,10 @@
     if (session.locked || busy) return;
     var mins = (Date.now() - session.start) / 60000;
     if ((S.settings.sessionLimitMin && mins >= S.settings.sessionLimitMin) || (S.settings.lossLimit && -sessionNet() >= S.settings.lossLimit * 100)) {
-      session.locked = true; stopAuto(); limitReached(); return;
+      session.locked = true; stopAuto('PLAY LIMIT REACHED'); limitReached(); return;
     }
     if (session.realityDue && !modalStack.length) {
-      session.realityDue = false; session.lastReality = Date.now(); stopAuto();
+      session.realityDue = false; session.lastReality = Date.now(); stopAuto('REALITY CHECK');
       var m = openModal('<h2>REALITY CHECK</h2><p>You have been playing for <b>' + Math.round(mins) + ' minutes</b>.</p><table class="kv"><tr><td>Spins</td><td>' + session.spins + '</td></tr><tr><td>Wagered</td><td>' + fmt(session.wagered) + '</td></tr><tr><td>Won</td><td>' + fmt(session.won) + '</td></tr><tr><td>Net</td><td>' + fmt(sessionNet()) + '</td></tr></table><p class="note">Play credits only. Taking a break is always a good call.</p><div class="actions"><button class="btn" id="rBreak">TAKE A BREAK</button><button class="btn gold" data-close>CONTINUE PLAYING</button></div>', { cls: 'sm', closable: false });
       m.el.querySelector('#rBreak').onclick = function () { m.close(); takeBreak(); };
     }
@@ -2554,12 +2649,12 @@
 
   /* ============================================================ INPUT */
   function bind() {
-    $('spinBtn').onclick = function () { SND.resume(); if (auto) { stopAuto(); return; } spin(); };
+    $('spinBtn').onclick = function () { SND.resume(); if (auto) { stopAuto('STOPPED BY YOU'); return; } spin(); };
     $('betDown').onclick = function () { if (busy) return; S.betIndex = Math.max(0, S.betIndex - 1); pendingGamble = 0; SND.click(); save(); renderAfterBet(); };
     $('betUp').onclick = function () { if (busy) return; S.betIndex = Math.min(C.creditBets.length - 1, S.betIndex + 1); pendingGamble = 0; SND.click(); save(); renderAfterBet(); };
     $('maxBet').onclick = function () { if (busy) return; S.betIndex = C.creditBets.length - 1; pendingGamble = 0; SND.click(); save(); renderAfterBet(); };
     $('denomBtn').onclick = function () { if (busy || auto) return; SND.click(); openDenom(); };
-    $('autoBtn').onclick = function () { SND.click(); if (auto) stopAuto(); else openAutoplay(); };
+    $('autoBtn').onclick = function () { SND.click(); if (auto) stopAuto('STOPPED BY YOU'); else openAutoplay(); };
     $('buyBtn').onclick = function () { SND.click(); if (pendingGamble) openGamble(); else openBuy(); };
     $('turboBtn').onclick = function () { S.settings.turbo = !S.settings.turbo; SND.click(); save(); updateHud(); };
     $('infoBtn').onclick = function () { SND.click(); openHelp(); };
@@ -2576,7 +2671,7 @@
       if (!$('loading').hidden) return;
       if (e.code === 'Escape') { var top = modalStack[modalStack.length - 1]; if (top && top.closable) top.close(); return; }
       if (modalStack.length) return;
-      if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); SND.resume(); if (auto) { stopAuto(); return; } spin(); }
+      if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); SND.resume(); if (auto) { stopAuto('STOPPED BY YOU'); return; } spin(); }
       else if (e.key === 'm' || e.key === 'M') $('muteBtn').click();
       else if (e.key === 'i' || e.key === 'I') openHelp();
     });
