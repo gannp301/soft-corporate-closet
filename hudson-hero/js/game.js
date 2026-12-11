@@ -677,11 +677,13 @@
     var slotSpin = function (x, ms) {
       var html = '';
       for (var q = 0; q < 7; q++) html += slotItem(q % 2 ? prizes[Math.floor(Math.random() * prizes.length)] : 0);
+      if (sstrip.getAnimations) sstrip.getAnimations().forEach(function (an) { an.cancel(); });
       sstrip.innerHTML = html + slotItem(x);
       slot.classList.remove('hit', 'landed');
       if (sstrip.animate && ms > 120) sstrip.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-87.5%)' }], { duration: ms, easing: 'cubic-bezier(.2,.6,.3,1)', fill: 'forwards' });
       else sstrip.style.transform = 'translateY(-87.5%)';
     };
+    if (sstrip.getAnimations) sstrip.getAnimations().forEach(function (an) { an.cancel(); });
     sstrip.innerHTML = '<div class="si">SILENCE</div>'; sstrip.style.transform = ''; slot.classList.remove('hit', 'landed');
     paidEl.className = 'paid'; paidEl.textContent = '';
     stage.classList.add('silent');
@@ -1342,7 +1344,7 @@
   // A full flock takes off: the birds pour out of the panel.
   async function flockTakeoff(tip) {
     var el = $('flk-' + tip.color), from = centerOf(el.querySelector('.sky')), sc = centerOf(stage);
-    flockView = flockView || {}; flockView[tip.color] = FL.colors[tip.color].size;
+    flockView = flockView || Object.assign({}, flocksNow()); flockView[tip.color] = FL.colors[tip.color].size;
     renderFlocks();
     el.classList.add('full');
     SND.flockFull();
@@ -1423,11 +1425,22 @@
 
   /* --------------------------------------------------------- MINI GAMES */
   var miniEl = $('mini');
+  // The panel sits over the reels; on small screens (a phone held sideways)
+  // it gets a minimum size so the games stay playable, kept on the stage.
+  function placeMini() {
+    var sr = stage.getBoundingClientRect(), mr = $('machine').getBoundingClientRect();
+    var w = Math.min(sr.width * 0.98, Math.max(mr.width, 560)), h = Math.min(sr.height * 0.98, Math.max(mr.height, 320));
+    var cx = mr.left - sr.left + mr.width / 2, cy = mr.top - sr.top + mr.height / 2;
+    var l = Math.max(sr.width * 0.01, Math.min(sr.width * 0.99 - w, cx - w / 2)), t = Math.max(sr.height * 0.01, Math.min(sr.height * 0.99 - h, cy - h / 2));
+    miniEl.style.left = l + 'px'; miniEl.style.top = t + 'px'; miniEl.style.width = w + 'px'; miniEl.style.height = h + 'px';
+  }
+  window.addEventListener('resize', function () { if (!miniEl.hidden) placeMini(); });
   function miniShell(color, title, idx, total, sub) {
     miniEl.className = 'mini c-' + color.toLowerCase();
     miniEl.innerHTML = '<div class="mhead">' + ART.gem(color, 22) + '<b>' + esc(title) + '</b><span>' + (total > 1 ? 'GAME ' + idx + ' OF ' + total : esc(sub || '')) + '</span></div>' +
       '<div class="mbody"></div><div class="mfoot"><span class="msg"></span><b class="mwin">' + fmt(0) + '</b></div>';
     miniEl.hidden = false;
+    placeMini();
     void miniEl.offsetWidth; miniEl.classList.add('show');
     return miniEl.querySelector('.mbody');
   }

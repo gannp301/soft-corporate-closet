@@ -487,7 +487,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
 .title-card.flock.gold .t1 { color: var(--gold-2); text-shadow: 0 4px 0 #8a5200, 0 0 30px #ffb21e; }
 
 /* ===================================================== MINI GAMES */
-.mini { position: absolute; inset: 1.4%; z-index: 6; display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; padding: 1.6% 2.2%; gap: 1.2%;
+.mini { position: absolute; z-index: 6; container-type: size; display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; padding: 1.6% 2.2%; gap: 1.2%;
   background: radial-gradient(ellipse at 50% 0%, var(--mc1), var(--mc0) 70%); border: 2px solid var(--mc); box-shadow: inset 0 0 40px rgba(0,0,0,.6);
   opacity: 0; transform: scale(.94); transition: opacity .3s, transform .35s cubic-bezier(.3,1.4,.5,1); }
 .mini.show { opacity: 1; transform: scale(1); }
@@ -580,3 +580,27 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
   .schance .prizes { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .flk .birds i, .fb .w, .fb-bird { animation: none; } }
+
+/* Mini games size their text to the panel (container units; older
+ * browsers keep the vw sizes above). */
+.mhead b { font-size: clamp(13px, 7.5cqh, 32px); }
+.mhead span { font-size: clamp(8px, 3cqh, 13px); }
+.mfoot .msg { font-size: clamp(9px, 4.2cqh, 17px); }
+.mfoot .mwin { font-size: clamp(13px, 8cqh, 34px); }
+.stop small { font-size: clamp(6px, 2.6cqh, 11px); }
+.stop b { font-size: clamp(10px, 5.6cqh, 24px); }
+.pcard span { font-size: clamp(12px, 7cqh, 30px); }
+.pcard small, .pcard b { font-size: clamp(6px, 2.6cqh, 11px); }
+.pcard.open b { font-size: clamp(9px, 4.6cqh, 20px); }
+.tl b { font-size: clamp(7px, 3cqh, 13px); }
+.tl em { font-size: clamp(8px, 3.4cqh, 14px); }
+.tl i { width: clamp(6px, 2.8cqh, 12px); height: clamp(6px, 2.8cqh, 12px); }
+.wheel-side p { font-size: clamp(9px, 3.6cqh, 15px); }
+.wheel-side .btn { font-size: clamp(10px, 3.6cqh, 15px); padding: 6px 10px; }
+.mbody, .ferry, .pick-grid { min-height: 0; }
+.stop, .pcard, .tl { min-width: 0; overflow: hidden; }
+.pcard small, .pcard b { font-size: clamp(6px, min(2.6cqh, 2.1cqw), 11px); letter-spacing: .06em; }
+.pcard.open b { font-size: clamp(8px, min(4.6cqh, 3.4cqw), 20px); }
+.pcard span { font-size: clamp(12px, min(7cqh, 6cqw), 30px); }
+.stop small { font-size: clamp(6px, min(2.6cqh, 1.9cqw), 11px); }
+.stop b { font-size: clamp(9px, min(5.6cqh, 4.2cqw), 24px); }

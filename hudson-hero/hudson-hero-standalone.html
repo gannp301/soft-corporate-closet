@@ -496,7 +496,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
 .title-card.flock.gold .t1 { color: var(--gold-2); text-shadow: 0 4px 0 #8a5200, 0 0 30px #ffb21e; }
 
 /* ===================================================== MINI GAMES */
-.mini { position: absolute; inset: 1.4%; z-index: 6; display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; padding: 1.6% 2.2%; gap: 1.2%;
+.mini { position: absolute; z-index: 6; container-type: size; display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; padding: 1.6% 2.2%; gap: 1.2%;
   background: radial-gradient(ellipse at 50% 0%, var(--mc1), var(--mc0) 70%); border: 2px solid var(--mc); box-shadow: inset 0 0 40px rgba(0,0,0,.6);
   opacity: 0; transform: scale(.94); transition: opacity .3s, transform .35s cubic-bezier(.3,1.4,.5,1); }
 .mini.show { opacity: 1; transform: scale(1); }
@@ -590,6 +590,30 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
 }
 @media (prefers-reduced-motion: reduce) { .flk .birds i, .fb .w, .fb-bird { animation: none; } }
 
+/* Mini games size their text to the panel (container units; older
+ * browsers keep the vw sizes above). */
+.mhead b { font-size: clamp(13px, 7.5cqh, 32px); }
+.mhead span { font-size: clamp(8px, 3cqh, 13px); }
+.mfoot .msg { font-size: clamp(9px, 4.2cqh, 17px); }
+.mfoot .mwin { font-size: clamp(13px, 8cqh, 34px); }
+.stop small { font-size: clamp(6px, 2.6cqh, 11px); }
+.stop b { font-size: clamp(10px, 5.6cqh, 24px); }
+.pcard span { font-size: clamp(12px, 7cqh, 30px); }
+.pcard small, .pcard b { font-size: clamp(6px, 2.6cqh, 11px); }
+.pcard.open b { font-size: clamp(9px, 4.6cqh, 20px); }
+.tl b { font-size: clamp(7px, 3cqh, 13px); }
+.tl em { font-size: clamp(8px, 3.4cqh, 14px); }
+.tl i { width: clamp(6px, 2.8cqh, 12px); height: clamp(6px, 2.8cqh, 12px); }
+.wheel-side p { font-size: clamp(9px, 3.6cqh, 15px); }
+.wheel-side .btn { font-size: clamp(10px, 3.6cqh, 15px); padding: 6px 10px; }
+.mbody, .ferry, .pick-grid { min-height: 0; }
+.stop, .pcard, .tl { min-width: 0; overflow: hidden; }
+.pcard small, .pcard b { font-size: clamp(6px, min(2.6cqh, 2.1cqw), 11px); letter-spacing: .06em; }
+.pcard.open b { font-size: clamp(8px, min(4.6cqh, 3.4cqw), 20px); }
+.pcard span { font-size: clamp(12px, min(7cqh, 6cqw), 30px); }
+.stop small { font-size: clamp(6px, min(2.6cqh, 1.9cqw), 11px); }
+.stop b { font-size: clamp(9px, min(5.6cqh, 4.2cqw), 24px); }
+
 </style>
 </head>
 <body>
@@ -649,7 +673,6 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
       <div class="win-banner" id="winBanner"></div>
       <div class="callout" id="callout"></div>
       <div class="feature-total" id="featureTotal" hidden><small>FEATURE WIN</small><b>$0.00</b></div>
-      <div class="mini" id="mini" hidden></div>
     </div>
 
     <div class="glide-hud" id="glideHud" hidden>
@@ -667,6 +690,8 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
       <div class="hud-box">MULTIPLIER <b id="fsMult">x1</b></div>
       <div class="hud-box">FEATURE WIN <b id="fsWin">$0.00</b></div>
     </div>
+
+    <div class="mini" id="mini" hidden></div>
 
     <!-- overlays -->
     <div class="flash" id="flash"></div>
@@ -3519,11 +3544,13 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     var slotSpin = function (x, ms) {
       var html = '';
       for (var q = 0; q < 7; q++) html += slotItem(q % 2 ? prizes[Math.floor(Math.random() * prizes.length)] : 0);
+      if (sstrip.getAnimations) sstrip.getAnimations().forEach(function (an) { an.cancel(); });
       sstrip.innerHTML = html + slotItem(x);
       slot.classList.remove('hit', 'landed');
       if (sstrip.animate && ms > 120) sstrip.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-87.5%)' }], { duration: ms, easing: 'cubic-bezier(.2,.6,.3,1)', fill: 'forwards' });
       else sstrip.style.transform = 'translateY(-87.5%)';
     };
+    if (sstrip.getAnimations) sstrip.getAnimations().forEach(function (an) { an.cancel(); });
     sstrip.innerHTML = '<div class="si">SILENCE</div>'; sstrip.style.transform = ''; slot.classList.remove('hit', 'landed');
     paidEl.className = 'paid'; paidEl.textContent = '';
     stage.classList.add('silent');
@@ -4184,7 +4211,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
   // A full flock takes off: the birds pour out of the panel.
   async function flockTakeoff(tip) {
     var el = $('flk-' + tip.color), from = centerOf(el.querySelector('.sky')), sc = centerOf(stage);
-    flockView = flockView || {}; flockView[tip.color] = FL.colors[tip.color].size;
+    flockView = flockView || Object.assign({}, flocksNow()); flockView[tip.color] = FL.colors[tip.color].size;
     renderFlocks();
     el.classList.add('full');
     SND.flockFull();
@@ -4265,11 +4292,22 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
 
   /* --------------------------------------------------------- MINI GAMES */
   var miniEl = $('mini');
+  // The panel sits over the reels; on small screens (a phone held sideways)
+  // it gets a minimum size so the games stay playable, kept on the stage.
+  function placeMini() {
+    var sr = stage.getBoundingClientRect(), mr = $('machine').getBoundingClientRect();
+    var w = Math.min(sr.width * 0.98, Math.max(mr.width, 560)), h = Math.min(sr.height * 0.98, Math.max(mr.height, 320));
+    var cx = mr.left - sr.left + mr.width / 2, cy = mr.top - sr.top + mr.height / 2;
+    var l = Math.max(sr.width * 0.01, Math.min(sr.width * 0.99 - w, cx - w / 2)), t = Math.max(sr.height * 0.01, Math.min(sr.height * 0.99 - h, cy - h / 2));
+    miniEl.style.left = l + 'px'; miniEl.style.top = t + 'px'; miniEl.style.width = w + 'px'; miniEl.style.height = h + 'px';
+  }
+  window.addEventListener('resize', function () { if (!miniEl.hidden) placeMini(); });
   function miniShell(color, title, idx, total, sub) {
     miniEl.className = 'mini c-' + color.toLowerCase();
     miniEl.innerHTML = '<div class="mhead">' + ART.gem(color, 22) + '<b>' + esc(title) + '</b><span>' + (total > 1 ? 'GAME ' + idx + ' OF ' + total : esc(sub || '')) + '</span></div>' +
       '<div class="mbody"></div><div class="mfoot"><span class="msg"></span><b class="mwin">' + fmt(0) + '</b></div>';
     miniEl.hidden = false;
+    placeMini();
     void miniEl.offsetWidth; miniEl.classList.add('show');
     return miniEl.querySelector('.mbody');
   }
