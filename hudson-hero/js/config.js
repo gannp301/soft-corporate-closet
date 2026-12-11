@@ -73,7 +73,7 @@
     symbols: {
       QRH:   { name: 'Checklist (QRH)',      kind: 'low',  pays: [0.24, 0.62, 1.58] },
       WNG:   { name: 'Pilot Wings',          kind: 'low',  pays: [0.24, 0.62, 1.58] },
-      ATT:   { name: 'Attitude Indicator',   kind: 'low',  pays: [0.34, 0.79, 1.99] },
+      ATT:   { name: 'Artificial Horizon',   kind: 'low',  pays: [0.34, 0.79, 1.99] },
       ALT:   { name: 'Altimeter',            kind: 'low',  pays: [0.34, 0.79, 1.99] },
       FER:   { name: 'Ferry Boat',           kind: 'high', pays: [0.54, 1.45, 3.99] },
       VST:   { name: 'Life Vest',            kind: 'high', pays: [0.70, 1.74, 4.78] },

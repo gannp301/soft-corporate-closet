@@ -98,6 +98,57 @@
   }
   function arp(notes, step, type, peak, len) { notes.forEach(function (f, i) { tone(f, len || 0.35, type, peak, i * step); tone(f * 2, (len || 0.35) * 0.6, 'sine', peak * 0.25, i * step); }); }
 
+  /* ---- flight-flavoured sound design (no square-wave "laser" tones) */
+  // Bell / cabin chime: sine partials with a natural decay.
+  function bell(freq, dur, peak, when) {
+    var t = when || 0;
+    [[1, 1], [2, 0.32], [3.01, 0.14], [4.2, 0.06]].forEach(function (p) {
+      var o = c.createOscillator(), g = c.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(freq * p[0], t); o.connect(g); g.connect(out);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak * p[1], t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur / (0.5 + p[0] * 0.5));
+      o.start(t); o.stop(t + dur + 0.05);
+    });
+  }
+  function bells(notes, step, peak, dur) { notes.forEach(function (f, i) { bell(f, dur || 0.7, peak, i * step); }); }
+  // Canada goose honk: a reedy voice through two formants, pitch scoop.
+  function honk(f, dur, peak, when) {
+    var t = when || 0, o = c.createOscillator(), g = c.createGain(), f1 = c.createBiquadFilter(), f2 = c.createBiquadFilter(), m2 = c.createGain(), lp = c.createBiquadFilter();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f * 0.82, t); o.frequency.linearRampToValueAtTime(f * 1.06, t + dur * 0.3); o.frequency.linearRampToValueAtTime(f * 0.92, t + dur);
+    f1.type = 'bandpass'; f1.frequency.value = 850; f1.Q.value = 3.5; f2.type = 'bandpass'; f2.frequency.value = 2100; f2.Q.value = 5;
+    lp.type = 'lowpass'; lp.frequency.value = 3200;
+    o.connect(f1); o.connect(f2); f2.connect(m2); m2.gain.value = 0.45; f1.connect(lp); m2.connect(lp); lp.connect(g); g.connect(out);
+    env(g, t, 0.025, peak, dur * 0.3, peak * 0.75, dur * 0.6);
+    o.start(t); o.stop(t + dur + 0.08);
+  }
+  // Air rushing past: low-passed noise whose brightness follows the swell.
+  function whoosh(dur, f0, f1, peak, when) {
+    var t = when || 0, n = noise(), f = c.createBiquadFilter(), g = c.createGain();
+    f.type = 'lowpass'; f.Q.value = 0.7; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.55); f.frequency.exponentialRampToValueAtTime(f0, t + dur);
+    n.connect(f); f.connect(g); g.connect(out);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + dur * 0.5); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    n.start(t); n.stop(t + dur + 0.05);
+  }
+  // Mechanical clunk: a dropping low sine and a dull knock.
+  function thump(freq, peak, when) {
+    var t = when || 0, o = c.createOscillator(), g = c.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(freq * 0.55, t + 0.14);
+    o.connect(g); g.connect(out);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+    o.start(t); o.stop(t + 0.22);
+    burst(0.05, 'lowpass', 700, peak * 0.5, t);
+  }
+  // Wing beats: soft, papery noise puffs.
+  function flaps(n, gap, peak, when) { for (var i = 0; i < n; i++) burst(0.07, 'bandpass', 1100 + (i % 3) * 180, peak, (when || 0) + i * gap, 1.4); }
+  // Ship / ferry horn: two reedy low notes through a low-pass.
+  function shipHorn(dur, peak, when) {
+    var t = when || 0, lp = c.createBiquadFilter(), g = c.createGain();
+    lp.type = 'lowpass'; lp.frequency.value = 650; lp.Q.value = 0.8; lp.connect(g); g.connect(out);
+    [110, 164.8].forEach(function (f) { var o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(lp); o.start(t); o.stop(t + dur + 0.1); });
+    env(g, t, 0.08, peak, dur * 0.2, peak * 0.85, dur * 0.7);
+  }
+
   /* ---- instruments for the music (all take absolute start times) */
   function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
   function adsr(g, t, a, peak, hold, rel) {
@@ -246,65 +297,65 @@
   var LOOP_XF = 0.5; // loops: extra tail rendered, then crossfaded into the head
   /* Cue table: [seconds, target peak 0..1, render fn, isMusic]. */
   var CUES = {
-    click:     [0.15, 0.35, function () { tone(1200, 0.05, 'square', 0.5); }],
-    spinStart: [0.40, 0.35, function () { noiseSweep(900, 3200, 0.3, 0.7); }],
-    reelStop:  [0.30, 0.60, function () { burst(0.05, 'bandpass', 2600, 0.8, 0, 1.2); tone(220, 0.14, 'triangle', 0.9); tone(440, 0.08, 'square', 0.25); }],
-    tension:   [0.75, 0.45, function () { tone(330, 0.6, 'sawtooth', 0.4); tone(349, 0.6, 'sawtooth', 0.4, 0.05); }],
-    goose:     [0.45, 0.55, function () { sweep(640, 470, 0.14, 'square', 0.6); sweep(610, 450, 0.18, 'square', 0.6, 0.16); }],
-    win:       [0.90, 0.70, function () { arp([659, 784, 988], 0.09, 'triangle', 0.5); }],
-    winBig:    [1.10, 0.80, function () { arp([523, 659, 784, 1047, 1319], 0.09, 'triangle', 0.5); }],
-    tick:      [0.08, 0.25, function () { tone(2200, 0.03, 'square', 0.5); }],
-    coin:      [0.16, 0.30, function () { tone(1568, 0.05, 'square', 0.35); tone(2349, 0.09, 'triangle', 0.5, 0.03); }],
+    click:     [0.12, 0.30, function () { burst(0.025, 'bandpass', 1600, 0.6, 0, 1.2); tone(620, 0.04, 'sine', 0.35); }],
+    spinStart: [0.50, 0.30, function () { whoosh(0.45, 300, 1800, 0.8); }],
+    reelStop:  [0.26, 0.55, function () { thump(120, 0.9); burst(0.03, 'bandpass', 1400, 0.25, 0, 1); }],
+    tension:   [0.80, 0.40, function () { whoosh(0.75, 300, 2600, 0.6); sweep(150, 230, 0.7, 'triangle', 0.35); }],
+    goose:     [0.55, 0.55, function () { honk(340, 0.2, 0.8); honk(305, 0.26, 0.8, 0.24); }],
+    win:       [1.10, 0.60, function () { bell(988, 1.0, 0.6); bell(784, 1.1, 0.6, 0.22); }],
+    winBig:    [1.40, 0.70, function () { bells([659, 784, 988, 1319], 0.11, 0.55, 1.0); }],
+    tick:      [0.06, 0.18, function () { burst(0.015, 'bandpass', 2400, 0.6, 0, 2); }],
+    coin:      [0.30, 0.26, function () { bell(2093, 0.28, 0.5); bell(3136, 0.2, 0.3, 0.035); }],
     clock:     [0.12, 0.22, function () { burst(0.02, 'bandpass', 3200, 0.7, 0, 4); tone(1800, 0.03, 'sine', 0.3); }],
-    bell:      [1.60, 0.70, function () { tone(1319, 1.3, 'sine', 0.7); tone(2637, 0.9, 'sine', 0.25); tone(1976, 1.1, 'sine', 0.3, 0.12); }],
-    chime:     [1.40, 0.60, function () { tone(1047, 0.8, 'sine', 0.7); tone(1319, 0.9, 'sine', 0.5, 0.22); }],
+    bell:      [1.60, 0.62, function () { bell(1319, 1.5, 0.7); bell(1976, 1.2, 0.3, 0.12); }],
+    chime:     [1.50, 0.55, function () { bell(1047, 1.3, 0.7); bell(1319, 1.3, 0.5, 0.22); }],
     birdStrike:[5.00, 0.95, function () {
       [0, 0.12, 0.3, 0.42].forEach(function (w) { burst(0.25, 'lowpass', 700, 1, w); burst(0.12, 'bandpass', 1500, 0.7, w, 1); tone(110, 0.3, 'sine', 0.7, w); });
       burst(1.2, 'bandpass', 1800, 0.3, 0.5, 2);
-      noiseSweep(1500, 300, 4, 0.35, 0.5); sweep(220, 60, 4, 'sawtooth', 0.12, 0.5); // engines run down
+      noiseSweep(1500, 300, 4, 0.35, 0.5); whoosh(3.8, 120, 900, 0.4, 0.5); // engines run down
     }],
-    masterCaution: [1.70, 0.55, function () { for (var i = 0; i < 3; i++) { tone(988, 0.18, 'square', 0.5, i * 0.5); tone(740, 0.18, 'square', 0.5, i * 0.5 + 0.2); } }],
+    masterCaution: [1.70, 0.50, function () { for (var i = 0; i < 3; i++) { bell(1175, 0.4, 0.55, i * 0.5); bell(880, 0.4, 0.5, i * 0.5 + 0.18); } }],
     step:      [0.15, 0.30, function () { burst(0.06, 'bandpass', 1500, 0.8, 0, 1.5); burst(0.08, 'lowpass', 600, 0.6); }],
-    lock:      [0.45, 0.60, function () { tone(392, 0.25, 'triangle', 0.9); tone(784, 0.2, 'sine', 0.4, 0.02); }],
-    hudson:    [1.10, 0.70, function () { burst(0.6, 'bandpass', 1200, 0.5, 0, 1.5); arp([784, 988, 1175, 1568], 0.07, 'sine', 0.5, 0.4); }],
-    gold:      [1.30, 0.80, function () { arp([523, 659, 784, 1047, 1319, 1568, 2093], 0.07, 'triangle', 0.5, 0.6); }, true],
-    mayday:    [1.30, 0.60, function () { burst(0.08, 'bandpass', 2500, 0.9, 0, 2); burst(0.5, 'bandpass', 1800, 0.25, 0.06, 0.7); for (var i = 0; i < 3; i++) { tone(1400, 0.12, 'square', 0.45, 0.25 + i * 0.22); tone(700, 0.12, 'sine', 0.3, 0.25 + i * 0.22); } burst(0.06, 'bandpass', 2500, 0.8, 0.95, 2); }],
-    respin:    [0.30, 0.30, function () { burst(0.15, 'highpass', 3000, 0.6); }],
-    splash:    [2.80, 0.85, function () { burst(1.6, 'lowpass', 1800, 1); burst(2.2, 'bandpass', 700, 0.6, 0.2, 0.8); }],
-    horn:      [1.50, 0.60, function () { tone(196, 1.2, 'sawtooth', 0.6); tone(294, 1.2, 'sawtooth', 0.4); }],
-    fanfare:   [1.90, 0.80, function () { arp([392, 523, 659, 784, 659, 784, 1047], 0.16, 'triangle', 0.5, 0.5); }, true],
-    jackpot:   [1.10, 0.70, function () { for (var i = 0; i < 10; i++) tone(1047 + (i % 2) * 262, 0.15, 'square', 0.5, i * 0.08); }, true],
-    silenceTease: [4.70, 0.30, function () { tone(220, 3, 'sine', 0.5); tone(330, 3, 'sine', 0.35, 1.5); }, true],
+    lock:      [0.50, 0.55, function () { thump(150, 0.8); bell(784, 0.4, 0.35, 0.02); }],
+    hudson:    [1.20, 0.60, function () { whoosh(0.6, 300, 1100, 0.3); bells([784, 988, 1175, 1568], 0.07, 0.5, 0.6); }],
+    gold:      [1.40, 0.75, function () { bells([523, 659, 784, 1047, 1319, 1568, 2093], 0.07, 0.5, 0.9); }, true],
+    mayday:    [1.30, 0.55, function () { burst(0.08, 'bandpass', 1800, 0.7, 0, 1.5); burst(0.55, 'bandpass', 1500, 0.18, 0.06, 0.7); for (var i = 0; i < 3; i++) tone(1000, 0.12, 'sine', 0.45, 0.25 + i * 0.22); burst(0.06, 'bandpass', 1800, 0.6, 0.95, 1.5); }],
+    respin:    [0.35, 0.25, function () { whoosh(0.3, 500, 2200, 0.6); }],
+    splash:    [2.60, 0.50, function () { burst(1.4, 'lowpass', 1100, 0.9); burst(1.9, 'bandpass', 600, 0.4, 0.2, 0.8); }],
+    horn:      [1.60, 0.55, function () { shipHorn(1.2, 0.8); }],
+    fanfare:   [2.00, 0.75, function () { arp([392, 523, 659, 784, 659, 784, 1047], 0.16, 'triangle', 0.5, 0.5); bells([1047, 1568], 0.6, 0.25, 1.0); }, true],
+    jackpot:   [1.40, 0.65, function () { for (var i = 0; i < 10; i++) bell([1047, 1319, 1568][i % 3], 0.5, 0.45, i * 0.08); }, true],
+    silenceTease: [4.70, 0.34, function () { tone(220, 3, 'sine', 0.5); tone(330, 3, 'sine', 0.35, 1.5); }, true],
     lose:      [0.65, 0.50, function () { tone(330, 0.2, 'sine', 0.8); tone(247, 0.3, 'sine', 0.8, 0.15); }],
-    spoolUp:   [3.30, 0.80, function () { noiseSweep(300, 1600, 3, 0.5); sweep(60, 180, 3, 'sawtooth', 0.25); sweep(400, 1300, 3, 'sine', 0.15); }],
+    spoolUp:   [3.30, 0.70, function () { noiseSweep(300, 1600, 3, 0.5); whoosh(3, 200, 1400, 0.35); sweep(400, 1300, 3, 'sine', 0.12); }],
     test:      [1.00, 0.85, function () { arp([523, 659, 784, 1047], 0.12, 'triangle', 0.5, 0.4); }],
-    landingTheme: [6.80, 0.55, musicLanding, true],
+    landingTheme: [6.80, 0.75, musicLanding, true],
     // the flocks and mini games
-    chirp:     [0.30, 0.40, function () { sweep(900, 700, 0.07, 'square', 0.35); tone(1760, 0.06, 'sine', 0.4, 0.05); tone(2349, 0.08, 'triangle', 0.35, 0.1); }],
-    flockFull: [1.20, 0.60, function () { for (var i = 0; i < 6; i++) burst(0.06, 'bandpass', 2200 + i * 150, 0.6, i * 0.07, 2); arp([659, 880, 1109, 1319, 1760], 0.08, 'triangle', 0.5, 0.4); }],
-    flyby:     [2.60, 0.70, function () { noiseSweep(400, 2600, 1.2, 0.6, 0, 1.2); noiseSweep(2600, 300, 1.2, 0.6, 1.2, 1.2); sweep(140, 220, 1.2, 'sawtooth', 0.08); sweep(220, 120, 1.2, 'sawtooth', 0.08, 1.2); }],
-    scatter:   [0.90, 0.55, function () { for (var i = 0; i < 9; i++) { sweep(700 + (i % 3) * 60, 480, 0.12, 'square', 0.25, i * 0.07); burst(0.05, 'bandpass', 2600, 0.4, i * 0.06, 2); } }],
-    wheelTick: [0.06, 0.30, function () { burst(0.02, 'bandpass', 4200, 0.9, 0, 6); tone(2600, 0.02, 'square', 0.25); }],
+    chirp:     [0.40, 0.32, function () { honk(430, 0.12, 0.7); flaps(3, 0.07, 0.4, 0.08); }],
+    flockFull: [1.40, 0.60, function () { flaps(8, 0.06, 0.55); honk(360, 0.2, 0.5, 0.05); honk(320, 0.22, 0.5, 0.3); bells([659, 880, 1109, 1319], 0.09, 0.45, 0.7); }],
+    flyby:     [2.60, 0.60, function () { whoosh(2.4, 180, 2400, 0.9); whoosh(2.4, 80, 400, 0.6); }],
+    scatter:   [1.00, 0.50, function () { for (var i = 0; i < 6; i++) honk(300 + (i % 3) * 45, 0.16, 0.45, i * 0.11); flaps(10, 0.05, 0.4); }],
+    wheelTick: [0.05, 0.26, function () { burst(0.02, 'bandpass', 3200, 0.9, 0, 5); }],
     cardFlip:  [0.30, 0.45, function () { noiseSweep(1200, 4200, 0.12, 0.7, 0, 1.5); tone(1047, 0.12, 'triangle', 0.4, 0.08); }],
-    ferryStep: [0.70, 0.55, function () { tone(233, 0.32, 'sawtooth', 0.4); tone(349, 0.32, 'sawtooth', 0.25); arp([784, 988, 1175], 0.06, 'triangle', 0.45, 0.3); }],
-    miniWin:   [1.60, 0.75, function () { arp([523, 659, 784, 1047, 784, 1047, 1319], 0.1, 'triangle', 0.5, 0.45); }, true],
+    ferryStep: [0.80, 0.50, function () { shipHorn(0.35, 0.6); bells([784, 988, 1175], 0.06, 0.4, 0.5); }],
+    miniWin:   [1.70, 0.70, function () { bells([523, 659, 784, 1047, 784, 1047, 1319], 0.1, 0.5, 0.9); }, true],
     // seamless loops
-    engineLoop:[6.00, 0.22, function () { steady(function (g, d) {
+    engineLoop:[6.00, 0.17, function () { steady(function (g, d) {
       var n = noise(), f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1000; f.Q.value = 0.7;
       var ng = c.createGain(); ng.gain.value = 0.5; n.connect(f); f.connect(ng); ng.connect(g); n.start(0); n.stop(d);
       var o = c.createOscillator(), og = c.createGain(); o.type = 'sawtooth'; o.frequency.value = 110; og.gain.value = 0.15; o.connect(og); og.connect(g); o.start(0); o.stop(d);
       var w = c.createOscillator(), wg = c.createGain(); w.frequency.value = 1180; wg.gain.value = 0.04; w.connect(wg); wg.connect(g); w.start(0); w.stop(d);
     }, 6 + LOOP_XF); }],
-    ambLoop:   [8.00, 0.30, function () { steady(function (g, d) {
+    ambLoop:   [8.00, 0.12, function () { steady(function (g, d) {
       var n = noise(), f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 600;
       n.connect(f); f.connect(g); n.start(0); n.stop(d);
       var h = c.createOscillator(), hg = c.createGain(); h.frequency.value = 400; hg.gain.value = 0.05; h.connect(hg); hg.connect(g); h.start(0); h.stop(d);
     }, 8 + LOOP_XF); }],
     // music beds (rendered last; looped seamlessly, see renderCue)
-    mBase:  [32 * BASE_BEAT, 0.30, musicBase, true],
-    mFree:  [32 * FREE_BEAT, 0.42, musicFree, true],
-    mGlide: [32 * GLIDE_BEAT, 0.38, musicGlide, true],
-    mBig:   [16 * BIG_BEAT, 0.50, musicBig, true]
+    mBase:  [32 * BASE_BEAT, 0.55, musicBase, true],
+    mFree:  [32 * FREE_BEAT, 0.66, musicFree, true],
+    mGlide: [32 * GLIDE_BEAT, 0.62, musicGlide, true],
+    mBig:   [16 * BIG_BEAT, 0.72, musicBig, true]
   };
   var LOOP_NAMES = { engineLoop: 1, ambLoop: 1 };
   var MUSIC_LOOPS = { mBase: 1, mFree: 1, mGlide: 1, mBig: 1 };

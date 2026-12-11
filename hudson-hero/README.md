@@ -73,7 +73,7 @@ There is no build step and nothing is downloaded: art is inline SVG/Canvas (reel
 | Captain (Sully) | Reel 5: **Captain Collect** gathers every plane value on screen (the Monopoly-Man role) |
 | Mayday call | Glide only: resets respins, does not lock |
 | Cap, tower, life vest, ferry | High pays |
-| Altimeter, attitude, wings, checklist | Low pays |
+| Altimeter, artificial horizon, wings, checklist | Low pays |
 
 ### Jackpots
 
@@ -143,7 +143,7 @@ There is no near-miss weighting. Reel "tension" only shows when the real result 
 
 Everything in `js/art.js` is marked `[ART PLACEHOLDER]`. Swap a placeholder by returning an `<img>`, `<video>` or `<canvas>` for the rendered asset at the same square size.
 
-**Current look: illustrated.** A middle ground between flat placeholders and bold cartoon: semi-realistic objects with soft shading and thin ink lines, set on jewel-tone panels (sapphire for low symbols, crimson for high, violet wild) inside bevelled gold or silver frames, with engraved gold lettering on dark plaques. Instruments are drawn like the real ones (black-faced altimeter, attitude ball, an A320 side-stick for the wild, a pilot headset keying the Mayday call). Sully, the goose and the airliner use natural proportions. Final art can push this further toward stylised 3D or the photoreal-but-heightened look in the original brief; the reference notes below apply either way. Whatever the style, Sully stays dignified and kind: no caricature, no mugging.
+**Current look: illustrated.** A middle ground between flat placeholders and bold cartoon: semi-realistic objects with soft shading and thin ink lines, set on jewel-tone panels (sapphire for low symbols, crimson for high, violet wild) inside bevelled gold or silver frames, with engraved gold lettering on dark plaques. Instruments are drawn like the real ones (black-faced altimeter, artificial horizon (attitude ball), an A320 side-stick for the wild, a pilot headset keying the Mayday call). Sully, the goose and the airliner use natural proportions. Final art can push this further toward stylised 3D or the photoreal-but-heightened look in the original brief; the reference notes below apply either way. Whatever the style, Sully stays dignified and kind: no caricature, no mugging.
 
 **Captain Sullenberger (walk-on, Collect symbol, dialogue bust)**
 - Reference: 2009 news and press photography and video (the post-landing press appearances, the 2009 inauguration and Super Bowl appearances), plus modern interviews for the dignified older look.
