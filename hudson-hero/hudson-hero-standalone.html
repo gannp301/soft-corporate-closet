@@ -1248,12 +1248,12 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
      * denomination is measured by tools/simulate.js and shown in help. */
     currency: { symbol: '$', startingCredits: 100000 }, // $1,000.00 play money (cents)
     denoms: [
-      { cents: 1,   label: '1¢',  payScale: 0.839, rtp: 88.0 },
-      { cents: 2,   label: '2¢',  payScale: 0.871, rtp: 89.5 },
-      { cents: 5,   label: '5¢',  payScale: 0.903, rtp: 91.0 },
-      { cents: 10,  label: '10¢', payScale: 0.935, rtp: 92.5 },
-      { cents: 25,  label: '25¢', payScale: 0.967,  rtp: 94.0 },
-      { cents: 100, label: '$1',  payScale: 1,     rtp: 95.6 }
+      { cents: 1,   label: '1¢',  payScale: 0.824, rtp: 88.0 },
+      { cents: 2,   label: '2¢',  payScale: 0.856, rtp: 89.5 },
+      { cents: 5,   label: '5¢',  payScale: 0.888, rtp: 91.0 },
+      { cents: 10,  label: '10¢', payScale: 0.920, rtp: 92.5 },
+      { cents: 25,  label: '25¢', payScale: 0.951, rtp: 94.0 },
+      { cents: 100, label: '$1',  payScale: 0.985, rtp: 95.6 }
     ],
     defaultDenomIndex: 0,
     creditBets: [50, 100, 150, 250, 500],               // credits per spin (243 ways)
@@ -1302,6 +1302,15 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
         { QRH: 16, WNG: 16, ATT: 14, ALT: 14, FER: 10, VST: 9, TWR: 7, CAP: 6, WILD: 3, GOOSE: 17, PLANE: 7, MEDAL: 4 },
         { QRH: 16, WNG: 16, ATT: 14, ALT: 14, FER: 10, VST: 9, TWR: 7, CAP: 6, WILD: 3, GOOSE: 17, PLANE: 7 },
         { QRH: 16, WNG: 16, ATT: 14, ALT: 14, FER: 10, VST: 9, TWR: 7, CAP: 6, WILD: 3, GOOSE: 17,           MEDAL: 4, SULLY: 1.2 }
+      ],
+      // Bought free spins: the same reels with slightly fewer wilds, so the
+      // round 25x price returns about 96% (with the 'free' reels it is ~100%).
+      freeBuy: [
+        { QRH: 16, WNG: 16, ATT: 14, ALT: 14, FER: 10, VST: 9, TWR: 7, CAP: 6,            GOOSE: 17, PLANE: 7, MEDAL: 4 },
+        { QRH: 16, WNG: 16, ATT: 14, ALT: 14, FER: 10, VST: 9, TWR: 7, CAP: 6, WILD: 2.92, GOOSE: 17, PLANE: 7 },
+        { QRH: 16, WNG: 16, ATT: 14, ALT: 14, FER: 10, VST: 9, TWR: 7, CAP: 6, WILD: 2.92, GOOSE: 17, PLANE: 7, MEDAL: 4 },
+        { QRH: 16, WNG: 16, ATT: 14, ALT: 14, FER: 10, VST: 9, TWR: 7, CAP: 6, WILD: 2.92, GOOSE: 17, PLANE: 7 },
+        { QRH: 16, WNG: 16, ATT: 14, ALT: 14, FER: 10, VST: 9, TWR: 7, CAP: 6, WILD: 2.92, GOOSE: 17,           MEDAL: 4, SULLY: 1.2 }
       ]
     },
 
@@ -1429,9 +1438,9 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
      * priceX is x total bet. Prices come from simulated feature value / target
      * RTP. Enhanced: starts with more planes, Hudson odds multiplied. */
     bonusBuy: [
-      { id: 'FREE',     name: 'Cleared for Takeoff',   desc: '8 free spins with expanding x2 wilds.', priceX: 25 },
-      { id: 'GLIDE',    name: 'Bird Strike',          desc: 'Glide feature with 7 planes locked.', startPlanes: 7, hudsonBoost: 1.1, priceX: 50 },
-      { id: 'ENHANCED', name: 'Bird Strike: Enhanced', desc: 'Glide with 8 planes locked and 3.3x Hudson River odds.', startPlanes: 8, hudsonBoost: 3.3, priceX: 100 }
+      { id: 'FREE',     name: 'Cleared for Takeoff',   desc: '8 free spins with expanding x2 wilds.', reelSet: 'freeBuy', priceX: 25 },
+      { id: 'GLIDE',    name: 'Bird Strike',          desc: 'Glide feature with 7 planes locked.', startPlanes: 7, hudsonBoost: 1.07, priceX: 50 },
+      { id: 'ENHANCED', name: 'Bird Strike: Enhanced', desc: 'Glide with 8 planes locked and 3.3x Hudson River odds.', startPlanes: 8, hudsonBoost: 3.28, priceX: 100 }
     ],
     // Buy stakes: the bought feature plays at this many times your bet, so
     // at a $1 bet the prices read $25 / $50 / $100, then x2, x3...
@@ -1495,14 +1504,14 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     /* ------------------------------------------------ simulated RTP
      * From `node tools/simulate.js 10000000` with seeds 77 and 1549
      * (95.29% and 95.84%; the spread is the HERO jackpot tail), averaged,
-     * at the $1 denomination (payScale 1). Shown in the help screen.
+     * at the $1 denomination (its payScale). Shown in the help screen.
      * Bonus buys: measured at $1 with meters at seed. */
     rtp: {
-      total: 95.6, base: 37.4, collect: 6.9, glide: 30.9, free: 9.3, silence: 1.5, meter: 2.6, mini: 6.9,
-      jackpots: 12.1, hitFrequency: 26.8, glideEvery: 143, freeEvery: 272, meterEvery: 951, miniEvery: 171,
-      fullBoardEvery: 160000, spins: 20000000,
+      total: 95.6, base: 36.9, collect: 7.0, glide: 31.7, free: 9.0, silence: 1.5, meter: 2.7, mini: 6.8,
+      jackpots: 12.5, hitFrequency: 26.8, glideEvery: 143, freeEvery: 270, meterEvery: 951, miniEvery: 171,
+      fullBoardEvery: 160000, spins: 40000000,
       miniDetail: { BLUE: { every: 231, avg: 4.2 }, SILVER: { every: 401, avg: 9.1 }, GOLD: { every: 1200, avg: 33.5 } },
-      buys: { GLIDE: 95.4, ENHANCED: 95.6, FREE: 98.6 }
+      buys: { GLIDE: 96.0, ENHANCED: 95.5, FREE: 95.7 }   // 4-8M buys each, $1 pay table (used for buys at every denomination)
     },
     volatility: 'Medium-High'
   };
@@ -1573,17 +1582,18 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     return tb.keys[tb.keys.length - 1];
   }
 
-  var REEL_TABLES = {
-    base: CONFIG.reels.base.map(table),
-    free: CONFIG.reels.free.map(table)
-  };
-  // Same reels with MEDAL removed, used to redraw a second medal on one reel.
-  var REEL_TABLES_NO_MEDAL = {};
-  Object.keys(CONFIG.reels).forEach(function (set) {
-    REEL_TABLES_NO_MEDAL[set] = CONFIG.reels[set].map(function (w) {
-      var c = {}; Object.keys(w).forEach(function (k) { if (k !== 'MEDAL') c[k] = w[k]; }); return table(c);
-    });
-  });
+  // Reel tables per set (base, free, freeBuy), built on first use.
+  var REEL_TABLES = {}, REEL_TABLES_NO_MEDAL = {};
+  function reelTables(set) {
+    if (!REEL_TABLES[set]) {
+      REEL_TABLES[set] = CONFIG.reels[set].map(table);
+      // Same reels with MEDAL removed, used to redraw a second medal on one reel.
+      REEL_TABLES_NO_MEDAL[set] = CONFIG.reels[set].map(function (w) {
+        var c = {}; Object.keys(w).forEach(function (k) { if (k !== 'MEDAL') c[k] = w[k]; }); return table(c);
+      });
+    }
+    return REEL_TABLES[set];
+  }
   var PLANE_TABLES = {
     base: tableFromList(CONFIG.planeValues.base),
     glide: tableFromList(CONFIG.planeValues.glide),
@@ -1639,7 +1649,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     for (var r = 0; r < REELS; r++) {
       var col = [], medal = false;
       for (var y = 0; y < ROWS; y++) {
-        var s = pick(REEL_TABLES[set][r], rng);
+        var s = pick(reelTables(set)[r], rng);
         if (s === 'MEDAL') {
           if (medal) s = pick(REEL_TABLES_NO_MEDAL[set][r], rng); // max one per reel
           else medal = true;
@@ -1678,7 +1688,8 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
 
   function spin(ctx, opts) {
     opts = opts || {};
-    var rng = ctx.rng, set = opts.free ? 'free' : 'base';
+    // opts.set: a free-spin reel set other than 'free' (the bought round uses 'freeBuy').
+    var rng = ctx.rng, set = opts.free ? (opts.set && CONFIG.reels[opts.set] ? opts.set : 'free') : 'base';
     // opts.grid: TEST LAB ONLY. A fixed screen of {sym, value?, jp?} cells,
     // evaluated with exactly the same rules. Never used in normal play.
     var grid = opts.grid ? opts.grid.map(function (col) { return col.map(function (c) { return { sym: c.sym, value: c.value, jp: c.jp, color: c.color }; }); }) : drawGrid(set, rng);
@@ -2006,7 +2017,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     glideFinish: glideFinish, runGlide: runGlide, creditSum: creditSum, lockedCount: lockedCount,
     altitudeCheck: altitudeCheck, silenceRolls: silenceRolls, meterStep: meterStep,
     newFlocks: newFlocks, flockStep: flockStep, playMini: playMini,
-    randomSymbol: function (rng, set) { return pick(REEL_TABLES[set || 'base'][Math.floor(rng() * REELS)], rng); }
+    randomSymbol: function (rng, set) { return pick(reelTables(set || 'base')[Math.floor(rng() * REELS)], rng); }
   };
 });
 
@@ -4967,7 +4978,8 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
   /* ============================================================ FREE SPINS
    * "Cleared for takeoff": expanding x2 wilds; geese still fly here, so a
    * Bird Strike can interrupt free spins and play the full Glide. */
-  async function freeSpins(count, script, title) {
+  // reelSet: 'freeBuy' for a bought round (see config.reels.freeBuy).
+  async function freeSpins(count, script, title, reelSet) {
     inFeature++;
     stage.classList.add('free');
     $('fsHud').hidden = false;
@@ -4982,7 +4994,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     while (left > 0 && played < 200) {
       left--; played++;
       $('fsLeft').textContent = left; $('fsMult').textContent = 'x1';
-      var r = E.spin(ctx, { free: true, grid: script && script[played - 1] });
+      var r = E.spin(ctx, { free: true, set: reelSet, grid: script && script[played - 1] });
       await animateReels(r);
       if (r.expanded.length) await wait(T(300));
       var before = total;
@@ -5477,8 +5489,8 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     busy = false;
     pendingGamble = (S.settings.gamble && gambleable && gambleable === win && win <= C.gamble.maxWinX * bet()) ? win : 0;
     updateHud();
+    if (tally) tallyAdd(win, feature); // before checkResponsible, which can end autoplay
     checkResponsible();
-    if (tally) tallyAdd(win, feature);
     if (auto) {
       auto.left--;
       var why = auto.left <= 0 ? 'ALL ' + tally.total + ' SPINS PLAYED' : session.locked ? 'PLAY LIMIT REACHED' : modalStack.length ? 'PAUSED' :
@@ -5592,12 +5604,15 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
     // The feature plays at the chosen stake: every value shown and paid
     // inside it (and the WIN meter) is in that stake's money.
     stakeMult = stake;
+    // Bought features always pay on the $1 pay table, so the buy RTP shown in
+    // the menu is the same at every denomination.
+    ctx.payScale = C.denoms[C.denoms.length - 1].payScale;
     updateHud();
     var won = 0;
     try {
       if (stake > 1) { toast(stake + 'x STAKE · ' + fmt(bet()) + ' BET', '', 1600); }
       // Feature wins reach roundX through presentWins() and runGlide().
-      if (b.id === 'FREE') await freeSpins(C.freeSpins.awarded);
+      if (b.id === 'FREE') await freeSpins(C.freeSpins.awarded, null, null, b.reelSet);
       else {
         var st = E.glideFromBuy(ctx, b.startPlanes, b.hudsonBoost);
         clearWins();
@@ -5607,6 +5622,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
       won = cents(roundX);
     } finally {
       stakeMult = 1;
+      applyDenom();
     }
     // roundX is in bets of the stake: pay it out at the stake, then go on at 1x.
     roundX = won / bet();
@@ -6156,7 +6172,7 @@ table.kv td:last-child { text-align: right; font-family: var(--mono); color: var
       // iPhone/iPad: point first-time players at the sound test.
       if (SND.info().ios && !S.settings.soundSetupDone) setTimeout(function () { if (!busy) toast('NO SOUND? ⚙ SETTINGS → SOUND SETUP', 'blue', 5000); }, 900);
     };
-    window.HH = { state: S, session: session, testRun: testRun, TESTS: TESTS, setTestIntro: function (v) { testIntro = v; }, artReady: function () { return ART.ready(); } };
+    window.HH = { state: S, session: session, testRun: testRun, TESTS: TESTS, setTestIntro: function (v) { testIntro = v; }, artReady: function () { return ART.ready(); }, payScale: function () { return ctx.payScale; } };
   }
   boot();
 })();

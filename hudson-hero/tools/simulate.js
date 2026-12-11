@@ -23,15 +23,15 @@ var seedArg = args.filter(function (a) { return /^\d+$/.test(a); })[1];
 var SEED = seedArg ? parseInt(seedArg, 10) : 1549;
 var doBuys = true;
 var scaleArg = args.find(function (a) { return /^--scale=/.test(a); });
-var SCALE = scaleArg ? parseFloat(scaleArg.split('=')[1]) : 1;
+var SCALE = scaleArg ? parseFloat(scaleArg.split("=")[1]) : C.denoms[C.denoms.length - 1].payScale; // default: the $1 pay table
 var TARGETS = { 1: 88.0, 2: 89.5, 5: 91.0, 10: 92.5, 25: 94.0, 100: 95.6 }; // RTP % by denomination (cents)
 function silenceX(ctx) { return E.silenceRolls(ctx).reduce(function (a, b) { return a + b; }, 0); }
 
-function runFree(ctx, stats, count) {
+function runFree(ctx, stats, count, set) {
   var total = 0, left = count, played = 0;
   while (left > 0 && played < 200) {
     left--; played++;
-    var r = E.spin(ctx, { free: true });
+    var r = E.spin(ctx, { free: true, set: set });
     total += r.totalX;
     if (stats) { stats.fsWays += r.waysX; stats.fsCollect += r.collect ? r.collect.totalX : 0; }
     if (stats) stats.lineX += r.waysX;
@@ -133,10 +133,11 @@ function main() {
     var M = Math.max(20000, Math.floor(N / 40));
     console.log('\nBonus buys (' + M.toLocaleString() + ' each; meters at seed, target RTP shown):');
     C.bonusBuy.forEach(function (b) {
-      var bctx = { rng: E.mulberry32(SEED + 7), meters: E.newMeters(), payScale: SCALE }, sum = 0, full = 0;
+      // Bought features pay on the $1 pay table at every denomination.
+      var bctx = { rng: E.mulberry32(SEED + 7), meters: E.newMeters(), payScale: C.denoms[C.denoms.length - 1].payScale }, sum = 0, full = 0;
       for (var k = 0; k < M; k++) {
         bctx.meters = E.newMeters();
-        if (b.id === 'FREE') sum += runFree(bctx, null, C.freeSpins.awarded);
+        if (b.id === 'FREE') sum += runFree(bctx, null, C.freeSpins.awarded, b.reelSet);
         else { sum += silenceX(bctx); var g = E.runGlide(E.glideFromBuy(bctx, b.startPlanes, b.hudsonBoost), bctx); sum += g.totalX; if (g.full) full++; }
       }
       var ev = sum / M;

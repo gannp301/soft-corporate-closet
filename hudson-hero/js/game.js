@@ -1545,7 +1545,8 @@
   /* ============================================================ FREE SPINS
    * "Cleared for takeoff": expanding x2 wilds; geese still fly here, so a
    * Bird Strike can interrupt free spins and play the full Glide. */
-  async function freeSpins(count, script, title) {
+  // reelSet: 'freeBuy' for a bought round (see config.reels.freeBuy).
+  async function freeSpins(count, script, title, reelSet) {
     inFeature++;
     stage.classList.add('free');
     $('fsHud').hidden = false;
@@ -1560,7 +1561,7 @@
     while (left > 0 && played < 200) {
       left--; played++;
       $('fsLeft').textContent = left; $('fsMult').textContent = 'x1';
-      var r = E.spin(ctx, { free: true, grid: script && script[played - 1] });
+      var r = E.spin(ctx, { free: true, set: reelSet, grid: script && script[played - 1] });
       await animateReels(r);
       if (r.expanded.length) await wait(T(300));
       var before = total;
@@ -2055,8 +2056,8 @@
     busy = false;
     pendingGamble = (S.settings.gamble && gambleable && gambleable === win && win <= C.gamble.maxWinX * bet()) ? win : 0;
     updateHud();
+    if (tally) tallyAdd(win, feature); // before checkResponsible, which can end autoplay
     checkResponsible();
-    if (tally) tallyAdd(win, feature);
     if (auto) {
       auto.left--;
       var why = auto.left <= 0 ? 'ALL ' + tally.total + ' SPINS PLAYED' : session.locked ? 'PLAY LIMIT REACHED' : modalStack.length ? 'PAUSED' :
@@ -2170,12 +2171,15 @@
     // The feature plays at the chosen stake: every value shown and paid
     // inside it (and the WIN meter) is in that stake's money.
     stakeMult = stake;
+    // Bought features always pay on the $1 pay table, so the buy RTP shown in
+    // the menu is the same at every denomination.
+    ctx.payScale = C.denoms[C.denoms.length - 1].payScale;
     updateHud();
     var won = 0;
     try {
       if (stake > 1) { toast(stake + 'x STAKE · ' + fmt(bet()) + ' BET', '', 1600); }
       // Feature wins reach roundX through presentWins() and runGlide().
-      if (b.id === 'FREE') await freeSpins(C.freeSpins.awarded);
+      if (b.id === 'FREE') await freeSpins(C.freeSpins.awarded, null, null, b.reelSet);
       else {
         var st = E.glideFromBuy(ctx, b.startPlanes, b.hudsonBoost);
         clearWins();
@@ -2185,6 +2189,7 @@
       won = cents(roundX);
     } finally {
       stakeMult = 1;
+      applyDenom();
     }
     // roundX is in bets of the stake: pay it out at the stake, then go on at 1x.
     roundX = won / bet();
@@ -2734,7 +2739,7 @@
       // iPhone/iPad: point first-time players at the sound test.
       if (SND.info().ios && !S.settings.soundSetupDone) setTimeout(function () { if (!busy) toast('NO SOUND? ⚙ SETTINGS → SOUND SETUP', 'blue', 5000); }, 900);
     };
-    window.HH = { state: S, session: session, testRun: testRun, TESTS: TESTS, setTestIntro: function (v) { testIntro = v; }, artReady: function () { return ART.ready(); } };
+    window.HH = { state: S, session: session, testRun: testRun, TESTS: TESTS, setTestIntro: function (v) { testIntro = v; }, artReady: function () { return ART.ready(); }, payScale: function () { return ctx.payScale; } };
   }
   boot();
 })();

@@ -58,17 +58,18 @@
     return tb.keys[tb.keys.length - 1];
   }
 
-  var REEL_TABLES = {
-    base: CONFIG.reels.base.map(table),
-    free: CONFIG.reels.free.map(table)
-  };
-  // Same reels with MEDAL removed, used to redraw a second medal on one reel.
-  var REEL_TABLES_NO_MEDAL = {};
-  Object.keys(CONFIG.reels).forEach(function (set) {
-    REEL_TABLES_NO_MEDAL[set] = CONFIG.reels[set].map(function (w) {
-      var c = {}; Object.keys(w).forEach(function (k) { if (k !== 'MEDAL') c[k] = w[k]; }); return table(c);
-    });
-  });
+  // Reel tables per set (base, free, freeBuy), built on first use.
+  var REEL_TABLES = {}, REEL_TABLES_NO_MEDAL = {};
+  function reelTables(set) {
+    if (!REEL_TABLES[set]) {
+      REEL_TABLES[set] = CONFIG.reels[set].map(table);
+      // Same reels with MEDAL removed, used to redraw a second medal on one reel.
+      REEL_TABLES_NO_MEDAL[set] = CONFIG.reels[set].map(function (w) {
+        var c = {}; Object.keys(w).forEach(function (k) { if (k !== 'MEDAL') c[k] = w[k]; }); return table(c);
+      });
+    }
+    return REEL_TABLES[set];
+  }
   var PLANE_TABLES = {
     base: tableFromList(CONFIG.planeValues.base),
     glide: tableFromList(CONFIG.planeValues.glide),
@@ -124,7 +125,7 @@
     for (var r = 0; r < REELS; r++) {
       var col = [], medal = false;
       for (var y = 0; y < ROWS; y++) {
-        var s = pick(REEL_TABLES[set][r], rng);
+        var s = pick(reelTables(set)[r], rng);
         if (s === 'MEDAL') {
           if (medal) s = pick(REEL_TABLES_NO_MEDAL[set][r], rng); // max one per reel
           else medal = true;
@@ -163,7 +164,8 @@
 
   function spin(ctx, opts) {
     opts = opts || {};
-    var rng = ctx.rng, set = opts.free ? 'free' : 'base';
+    // opts.set: a free-spin reel set other than 'free' (the bought round uses 'freeBuy').
+    var rng = ctx.rng, set = opts.free ? (opts.set && CONFIG.reels[opts.set] ? opts.set : 'free') : 'base';
     // opts.grid: TEST LAB ONLY. A fixed screen of {sym, value?, jp?} cells,
     // evaluated with exactly the same rules. Never used in normal play.
     var grid = opts.grid ? opts.grid.map(function (col) { return col.map(function (c) { return { sym: c.sym, value: c.value, jp: c.jp, color: c.color }; }); }) : drawGrid(set, rng);
@@ -491,6 +493,6 @@
     glideFinish: glideFinish, runGlide: runGlide, creditSum: creditSum, lockedCount: lockedCount,
     altitudeCheck: altitudeCheck, silenceRolls: silenceRolls, meterStep: meterStep,
     newFlocks: newFlocks, flockStep: flockStep, playMini: playMini,
-    randomSymbol: function (rng, set) { return pick(REEL_TABLES[set || 'base'][Math.floor(rng() * REELS)], rng); }
+    randomSymbol: function (rng, set) { return pick(reelTables(set || 'base')[Math.floor(rng() * REELS)], rng); }
   };
 });

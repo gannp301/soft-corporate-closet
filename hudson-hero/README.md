@@ -42,7 +42,7 @@ There is no build step and nothing is downloaded: art is inline SVG/Canvas (reel
 | --- | --- |
 | Layout | 5 × 3, 243 ways |
 | RTP by denomination | 1¢ 88.0% · 2¢ 89.5% · 5¢ 91.0% · 10¢ 92.5% · 25¢ 94.0% · $1 95.6% |
-| RTP at $1 (simulated, 2 × 10M spins) | 95.6% (base ways 37.4, Captain Collect 6.9, Glide 30.9, free spins 9.3, flock mini games 6.9, silence pays 1.5, silence meter 2.6; jackpots are 12.1 of the total) |
+| RTP at $1 (simulated, 4 × 10M spins) | 95.6% (base ways 36.9, Captain Collect 7.0, Glide 31.7, free spins 9.0, flock mini games 6.8, silence pays 1.5, silence meter 2.7; jackpots are 12.5 of the total). Line pays scale with the denomination's pay table (`denoms[*].payScale`, $1 = 0.985); everything else is fixed. |
 | Volatility | Medium-high · hit frequency 26.8% |
 | Bird Strike (Glide) | about 1 in 143 spins |
 | Free spins | about 1 in 272 spins |
@@ -52,7 +52,7 @@ There is no build step and nothing is downloaded: art is inline SVG/Canvas (reel
 | Denominations | 1¢, 2¢, 5¢, 10¢, 25¢, $1 |
 | Bets | 50, 100, 150, 250 or 500 credits (50¢ at 1¢ up to $500 at $1) |
 
-**Denominations.** As on casino cabinets, the player picks what one credit is worth, then a bet in credits, and higher denominations pay more. Each denomination has its own paytable: `denoms[*].payScale` multiplies the line (ways) pays, while feature values, silence pays and jackpots stay the same multiples of the bet. The simulator measures the line-pay share and prints the payScale each target RTP needs. Pays are whole credits.
+**Denominations.** As on casino cabinets, the player picks what one credit is worth, then a bet in credits, and higher denominations pay more. Each denomination has its own paytable: `denoms[*].payScale` multiplies the line (ways) pays, while feature values, silence pays and jackpots stay the same multiples of the bet. The simulator measures the line-pay share and prints the payScale each target RTP needs. Pays are whole credits. Bought features always use the $1 pay table, so their RTP is the same at every denomination.
 
 **The 23 seconds.** After every Bird Strike the clock runs 23 seconds of silence, and every second is a chance to win: a small prize reel under the clock spins each second and lands on SILENCE or on a prize (1x to 100x bet, `silencePays`), with the possible prizes listed below it. About 1 Bird Strike in 3 pays something.
 
@@ -146,7 +146,7 @@ There is no near-miss weighting. Reel "tension" only shows when the real result 
 - **Feature won**: the symbols that won it blaze and jump while the rest sinks, the screen shakes, and the feature's name is stamped on screen (FREE SPINS!, BIRD STRIKE!, 3 GOLD GEESE!). Free-spin multipliers are stamped too.
 - **Captain Collect**: a full-screen cut-in (a gold-edged band slams across with the Captain's portrait, light rays and speed lines), then the board darkens except the Captain's symbol (gold halo) and the planes. The Captain walks on in a spotlight with a turning halo, standing beside the reels when there is room (on phones, in front of the reel with the fewest planes). Each plane takes off from its cell as a small jet carrying its value and flies to him; he flashes as he catches it while a running total counts up at the top. For the total he raises an arm, the drums hit and the coins pour into the WIN meter. The Captain's Bird Strike walk-on uses the same spotlight.
 - **Glide drops**: every Hudson River, Golden Hudson and jackpot plane lands with a hit and a line saying what it is and what it will do. Golden Hudson (Win All) collects each value on the board into a counter on the river, stamps the total, then brings in its jackpot from the meter. Add & Double counts the board into the river the same way. Each river finishes with the board total before and after. MAYDAY is stamped with "respins reset to 3". The last respin, or a board one or two spots from full, gets a drum roll and slower stops.
-- **Buy feature**: pick a stake (1x, 2x, 3x, 5x or 10x your bet), then a feature: Cleared for Takeoff 25x, Bird Strike 50x, Enhanced 100x the bet, so a $1 bet reads $25 / $50 / $100. The feature plays at the stake and every prize scales with it. RTP (simulated): 98.6% / 95.4% / 95.6%.
+- **Buy feature**: pick a stake (1x, 2x, 3x, 5x or 10x your bet), then a feature: Cleared for Takeoff 25x, Bird Strike 50x, Enhanced 100x the bet, so a $1 bet reads $25 / $50 / $100. The feature plays at the stake and every prize scales with it. RTP (simulated over 4-8M buys each): 95.7% / 96.0% / 95.5%, the same at every denomination because bought features always pay on the $1 pay table. The bought free spins use their own reel set with slightly fewer wilds (`reels.freeBuy`), and the Glide buys use their own Hudson River odds (`hudsonBoost`), so the round prices stay fair.
 
 - **Autoplay tally**: autoplay plays like its own round. A scoreboard (corner card on desktop, in place of the tip line on phones, in place of How to win on a phone on its side) shows spins played, a progress bar, the running total won (coins fly in from the WIN meter after each win), the best win and features hit. When autoplay ends, for any reason, a results card counts up the total won and shows spins, total bet, best win, features, net and why it stopped. Tap or spin to dismiss.
 

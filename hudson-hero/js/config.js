@@ -55,12 +55,12 @@
      * denomination is measured by tools/simulate.js and shown in help. */
     currency: { symbol: '$', startingCredits: 100000 }, // $1,000.00 play money (cents)
     denoms: [
-      { cents: 1,   label: '1¢',  payScale: 0.839, rtp: 88.0 },
-      { cents: 2,   label: '2¢',  payScale: 0.871, rtp: 89.5 },
-      { cents: 5,   label: '5¢',  payScale: 0.903, rtp: 91.0 },
-      { cents: 10,  label: '10¢', payScale: 0.935, rtp: 92.5 },
-      { cents: 25,  label: '25¢', payScale: 0.967,  rtp: 94.0 },
-      { cents: 100, label: '$1',  payScale: 1,     rtp: 95.6 }
+      { cents: 1,   label: '1¢',  payScale: 0.824, rtp: 88.0 },
+      { cents: 2,   label: '2¢',  payScale: 0.856, rtp: 89.5 },
+      { cents: 5,   label: '5¢',  payScale: 0.888, rtp: 91.0 },
+      { cents: 10,  label: '10¢', payScale: 0.920, rtp: 92.5 },
+      { cents: 25,  label: '25¢', payScale: 0.951, rtp: 94.0 },
+      { cents: 100, label: '$1',  payScale: 0.985, rtp: 95.6 }
     ],
     defaultDenomIndex: 0,
     creditBets: [50, 100, 150, 250, 500],               // credits per spin (243 ways)
@@ -109,6 +109,15 @@
         { QRH: 16, WNG: 16, ATT: 14, ALT: 14, FER: 10, VST: 9, TWR: 7, CAP: 6, WILD: 3, GOOSE: 17, PLANE: 7, MEDAL: 4 },
         { QRH: 16, WNG: 16, ATT: 14, ALT: 14, FER: 10, VST: 9, TWR: 7, CAP: 6, WILD: 3, GOOSE: 17, PLANE: 7 },
         { QRH: 16, WNG: 16, ATT: 14, ALT: 14, FER: 10, VST: 9, TWR: 7, CAP: 6, WILD: 3, GOOSE: 17,           MEDAL: 4, SULLY: 1.2 }
+      ],
+      // Bought free spins: the same reels with slightly fewer wilds, so the
+      // round 25x price returns about 96% (with the 'free' reels it is ~100%).
+      freeBuy: [
+        { QRH: 16, WNG: 16, ATT: 14, ALT: 14, FER: 10, VST: 9, TWR: 7, CAP: 6,            GOOSE: 17, PLANE: 7, MEDAL: 4 },
+        { QRH: 16, WNG: 16, ATT: 14, ALT: 14, FER: 10, VST: 9, TWR: 7, CAP: 6, WILD: 2.92, GOOSE: 17, PLANE: 7 },
+        { QRH: 16, WNG: 16, ATT: 14, ALT: 14, FER: 10, VST: 9, TWR: 7, CAP: 6, WILD: 2.92, GOOSE: 17, PLANE: 7, MEDAL: 4 },
+        { QRH: 16, WNG: 16, ATT: 14, ALT: 14, FER: 10, VST: 9, TWR: 7, CAP: 6, WILD: 2.92, GOOSE: 17, PLANE: 7 },
+        { QRH: 16, WNG: 16, ATT: 14, ALT: 14, FER: 10, VST: 9, TWR: 7, CAP: 6, WILD: 2.92, GOOSE: 17,           MEDAL: 4, SULLY: 1.2 }
       ]
     },
 
@@ -236,9 +245,9 @@
      * priceX is x total bet. Prices come from simulated feature value / target
      * RTP. Enhanced: starts with more planes, Hudson odds multiplied. */
     bonusBuy: [
-      { id: 'FREE',     name: 'Cleared for Takeoff',   desc: '8 free spins with expanding x2 wilds.', priceX: 25 },
-      { id: 'GLIDE',    name: 'Bird Strike',          desc: 'Glide feature with 7 planes locked.', startPlanes: 7, hudsonBoost: 1.1, priceX: 50 },
-      { id: 'ENHANCED', name: 'Bird Strike: Enhanced', desc: 'Glide with 8 planes locked and 3.3x Hudson River odds.', startPlanes: 8, hudsonBoost: 3.3, priceX: 100 }
+      { id: 'FREE',     name: 'Cleared for Takeoff',   desc: '8 free spins with expanding x2 wilds.', reelSet: 'freeBuy', priceX: 25 },
+      { id: 'GLIDE',    name: 'Bird Strike',          desc: 'Glide feature with 7 planes locked.', startPlanes: 7, hudsonBoost: 1.07, priceX: 50 },
+      { id: 'ENHANCED', name: 'Bird Strike: Enhanced', desc: 'Glide with 8 planes locked and 3.3x Hudson River odds.', startPlanes: 8, hudsonBoost: 3.28, priceX: 100 }
     ],
     // Buy stakes: the bought feature plays at this many times your bet, so
     // at a $1 bet the prices read $25 / $50 / $100, then x2, x3...
@@ -302,14 +311,14 @@
     /* ------------------------------------------------ simulated RTP
      * From `node tools/simulate.js 10000000` with seeds 77 and 1549
      * (95.29% and 95.84%; the spread is the HERO jackpot tail), averaged,
-     * at the $1 denomination (payScale 1). Shown in the help screen.
+     * at the $1 denomination (its payScale). Shown in the help screen.
      * Bonus buys: measured at $1 with meters at seed. */
     rtp: {
-      total: 95.6, base: 37.4, collect: 6.9, glide: 30.9, free: 9.3, silence: 1.5, meter: 2.6, mini: 6.9,
-      jackpots: 12.1, hitFrequency: 26.8, glideEvery: 143, freeEvery: 272, meterEvery: 951, miniEvery: 171,
-      fullBoardEvery: 160000, spins: 20000000,
+      total: 95.6, base: 36.9, collect: 7.0, glide: 31.7, free: 9.0, silence: 1.5, meter: 2.7, mini: 6.8,
+      jackpots: 12.5, hitFrequency: 26.8, glideEvery: 143, freeEvery: 270, meterEvery: 951, miniEvery: 171,
+      fullBoardEvery: 160000, spins: 40000000,
       miniDetail: { BLUE: { every: 231, avg: 4.2 }, SILVER: { every: 401, avg: 9.1 }, GOLD: { every: 1200, avg: 33.5 } },
-      buys: { GLIDE: 95.4, ENHANCED: 95.6, FREE: 98.6 }
+      buys: { GLIDE: 96.0, ENHANCED: 95.5, FREE: 95.7 }   // 4-8M buys each, $1 pay table (used for buys at every denomination)
     },
     volatility: 'Medium-High'
   };
