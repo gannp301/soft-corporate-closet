@@ -42,6 +42,7 @@
     <div class="bg" aria-hidden="true">
       <div class="bg-sky"></div>
       <div class="bg-sun"></div>
+      <div class="bg-clouds"><i></i><i></i><i></i><i></i></div>
       <div class="bg-skyline" id="bgSkyline"></div>
       <div class="bg-river"></div>
       <div class="bg-shade"></div>
@@ -51,7 +52,12 @@
 
     <div class="hud-top">
       <div class="phase" id="phase" aria-label="Flight phase">
-        <span data-p="takeoff">TAKEOFF</span><span data-p="climb">CLIMB</span><span data-p="strike">BIRD STRIKE</span><span data-p="glide">GLIDE</span><span data-p="hudson">HUDSON</span>
+        <div class="route" aria-hidden="true"><u></u></div>
+        <span data-p="takeoff"><i class="pi"><svg viewBox="-50 -30 100 60"><path d="M-46 22 H46" stroke="currentColor" stroke-width="5" stroke-dasharray="10 7" fill="none" opacity=".6"/><g transform="rotate(-18) translate(0 -4)"><path d="M-40 0 Q-42 -5 -34 -5 L24 -5 Q36 -5 42 0 Q36 5 24 5 L-34 5 Q-42 5 -40 0Z M0 -4 L-14 -20 L-6 -20 L12 -4Z M0 4 L-14 20 L-6 20 L12 4Z M-30 -4 L-40 -15 L-33 -15 L-22 -4Z" fill="currentColor"/></g></svg></i><em>TAKEOFF</em></span>
+        <span data-p="climb"><i class="pi"><svg viewBox="-30 -30 60 60"><path d="M-20 4 L0 -16 L20 4" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M-20 22 L0 2 L20 22" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity=".55"/></svg></i><em>CLIMB</em></span>
+        <span data-p="strike"><i class="pi"><svg viewBox="-30 -30 60 60"><path d="M-28 -2 Q-16 -18 -2 -4 Q2 -8 6 -6 L14 -12 L12 -4 Q18 -14 28 -6 Q16 -6 8 6 Q0 10 -4 4 Q-14 -8 -28 -2Z" fill="currentColor"/><path d="M-10 14 L-4 22 M0 12 L2 24 M10 12 L8 22" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg></i><em>BIRD STRIKE</em></span>
+        <span data-p="glide"><i class="pi"><svg viewBox="-50 -30 100 60"><g transform="rotate(12) translate(0 -6)"><path d="M-40 0 Q-42 -5 -34 -5 L24 -5 Q36 -5 42 0 Q36 5 24 5 L-34 5 Q-42 5 -40 0Z M0 -4 L-14 -20 L-6 -20 L12 -4Z M0 4 L-14 20 L-6 20 L12 4Z M-30 -4 L-40 -15 L-33 -15 L-22 -4Z" fill="currentColor"/></g><path d="M-44 24 Q-30 14 -14 18" stroke="currentColor" stroke-width="4" stroke-dasharray="5 6" fill="none" opacity=".6"/></svg></i><em>GLIDE</em></span>
+        <span data-p="hudson"><i class="pi"><svg viewBox="-30 -30 60 60"><path d="M-18 -2 H18 L13 8 H-13Z M-8 -2 V-10 H6 V-2" fill="currentColor"/><path d="M-28 14 Q-21 8 -14 14 T0 14 T14 14 T28 14" stroke="currentColor" stroke-width="4.5" fill="none" stroke-linecap="round"/><path d="M-28 24 Q-21 18 -14 24 T0 24 T14 24 T28 24" stroke="currentColor" stroke-width="4.5" fill="none" stroke-linecap="round" opacity=".55"/></svg></i><em>HUDSON</em></span>
       </div>
       <div class="readouts">
         <div class="readout" id="altReadout"><b>ALT</b><span>0</span> FT</div>
@@ -84,6 +90,7 @@
     </div>
 
     <div class="mini" id="mini" hidden></div>
+    <aside class="howto" id="howto" aria-label="How to win"></aside>
 
     <!-- overlays -->
     <div class="flash" id="flash"></div>
@@ -113,23 +120,27 @@
   <footer class="controls" id="controls">
     <div class="ctl-left">
       <button class="btn denom" id="denomBtn" aria-label="Denomination">1¢<small>DENOM</small></button>
-      <div class="meter"><div class="k">CREDIT</div><div class="v" id="creditVal">$0.00</div></div>
+      <div class="meter credit"><div class="k">CREDIT</div><div class="v" id="creditVal">$0.00</div></div>
       <div class="betbox">
         <button class="btn round" id="betDown" aria-label="Lower bet">−</button>
-        <div class="meter"><div class="k">BET</div><div class="v" id="betVal">$0.00</div></div>
+        <div class="meter bet"><div class="k">BET</div><div class="v" id="betVal">$0.00</div></div>
         <button class="btn round" id="betUp" aria-label="Raise bet">+</button>
       </div>
       <button class="btn" id="maxBet">MAX BET</button>
-      <div class="meter win"><div class="k">WIN</div><div class="v" id="winVal">$0.00</div></div>
     </div>
-    <div class="ctl-spin"><button class="spin-btn" id="spinBtn" aria-label="Spin (Space)">SPIN</button></div>
+    <div class="ctl-spin"><div class="spin-ring"><button class="spin-btn" id="spinBtn" aria-label="Spin (Space)">SPIN</button></div></div>
     <div class="ctl-right">
-      <button class="btn" id="autoBtn">AUTO</button>
-      <button class="btn" id="buyBtn">BUY FEATURE</button>
-      <button class="btn" id="turboBtn" title="Faster reels">TURBO</button>
-      <button class="btn round" id="infoBtn" aria-label="Paytable and rules">i</button>
-      <button class="btn round" id="setBtn" aria-label="Settings">⚙</button>
-      <button class="btn round" id="muteBtn" aria-label="Mute">♪</button>
+      <div class="meter win"><div class="k">WIN</div><div class="v" id="winVal">$0.00</div></div>
+      <div class="ctl-modes">
+        <button class="btn" id="autoBtn">AUTO</button>
+        <button class="btn" id="turboBtn" title="Faster reels">TURBO</button>
+      </div>
+      <button class="btn buy" id="buyBtn">BUY FEATURE</button>
+      <div class="ctl-util">
+        <button class="btn round" id="infoBtn" aria-label="Paytable and rules">i</button>
+        <button class="btn round" id="setBtn" aria-label="Settings">⚙</button>
+        <button class="btn round" id="muteBtn" aria-label="Mute">♪</button>
+      </div>
     </div>
   </footer>
   <div class="rg-bar" id="rgBar">

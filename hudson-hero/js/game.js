@@ -116,22 +116,92 @@
   /* ============================================================== layout */
   var stage = $('stage'), reelsEl = $('reels'), board = $('glideBoard');
   function layout() {
-    var r = stage.getBoundingClientRect();
-    // Room for the phase strip above the machine and the feature HUD below it.
-    // Everything stacked around the machine: flocks, phase strip, meter bar
-    // (kept reserved even while a feature hides it), plus their margins.
-    var sm = $('silenceMeter'), smH = sm.offsetHeight || (window.innerHeight <= 520 ? 30 : 38);
-    var hudH = document.querySelector('.hud-top').offsetHeight + $('flocks').offsetHeight + smH + (window.innerHeight <= 520 ? 14 : 24);
+    var r = stage.getBoundingClientRect(), ht = $('howto'), short = window.innerHeight <= 520;
+    // A short, wide screen (a phone on its side): the flocks, the flight strip
+    // and How to win move beside the machine so the reels can be as big as possible.
+    var wide = short && r.width > r.height * 1.6;
+    stage.classList.toggle('wide', wide);
+    // Room for everything stacked around the machine: flocks, phase strip and
+    // meter bar (kept reserved even while a feature hides it), plus margins.
+    var sm = $('silenceMeter'), smH = sm.offsetHeight || (short ? 30 : 38);
+    var hudH = wide ? smH + 12 : document.querySelector('.hud-top').offsetHeight + $('flocks').offsetHeight + smH + (short ? 14 : 24);
     // The machine is 5:3 inside 1.4% padding and a 3px frame.
-    var w = Math.min(r.width * 0.94, (r.height - hudH - 6) / 0.628);
-    stage.style.setProperty('--machine-w', Math.max(240, w) + 'px');
+    var raw = function (extra) { return Math.min(r.width * (wide ? 0.6 : 0.94), (r.height - hudH - extra - 6) / 0.628); };
+    var floor = 160, w0 = raw(0), w = Math.max(floor, w0), side = (r.width - w) / 2;
+    stage.style.setProperty('--side-w', Math.max(120, Math.min(250, side - 16)) + 'px');
+    // How to win: a card beside the machine when there is room, else a
+    // one-line ticker under the meter (if the reels can spare the height).
+    ht.style.width = '';
+    if (side >= (wide ? 130 : 170)) {
+      ht.className = 'howto side';
+      ht.style.width = Math.min(250, side - 24) + 'px';
+    } else {
+      ht.className = 'howto ticker';
+      var wt = raw(ht.offsetHeight + 6);
+      if (wt >= 260 && wt >= w0 * 0.8) w = wt; else ht.className = 'howto off';
+    }
+    stage.style.setProperty('--machine-w', w + 'px');
+    fitPhase();
+  }
+  // Show every phase name when the strip fits beside the readouts; if not,
+  // stack the readouts, drop the "FLT 1549" tag, then show icons + the current one.
+  function fitPhase() {
+    var ph = $('phase'), top = ph.parentNode, over = function () { return top.scrollWidth > top.clientWidth + 1; };
+    var steps = [[0, ''], [0, 'stack'], [0, 'stack short'], [1, ''], [1, 'stack'], [1, 'stack short'], [2, 'stack short']];
+    for (var i = 0; i < steps.length; i++) {
+      ph.classList.toggle('compact', !!steps[i][0]);
+      ph.classList.toggle('tiny', steps[i][0] === 2);  // icons only
+      top.classList.remove('short', 'stack');
+      if (steps[i][1]) steps[i][1].split(' ').forEach(function (c) { top.classList.add(c); });
+      if (!over()) return;
+    }
   }
   window.addEventListener('resize', layout);
+
+  /* ============================================================ how to win */
+  var howIdx = 0, howTimer = null, howHold = 0;
+  function howCards() {
+    var sym = function (k, cell) { return ART.symbol(k, cell || { value: 5 }, fmtX); }, gl = C.glide, FS = C.freeSpins;
+    return [
+      { i: sym('GOOSE'), t: 'BIRD STRIKE', d: '<b>' + gl.triggerGeese + '+ geese</b> anywhere start the Glide.' },
+      { i: sym('PLANE', { value: 5 }), t: 'GLIDE', d: 'Planes lock with their values. <b>' + gl.respins + ' respins</b>, reset by every new plane. Fill all 15 for <b>HERO</b>.' },
+      { i: sym('HUDSON', { value: 0, effect: 'DOUBLE' }), t: 'HUDSON RIVER', d: 'In the Glide: <b>x2</b>, <b>UPGRADE</b> or <b>ADD & DOUBLE</b> the board.' },
+      { i: sym('GOOSE', { color: 'GOLD' }), t: 'BANDED GEESE', d: '<b>3 of one color</b> play its mini game: blue Ferry Run, silver Rescue Wheel, gold Checklist Pick.' },
+      { i: '<span class="hflock">' + ART.flockBird('BLUE', 30) + ART.flockBird('SILVER', 30) + ART.flockBird('GOLD', 30) + '</span>', t: 'THE FLOCKS', d: 'Other banded geese join their flock up top. A <b>full flock takes off</b>: 1 to 3 mini games.' },
+      { i: sym('MEDAL'), t: 'FREE SPINS', d: 'Medallions on <b>reels 1, 3 & 5</b>: ' + FS.awarded + ' free spins with x' + FS.wildMultiplierEach + ' expanding wilds.' },
+      { i: sym('WILD'), t: 'WILD', d: 'Reels 2 to 5. Stands in for every paying symbol.' },
+      { i: sym('SULLY'), t: 'CAPTAIN COLLECT', d: 'Reel 5. Collects the value of <b>every plane</b> on screen.' },
+      { i: sym('CAP'), t: '243 WAYS', d: '<b>3+ matching</b> symbols on adjacent reels from the left. The Captain\'s Cap pays most.' },
+      { i: '<span class="hclock">0:23</span>', t: 'THE 23 SECONDS', d: 'After a Bird Strike, <b>every second</b> of silence can pay up to ' + fmtX(100) + '.' },
+      { i: '<span class="hclock m">' + C.silenceMeter.freeSpins + '</span>', t: 'SILENCE METER', d: 'Every paid spin adds seconds. At <b>0:' + C.silenceMeter.target + '</b> it pays ' + C.silenceMeter.freeSpins + ' free games.' }
+    ];
+  }
+  function buildHowto() {
+    var cards = howCards(), el = $('howto');
+    el.innerHTML = '<div class="hhead"><b>HOW TO WIN</b><button class="hnav" data-d="-1" aria-label="Previous">‹</button><button class="hnav" data-d="1" aria-label="Next">›</button></div>' +
+      '<div class="hcards">' + cards.map(function (c, i) {
+        return '<div class="hcard' + (i === howIdx ? ' on' : '') + '"><div class="hicon">' + c.i + '</div><div class="htxt"><b>' + c.t + '</b><p>' + c.d + '</p></div></div>';
+      }).join('') + '</div>' +
+      '<div class="hfoot"><span class="hdots">' + cards.map(function (c, i) { return '<i' + (i === howIdx ? ' class="on"' : '') + '></i>'; }).join('') + '</span><button class="hmore">PAYTABLE ›</button></div>';
+    el.querySelectorAll('.hnav').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); howHold = Date.now() + 12000; showHow(howIdx + (+b.dataset.d)); }; });
+    el.querySelector('.hmore').onclick = function (e) { e.stopPropagation(); SND.click(); openHelp('features'); };
+    el.onclick = function () { if (el.classList.contains('ticker')) { howHold = Date.now() + 12000; showHow(howIdx + 1); } };
+    el.onmouseenter = function () { howHold = Date.now() + 60000; };
+    el.onmouseleave = function () { howHold = 0; };
+    if (!howTimer) howTimer = setInterval(function () { if (!document.hidden && Date.now() > howHold) showHow(howIdx + 1); }, 5200);
+  }
+  function showHow(i) {
+    var cards = $('howto').querySelectorAll('.hcard'), dots = $('howto').querySelectorAll('.hdots i'), n = cards.length;
+    if (!n) return;
+    howIdx = ((i % n) + n) % n;
+    cards.forEach(function (c, k) { c.classList.toggle('on', k === howIdx); });
+    dots.forEach(function (d, k) { d.classList.toggle('on', k === howIdx); });
+  }
 
   /* ============================================================ meters / hud */
   function renderJackpots() {
     $('jackpots').innerHTML = C.jackpotOrder.map(function (k) {
-      return '<div class="jp ' + k.toLowerCase() + '" id="jp-' + k + '"><div class="jp-name">' + C.jackpots[k].name + '</div>' +
+      return '<div class="jp jp-t-' + k.toLowerCase() + '" id="jp-' + k + '"><div class="jp-name">' + C.jackpots[k].name + '</div>' +
         '<div class="jp-val" id="jpv-' + k + '"></div><div class="jp-tier">' + C.jackpots[k].label.toUpperCase() + (C.jackpots[k].progressive ? ' · PROGRESSIVE' : '') + '</div></div>';
     }).join('');
   }
@@ -212,10 +282,16 @@
   }
 
   function setPhase(p) {
-    document.querySelectorAll('#phase span').forEach(function (s) {
-      s.classList.toggle('on', s.dataset.p === p);
-      s.classList.toggle('alert', s.dataset.p === p && p === 'strike');
+    var spans = document.querySelectorAll('#phase span'), idx = 0;
+    spans.forEach(function (s, i) { if (s.dataset.p === p) idx = i; });
+    spans.forEach(function (s, i) {
+      s.classList.toggle('on', i === idx);
+      s.classList.toggle('done', i < idx);
+      s.classList.toggle('alert', i === idx && p === 'strike');
     });
+    // The route line fills up to the current phase (badge centres sit at (i + .5) / n).
+    $('phase').style.setProperty('--pp', ((idx + 0.5) / spans.length * 100).toFixed(1) + '%');
+    fitPhase();
   }
   function setAltitude(ft, warn) {
     altitude = ft;
@@ -1275,9 +1351,16 @@
   function buildFlocks() {
     $('flocks').innerHTML = FL.order.map(function (k) {
       return '<div class="flk ' + k.toLowerCase() + '" id="flk-' + k + '" title="' + esc(FL.colors[k].name) + ': ' + FL.colors[k].size + ' birds play ' + esc(gameOf(k).name) + '">' +
-        '<div class="sky"><div class="birds"></div><u></u><span class="cnt"></span></div>' +
-        '<div class="lbl">' + ART.gem(k, 14) + '<b>' + esc(gameOf(k).name) + '</b></div></div>';
+        '<div class="sky"><i class="cloud"></i><i class="cloud c2"></i><div class="birds">' + flockSlots(k) + '</div><u></u>' +
+        '<span class="badge">' + ART.gem(k, 22) + '</span><span class="cnt"></span></div>' +
+        '<div class="lbl"><b>' + esc(gameOf(k).name) + '</b></div></div>';
     }).join('');
+  }
+  // Every place in the V is drawn: faint until a bird fills it.
+  function flockSlots(k) {
+    var html = '';
+    for (var i = 0; i < FLOCK_GLYPHS; i++) { var p = vPos(i); html += '<i style="left:' + p[0] + '%;top:' + p[1] + '%;animation-delay:-' + ((i * 0.13) % 0.5).toFixed(2) + 's">' + ART.flockBird(k, 18) + '</i>'; }
+    return html;
   }
   // V formation, nose right: leader in front, the rest trail on both sides.
   function vPos(i) {
@@ -1290,14 +1373,10 @@
     FL.order.forEach(function (k) {
       var el = $('flk-' + k); if (!el) return;
       var n = Math.min(jars[k] || 0, FL.colors[k].size), size = FL.colors[k].size, f = n / size;
-      var g = n ? Math.max(1, Math.round(f * FLOCK_GLYPHS)) : 0, host = el.querySelector('.birds');
-      if (host.childElementCount !== g) {
-        var html = '';
-        for (var i = 0; i < g; i++) { var p = vPos(i); html += '<i style="left:' + p[0] + '%;top:' + p[1] + '%;animation-delay:-' + ((i * 0.13) % 0.5).toFixed(2) + 's">' + ART.flockBird(k, 18) + '</i>'; }
-        host.innerHTML = html;
-      }
+      var g = n ? Math.max(1, Math.round(f * FLOCK_GLYPHS)) : 0, slots = el.querySelector('.birds').children;
+      for (var i = 0; i < slots.length; i++) slots[i].className = i < g ? 'on' : '';
       el.querySelector('u').style.width = (f * 100) + '%';
-      el.querySelector('.cnt').textContent = n + '/' + size;
+      el.querySelector('.cnt').innerHTML = '<b>' + n + '</b>/' + size;
       el.classList.toggle('warm', f >= 0.75);
       el.classList.toggle('hot', f >= 0.9);
     });
@@ -2230,7 +2309,7 @@
     document.body.insertAdjacentHTML('afterbegin', ART.DEFS);
     $('loadPortrait').innerHTML = ART.portrait();
     $('bgSkyline').innerHTML = ART.skylineSvg();
-    renderJackpots(); buildFlocks(); renderFlocks(); buildReels(); sullyInit(); bind(); layout();
+    renderJackpots(); buildFlocks(); renderFlocks(); buildReels(); sullyInit(); buildHowto(); bind(); layout();
     // Pre-render every symbol to a bitmap during the loading screen.
     var artReady = ART.prepare().then(function () { if (!busy && lastGrid) for (var r = 0; r < 5; r++) setStrip(r, lastGrid[r]); });
     setRehearsal(); setAltitude(0); setPhase('takeoff');
